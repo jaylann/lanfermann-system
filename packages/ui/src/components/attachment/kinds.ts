@@ -121,11 +121,16 @@ export function splitName(name: string): { stem: string; end: string } {
 
 let segmenter: Intl.Segmenter | undefined;
 
+/** Text of Latin letters, digits and signs that are one character each: nothing in it joins. */
+const PLAIN = /^[\u0020-\u007e\u00a0-\u02ff]*$/;
+
 /**
  * The letters of a text as they are read: an „ü“ written as a „u“ and its dots (as a Mac names
  * its files) and an emoji of several parts are one each, so a cut never goes through them.
  */
-function lettersOf(text: string): string[] {
+export function lettersOf(text: string): string[] {
+  // Most names are plain, and the segmenter takes some 50 times as long over them.
+  if (PLAIN.test(text)) return text.split("");
   segmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
   return Array.from(segmenter.segment(text), (part) => part.segment);
 }
@@ -141,9 +146,12 @@ function lettersOf(text: string): string[] {
  * (`fitTogether`).
  */
 export function* fitName(name: string, width: number, keep = 3): Generator<string, string, number> {
-  if ((yield name) <= width) return name;
+  const full = yield name;
+  if (full <= width) return name;
   const { stem: whole, end } = splitName(name);
   const stem = lettersOf(whole);
+  /** The width of a letter on average, by which the first tries are placed. */
+  const letter = full / (stem.length + end.length);
   // What stays after the ellipsis: as much of the asked tail as still leaves a letter in front.
   for (let tail = Math.min(keep, Math.max(0, stem.length - 1)); tail >= 0; tail--) {
     const after = `…${stem.slice(stem.length - tail).join("")}${end}`;
@@ -151,10 +159,17 @@ export function* fitName(name: string, width: number, keep = 3): Generator<strin
     // The longest head that fits in front of it.
     let low = 0;
     let high = room;
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      if ((yield stem.slice(0, mid).join("") + after) <= width) low = mid;
+    // Each try is a layout for whoever measures, so the first go where the cut should be by the
+    // letters' average width, each corrected by what the last was off, which mostly finds it in
+    // two or three. A text of very uneven letters is then halved.
+    let guess = Math.floor(width / letter) - tail - end.length - 1;
+    for (let tries = 1; low < high; tries++) {
+      const mid =
+        tries > 4 ? Math.ceil((low + high) / 2) : Math.min(high, Math.max(low + 1, guess));
+      const spare = width - (yield stem.slice(0, mid).join("") + after);
+      if (spare >= 0) low = mid;
       else high = mid - 1;
+      guess = mid + (Math.trunc(spare / letter) || (spare >= 0 ? 1 : -1));
     }
     if (low > 0) return stem.slice(0, low).join("").trimEnd() + after;
   }

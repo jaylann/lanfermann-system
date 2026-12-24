@@ -1,0 +1,160 @@
+/**
+ * How wide words are, told from their letters, so that a server can lay out words nothing has
+ * measured. Take `textWidth` and `wrapped` where the typeface is the one that is drawn and a px more
+ * or less is no harm; take `textWidthAtMost`, `linesIn` and `roomFor` where two texts must never
+ * touch, also in the face the typeface falls back to (`type.css`) or in another script. Where the
+ * browser can size a box to its words, let it.
+ *
+ * Pure and server-safe. Internal.
+ */
+
+/**
+ * The font's own advance widths of Sofia Sans, in hundredths of the font size, at weight 500 (400 is
+ * never wider by more than a hundredth). Digits are the proportional ones, not `tabular-nums`.
+ */
+const ADVANCES: readonly (readonly [number, string])[] = [
+  [11, "\u202f"],
+  [19, "'"],
+  [21, " \u00a0"],
+  [24, "!,.:ijlíï’‘"],
+  [25, ";·"],
+  [26, "I"],
+  [27, "()[]J"],
+  [34, '"'],
+  [36, "r"],
+  [37, "f"],
+  [38, "/"],
+  [39, "t°"],
+  [41, "„“"],
+  [46, "1"],
+  [47, "sz"],
+  [48, "?L"],
+  [49, "-x"],
+  [50, "akvyäàáâå«»"],
+  [51, "F"],
+  [52, "cegéèêëç"],
+  [53, "5"],
+  [54, "27ETYbdopquöüóôúûø"],
+  [55, "34PZß"],
+  [56, "Xhnñ"],
+  [57, "6ASÄ"],
+  [58, "08B"],
+  [59, "9V"],
+  [60, "+=#<>K−×"],
+  [61, "R"],
+  [63, "€$£¥"],
+  [64, "CD"],
+  [65, "OQUÖÜ"],
+  [66, "GHN"],
+  [67, "&"],
+  [72, "w…"],
+  [74, "–"],
+  [77, "M"],
+  [85, "m"],
+  [86, "W"],
+  [94, "%"],
+];
+
+const ADVANCE = new Map(ADVANCES.flatMap(([width, chars]) => [...chars].map((c) => [c, width])));
+
+/** The width of `text` in px at `size` px, up to a px on the generous side. */
+export function textWidth(text: string, size: number): number {
+  let sum = 0;
+  // A letter it does not know is taken as a wide one: of a font for another script, or a sign.
+  for (const char of text) sum += ADVANCE.get(char) ?? 100;
+  return Math.ceil((sum * size) / 100);
+}
+
+/** The lines `text` takes when it may be `room` px wide, or null where a word alone is wider. */
+export function wrapped(text: string, size: number, room: number): string[] | null {
+  const lines: string[] = [];
+  for (const word of text.split(" ")) {
+    if (textWidth(word, size) > room) return null;
+    const last = lines.at(-1);
+    if (last !== undefined && textWidth(`${last} ${word}`, size) <= room)
+      lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+/**
+ * The most a letter takes, in shares of the font's size: as wide as in the wider of the typeface and
+ * the face it falls back to. The first that holds a letter counts; a figure is a tabular one.
+ */
+const AT_MOST: readonly [letters: RegExp, width: number][] = [
+  [/[mw]/u, 0.86],
+  [/[ijlIJ.,:;!|'’‘·\s]/u, 0.29],
+  [/[frt()[\]/„“”"\-‐]/u, 0.4],
+  [/[ckLsvxyz]/u, 0.52],
+  [/[a-zß-öø-ÿ\d?+−–$€]/u, 0.61],
+  [/[MW%—…]/u, 0.97],
+  [
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Emoji_Presentation}]/u,
+    1.1,
+  ],
+  [/[\p{Lu}&]/u, 0.74],
+];
+const OTHER_AT_MOST = 0.66;
+
+/** Kept by letter: a plot asks for the same few thousands of times. */
+const widths = new Map<string, number>();
+function widthAtMost(letter: string): number {
+  let width = widths.get(letter);
+  if (width === undefined) {
+    width = AT_MOST.find(([letters]) => letters.test(letter))?.[1] ?? OTHER_AT_MOST;
+    widths.set(letter, width);
+  }
+  return width;
+}
+
+/** The most `text` takes on one line in px at `size` px: an upper bound, some of it to spare. */
+export function textWidthAtMost(text: string, size: number): number {
+  let width = 0;
+  for (const letter of text) width += widthAtMost(letter);
+  return width * size;
+}
+
+/** What stays together when a text breaks: a hyphen with what stands before it. */
+const wordsIn = (text: string) =>
+  text.split(/\s+|(?<=\p{L}-)(?=\p{L})/u).filter((word) => word !== "");
+
+/**
+ * On how many lines a text stands in `room` px, at the most: broken between its words as a browser
+ * does, and inside a word only where that word alone is wider than the room.
+ */
+export function linesIn(text: string, size: number, room: number): number {
+  if (!(room > 0)) return Infinity;
+  const space = textWidthAtMost(" ", size);
+  let lines = 1;
+  let used = 0;
+  for (const word of wordsIn(text)) {
+    const width = textWidthAtMost(word, size);
+    const from = used === 0 ? 0 : used + space;
+    if (from + width <= room) {
+      used = from + width;
+      continue;
+    }
+    if (used > 0) lines++;
+    // A little is lost at each break inside a word.
+    const rows = Math.ceil(width / Math.max(size, room - size));
+    if (width > room) lines += rows - 1;
+    used = width > room ? room : width;
+  }
+  return lines;
+}
+
+/**
+ * The least room, up to `most` px, in which a text stands on `lines` lines or fewer with every word
+ * whole; else `most`.
+ */
+export function roomFor(text: string, size: number, lines: number, most: number): number {
+  const whole = Math.ceil(textWidthAtMost(text, size));
+  const longest = Math.ceil(
+    Math.max(0, ...wordsIn(text).map((word) => textWidthAtMost(word, size))),
+  );
+  const least = Math.max(longest, Math.ceil(whole / lines));
+  for (let room = least; room < Math.min(most, whole); room += 2)
+    if (linesIn(text, size, room) <= lines) return room;
+  return Math.min(most, whole);
+}

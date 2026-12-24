@@ -15,17 +15,27 @@ import { HeatGrid } from "@/components/heat-grid/heat-grid";
 import { HeatLegend } from "@/components/heatmap/heat-legend";
 import { Heatmap } from "@/components/heatmap/heatmap";
 import { Meter } from "@/components/meter/meter";
+import { OfHundred } from "@/components/of-hundred/of-hundred";
+import { OutlierList } from "@/components/outliers/outlier-list";
+import { OutlierPlot } from "@/components/outliers/outlier-plot";
+import type { OutlierPart } from "@/components/outliers/outliers";
+import { RateChart } from "@/components/rate-chart/rate-chart";
 import { Sankey } from "@/components/sankey/sankey";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
+import { Shortfall } from "@/components/shortfall/shortfall";
 import { Sparkline } from "@/components/sparkline/sparkline";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Tracker } from "@/components/tracker/tracker";
 import { Waterfall } from "@/components/waterfall/waterfall";
+import { WithinLimits } from "@/components/within-limits/within-limits";
 import { WorldMap } from "@/components/world-map/world-map";
+import { ZoneGrid } from "@/components/zone-grid/zone-grid";
 
 import {
   forcedBand,
+  forcedBetween,
   forcedBox,
+  forcedChance,
   forcedColumn,
   forcedCurrent,
   forcedCurrentRow,
@@ -107,6 +117,7 @@ const recipeClasses = [
   ...Object.values(forcedPointerDot),
   ...Object.values(forcedMark),
   ...Object.values(forcedHairline),
+  forcedChance,
   forcedSpan(),
   forcedRule,
   forcedBand,
@@ -183,6 +194,7 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:-outline-offset-1": [INSIDE],
   "forced-colors:outline-[CanvasText]": ["outline-color: CanvasText"],
   "forced-colors:outline-[Highlight]": ["outline-color: Highlight"],
+  "forced-colors:border": ["border-style: var(--tw-border-style); border-width: 1px"],
   "forced-colors:border-t": ["border-top-style: var(--tw-border-style); border-top-width: 1px"],
   "forced-colors:border-b": [
     "border-bottom-style: var(--tw-border-style); border-bottom-width: 1px",
@@ -190,6 +202,10 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
   "forced-colors:border-l": ["border-left-style: var(--tw-border-style); border-left-width: 1px"],
   "forced-colors:border-r": ["border-right-style: var(--tw-border-style); border-right-width: 1px"],
+  // What chance allows, in a legend: as soft as its ground in the plot.
+  "forced-colors:bg-[color-mix(in_srgb,GrayText_20%,Canvas)]": [
+    "background-color: color-mix(in srgb,GrayText 20%,Canvas)",
+  ],
   "forced-colors:border-dashed": ["--tw-border-style: dashed; border-style: dashed"],
   "forced-colors:opacity-100": ["opacity: 100%"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
@@ -211,11 +227,33 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:bg-[Canvas]": ["background-color: Canvas"],
   "forced-colors:[mask-image:none]": ["mask-image: none"],
   "forced-colors:hidden": ["display: none"],
+  // A shortfall: the edges of its open rest, its dashed bands, and the edge of a lit chip, which
+  // leaves the focus ring its place.
+  "forced-colors:block": ["display: block"],
+  "forced-colors:text-[CanvasText]": ["color: CanvasText"],
+  "forced-colors:text-[GrayText]": ["color: GrayText"],
+  "forced-colors:outline-[GrayText]": ["outline-color: GrayText"],
+  "forced-colors:outline-[Canvas]": ["outline-color: Canvas"],
+  "forced-colors:data-lit:not-focus-visible:outline-2": [
+    "outline-style: var(--tw-outline-style); outline-width: 2px",
+    "[data-lit]",
+  ],
+  "forced-colors:data-lit:not-focus-visible:-outline-offset-1": [INSIDE, "[data-lit]"],
+  "forced-colors:data-lit:not-focus-visible:outline-[Highlight]": [
+    "outline-color: Highlight",
+    "[data-lit]",
+  ],
   "forced-colors:before:hidden": ["content: var(--tw-content); display: none", "::before"],
   "forced-colors:stroke-[CanvasText]!": ["stroke: CanvasText !important"],
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
   "forced-colors:fill-[GrayText]!": ["fill: GrayText !important"],
+  "forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!": [
+    "fill: color-mix(in srgb,CanvasText 20%,Canvas) !important",
+  ],
+  "forced-colors:fill-[color-mix(in_srgb,GrayText_20%,Canvas)]!": [
+    "fill: color-mix(in srgb,GrayText 20%,Canvas) !important",
+  ],
   // A map: countries without an amount, the edge of every one, and the line of the one it names.
   "forced-colors:fill-[Canvas]": ["fill: Canvas"],
   "forced-colors:[--map-edge:CanvasText]": ["--map-edge: CanvasText"],
@@ -226,6 +264,13 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:data-current:outline-offset-1": ["outline-offset: 1px", CURRENT],
   "forced-colors:data-current:outline-[Highlight]": ["outline-color: Highlight", CURRENT],
   "forced-colors:data-current:border-[Highlight]": ["border-color: Highlight", CURRENT],
+  // A cell of a grid of zones, and its square in the legend: the better the zone, the heavier.
+  "forced-colors:border-(length:--zone-edge)": [
+    "border-style: var(--tw-border-style); border-width: var(--zone-edge)",
+  ],
+  // One that can be pressed makes room for the key's own edge around that of its zone.
+  "forced-colors:m-0.5": ["margin: calc(var(--spacing) * 0.5)"],
+  "forced-colors:h-7": ["height: calc(var(--spacing) * 7)"],
   // Written in the components: the gap in a stack, the wash under a line, a meter's fill.
   "forced-colors:[--chart-gap:Canvas]": ["--chart-gap: Canvas"],
   "forced-colors:[--series:CanvasText]": ["--series: CanvasText"],
@@ -269,6 +314,15 @@ const links = [
   { from: "Hub", to: "Sonstige", value: 1 },
 ];
 const nodes = [{ name: "Hub" }, { name: "Claude", color: 3 as const }, { name: "Sonstige" }];
+
+/** Shares of all sizes: as usual, clearly more, on too few, not known, still being counted. */
+const rates = [
+  { from: "2026-07-01", part: 80, whole: 1000 },
+  { from: "2026-08-01", part: 160, whole: 1000 },
+  { from: "2026-09-01", part: 1, whole: 9 },
+  { from: "2026-10-01", part: null, whole: null },
+  { from: "2026-11-01", part: 70, whole: 1000 },
+];
 
 /** Each chart whose filled marks all take one ink, and that ink. */
 const charts: [name: string, ink: MarkInk, draw: ReactNode][] = [
@@ -336,6 +390,16 @@ const charts: [name: string, ink: MarkInk, draw: ReactNode][] = [
   ["a HeatLegend beside a figure of one's own", "kept", <HeatLegend key="legend" />],
 ];
 
+/** Parts of each kind an outlier may be of: more, less, not final, within chance, not judged. */
+const courses: OutlierPart[] = [
+  { name: "Töpfern", of: 420, rate: 0.62, others: 0.46, chance: [0.41, 0.52] },
+  { name: "Gitarre", of: 300, rate: 0.33, others: 0.47, chance: [0.41, 0.53], href: "#gitarre" },
+  { name: "Yoga", of: 160, rate: 0.65, others: 0.46, chance: [0.38, 0.55], incomplete: true },
+  { name: "Nähen", of: 210, rate: 0.48, others: 0.46, chance: [0.4, 0.53] },
+  { name: "Imkern", of: 9, rate: 0.4, others: 0.46, chance: null },
+  { name: "Schach", of: 0, rate: null, others: null, chance: null },
+];
+
 /** Every chart as a page shows it before the pointer comes. */
 const sources: [name: string, draw: ReactNode][] = [
   ...charts.map(([name, , draw]): [string, ReactNode] => [name, draw]),
@@ -389,7 +453,70 @@ const sources: [name: string, draw: ReactNode][] = [
       ]}
     />,
   ],
+  [
+    "a ZoneGrid with a step, a cell that is a link, an unknown and a zone that is not reached",
+    <ZoneGrid
+      key="zones"
+      label="Platz nach Land"
+      zones={[
+        { key: "top", label: "Vorn" },
+        { key: "low", label: "Hinten" },
+        { key: "none", label: "Nicht gelistet", none: true },
+      ]}
+      columns={[
+        { key: "de", label: "DE" },
+        { key: "at", label: "AT" },
+      ]}
+      rows={[
+        {
+          key: "a",
+          label: "Tasche",
+          cells: { de: { zone: "top", value: 1, href: "#seite" }, at: { zone: null } },
+        },
+        {
+          key: "b",
+          label: "Rucksack",
+          cells: {
+            de: { zone: "low", value: 14 },
+            at: { zone: "none", step: { label: "Seite anlegen", href: "#seite" } },
+          },
+        },
+      ]}
+    />,
+  ],
+  [
+    "a WithinLimits, good, not good and still counted",
+    <WithinLimits
+      key="limits"
+      aria-label="Lieferdienst"
+      sources={["Erwartet", "Erreicht"]}
+      data={[
+        { name: "Schäden", other: 2, value: 11, limits: { good: { to: 4 }, fair: { to: 8 } } },
+        { name: "Verluste", other: 1, value: 0, counting: true, limits: { good: { to: 2 } } },
+      ]}
+    />,
+  ],
+  [
+    "a RateChart with every kind of stretch",
+    <RateChart key="rate" data={rates} of="Besuchen" label="Bestellquote" incomplete />,
+  ],
   ["a Sparkline", <Sparkline key="sparkline" data={[1, 3, 2]} variant="area" />],
+  [
+    "a Sparkline against its usual",
+    <Sparkline
+      key="usual"
+      data={[6, 6, 12, 9, null, 9, null, 7]}
+      usual={6}
+      stretch={[
+        { from: 2, to: 3 },
+        { from: 5, to: 5 },
+      ]}
+      incomplete
+      end
+    />,
+  ],
+  ["an OutlierPlot", <OutlierPlot key="outliers-plot" label="Belegte Plätze" data={courses} />],
+  ["an OutlierList", <OutlierList key="outliers-list" label="Belegte Plätze" data={courses} />],
   [
     "a Dumbbell",
     <Dumbbell
@@ -431,7 +558,42 @@ const sources: [name: string, draw: ReactNode][] = [
     `a BarList drawn as ${variant}`,
     <BarList key={variant} aria-label="Besuche" variant={variant} data={visits} />,
   ]),
+  [
+    "an OfHundred in two parts, with some undecided",
+    <OfHundred
+      key="of-hundred"
+      value={41}
+      of={90}
+      noun="Gästen"
+      says="kommen"
+      parts={[
+        { name: "allein", value: 12 },
+        { name: "zu zweit", value: 29 },
+      ]}
+      open={{ name: "noch ohne Antwort", value: 17 }}
+      rest="abgesagt"
+    />,
+  ],
   ["a Sankey", <Sankey key="sankey" label="Kosten" links={links} nodes={nodes} />],
+  ...(["fan", "measure"] as const).flatMap((variant) =>
+    (["horizontal", "vertical"] as const).map((orientation): [string, ReactNode] => [
+      `a Shortfall as a ${variant}, ${orientation}`,
+      <Shortfall
+        key={variant + orientation}
+        label="Bis zum Ziel"
+        variant={variant}
+        orientation={orientation}
+        from={4_380}
+        to={8_400}
+        steps={[
+          { name: "Warteliste anschreiben", value: 1_480 },
+          { name: "Gutscheine setzen", value: 960 },
+          { name: "Mittwochskurs anbieten", value: null },
+        ]}
+        defaultPicked={["Warteliste anschreiben"]}
+      />,
+    ]),
+  ),
   [
     "a WorldMap, the country it names and one with a mark",
     <WorldMap
@@ -707,6 +869,27 @@ describe("the lines of a time series in forced colours", () => {
       />,
     );
     const discs = filled(html);
+    expect(discs.length).toBeGreaterThan(0);
+    for (const disc of discs) expect(wears(disc, forcedBox.text)).toBe(true);
+  });
+});
+
+describe("a rate with room for chance in forced colours", () => {
+  const html = renderToStaticMarkup(
+    <RateChart data={rates} of="Besuchen" label="Bestellquote" incomplete />,
+  );
+  const slot = (name: string) => withAttribute(html, `data-slot="rate-chart-${name}"`);
+
+  it("keeps the ground soft in the system's grey, and draws the usual in it", () => {
+    expect(slot("chance").length).toBeGreaterThan(0);
+    for (const ground of slot("chance")) expect(wears(ground, forcedBetween.quiet)).toBe(true);
+    for (const usual of slot("usual")) expect(wears(usual, forcedRule)).toBe(true);
+  });
+
+  it("inks the line and its marks as text, the clear part by its weight", () => {
+    const [clear] = slot("clear");
+    expect(clear && wears(clear, forcedStroke.text)).toBe(true);
+    const discs = slot("mark").filter((mark) => mark.attributes.includes('data-kind="solid"'));
     expect(discs.length).toBeGreaterThan(0);
     for (const disc of discs) expect(wears(disc, forcedBox.text)).toBe(true);
   });

@@ -88,6 +88,29 @@ describe("a row with keys", () => {
   });
 });
 
+describe("the place one is in, in forced colours", () => {
+  // The recipe of a row alone, and the one of a `MenuRow`, which the item names from inside.
+  const forms = {
+    rest: ["data-current:", "[[data-slot=menu-row]:has(>&)]:"],
+    reached: [
+      "data-current:data-highlighted:",
+      "[[data-slot=menu-row]:has(>&):has([data-highlighted])]:",
+    ],
+  };
+
+  it("is outlined, since the tint is gone there", () => {
+    for (const form of forms.rest)
+      expect(source).toContain(`forced-colors:${form}[outline:1px_solid_CanvasText]`);
+  });
+
+  it("keeps an outline inside the system's highlight while it is reached", () => {
+    for (const form of forms.reached) {
+      expect(source).toContain(`forced-colors:${form}[outline:1px_solid_HighlightText]`);
+      expect(source).toContain(`forced-colors:${form}-outline-offset-3`);
+    }
+  });
+});
+
 describe("rowLook", () => {
   it("gives a remove row the trash symbol and the danger tone", () => {
     expect(rowLook({ remove: true })).toEqual({ icon: Delete02Icon, tone: "danger" });

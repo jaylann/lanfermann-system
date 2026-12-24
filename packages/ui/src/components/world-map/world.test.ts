@@ -16,7 +16,10 @@ import {
   stepsOf,
   tallyOf,
   transformOf,
+  underAMark,
+  viewOf,
   WIDTH,
+  zoomOf,
 } from "./world";
 
 const inside = (x: number, y: number) => x >= 0 && x <= WIDTH && y >= 0 && y <= HEIGHT;
@@ -187,6 +190,78 @@ describe("the amounts", () => {
   });
 });
 
+describe("a view that goes by the map's own width", () => {
+  /** A `calc()` of the view, worked out for a map that shows its frame (0) or the whole world (1). */
+  const worked = (value: number | string, whole: 0 | 1) => {
+    const found = /^calc\((-?[\d.]+)(px)?(?: \+ (-?[\d.]+))? \* \(1 - var\(--map-whole\)\)\)$/.exec(
+      String(value),
+    );
+    if (!found) throw new Error(`Not by the width: ${value}`);
+    const [, first, , more] = found;
+    return more === undefined
+      ? Number(first) * (1 - whole)
+      : Number(first) + Number(more) * (1 - whole);
+  };
+  const frame = [500, 100, 750, 210.5] as const;
+  const wide = viewOf(frame, true);
+
+  it("is the frame's below it and the world's from it on", () => {
+    for (const [whole, view] of [
+      [0, viewOf(frame)],
+      [1, viewOf(null)],
+    ] as const) {
+      expect(worked(wide.zoom, whole)).toBe(view.zoom);
+      for (const side of ["left", "top", "right", "bottom"] as const)
+        expect(worked(wide.cut[side], whole), side).toBe(view.cut[side]);
+      const [x, y, scale] = [
+        ...wide.transform.matchAll(/calc\((?:[^()]|\([^()]*(?:\([^()]*\))?\))*\)/g),
+      ];
+      expect([x, y, scale].map((each) => worked(each![0], whole) + 0)).toEqual(
+        [...view.transform.matchAll(/-?[\d.]+/g)].map((each) => Number(each[0]) + 0),
+      );
+    }
+  });
+
+  it("is the frame's own where nothing goes by the width", () => {
+    expect(viewOf(frame).transform).toBe(transformOf(frame));
+    expect(viewOf(frame).zoom).toBe(zoomOf(frame));
+  });
+});
+
+describe("a country with a text and no amount", () => {
+  it("comes after every amount, by its code, on the map and off it", () => {
+    const { ranked, worded, elsewhere } = tallyOf([
+      { code: "NO", value: null, text: "310 NOK" },
+      { code: "CH", value: Number.NaN, text: "12,50 CHF" },
+      { code: "DE", value: 8 },
+      { code: "AT", value: -3 },
+      { code: "EU", value: null, text: "4 CHF" },
+      { code: "", value: 2 },
+    ]);
+    expect(ranked).toEqual(["DE", "AT"]);
+    expect(worded).toEqual(["CH", "NO"]);
+    expect(elsewhere).toEqual(["", "EU"]);
+  });
+
+  it("is none where the amount is known, where the text is empty or where the code came twice", () => {
+    const { ranked, worded } = tallyOf([
+      { code: "DE", value: 8, text: "8 Euro" },
+      { code: "FR", value: 0, text: "0 Euro" },
+      { code: "IT", value: null, text: "" },
+      { code: "ES", value: null },
+      { code: "CH", value: null, text: "12,50 CHF" },
+      { code: "ch", value: null, text: "3,00 $" },
+    ]);
+    expect(ranked).toEqual(["DE"]);
+    expect(worded).toEqual([]);
+  });
+
+  it("takes no part in the frame", () => {
+    const only = tallyOf([{ code: "CH", value: null, text: "12,50 CHF" }]);
+    expect(frameOf(only.ranked, () => 0)).toBeNull();
+  });
+});
+
 describe("the step of an amount", () => {
   it("is the strongest for the most, however few there are", () => {
     expect(stepsOf([1])).toEqual([4]);
@@ -326,6 +401,118 @@ describe("the country a finger meant", () => {
 
   it("on a map so small that a country is no wider than a finger, is the one nearest to it", () => {
     expect(countryNear(place("BE").at, null, 0.35, counted)).toBe("BE");
+  });
+});
+
+/** The point of a country's largest part that is farthest from its border, on a grid of its box. */
+function heartOf(code: string): readonly [number, number] {
+  const { box, d = "" } = place(code);
+  const [left, top, right, bottom] = box;
+  const edges = d.split("z").flatMap((ring) => {
+    let [x, y] = [0, 0];
+    const corners = [...ring.matchAll(/(-?\d*\.?\d+) ?(-?\d*\.?\d+)/g)].map(([, dx, dy]) => {
+      x += Number(dx);
+      y += Number(dy);
+      return [x, y] as const;
+    });
+    return corners.map((corner, at) => [corners.at(at - 1) ?? corner, corner] as const);
+  });
+  let heart = [left, top] as const;
+  let most = 0;
+  for (let step = 0; step < 900; step++) {
+    const x = left + ((right - left) * ((step % 30) + 0.5)) / 30;
+    const y = top + ((bottom - top) * (Math.floor(step / 30) + 0.5)) / 30;
+    let holds = false;
+    let away = Infinity;
+    for (const [[ax, ay], [bx, by]] of edges) {
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) holds = !holds;
+      const long = (bx - ax) ** 2 + (by - ay) ** 2;
+      const along =
+        long && Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long));
+      away = Math.min(away, Math.hypot(ax + along * (bx - ax) - x, ay + along * (by - ay) - y));
+    }
+    if (!holds || away <= most) continue;
+    most = away;
+    heart = [x, y];
+  }
+  return heart;
+}
+
+/** How wide the map is in a card on a phone of 390px and of 320px. */
+const PHONES = [326, 256];
+
+describe("a tap on a country without an amount, while every other one has one", () => {
+  const everyOther = (code: string) => [...PLACES.keys()].filter((each) => each !== code);
+  const land = [...PLACES.values()].filter(({ d }) => d !== undefined);
+  /** The size of a country, in px, on a map `width` px wide: of the whole world, or framed on it. */
+  const views = ({ code }: { code: string }) =>
+    PHONES.flatMap((width) => {
+      const frame = framed({ [code]: 1 });
+      if (!frame) return [width / WIDTH];
+      return [width / WIDTH, (width / WIDTH) * zoomOf(frame)];
+    });
+
+  it("reads that country in its heart, wherever it is wide enough to hit", () => {
+    let checked = 0;
+    const others: string[] = [];
+    for (const { code, box } of land) {
+      const heart = heartOf(code);
+      for (const scale of views({ code })) {
+        const size = Math.max(box[2] - box[0], box[3] - box[1]) * scale;
+        if (size < 7) continue;
+        checked++;
+        const read = countryNear(heart, code, scale, everyOther(code));
+        if (read !== code) others.push(`${code}, ${Math.round(size)}px: ${read}`);
+      }
+    }
+    // Italy is long and not wide: on a phone's whole world San Marino is 2px from its heart.
+    expect(others).toEqual(["IT, 10px: SM", "IT, 8px: SM"]);
+    // Most countries in their frame at both widths, the large ones on the whole world as well.
+    expect(checked).toBeGreaterThan(300);
+  });
+
+  it("says France at 26px, not Belgium", () => {
+    const { at, box } = place("FR");
+    const scale = 26 / (box[2] - box[0]);
+    expect(countryNear(at, "FR", scale, ["DE", "BE", "LU", "NL", "CH"])).toBe("FR");
+    // Beside Belgium as well, which is large enough to be hit itself.
+    expect(countryNear([504, 69], "FR", scale, ["DE", "BE", "NL", "CH"])).toBe("FR");
+  });
+
+  it("still reads a small one right beside the finger", () => {
+    for (const { code, at, small } of PLACES.values()) {
+      if (!small) continue;
+      for (const width of PHONES) {
+        for (const zoom of [1, 3]) {
+          const scale = (width / WIDTH) * zoom;
+          for (const { code: under } of land) {
+            if (under === code) continue;
+            // On its place, whatever is drawn there, and 1px beside it.
+            expect(countryNear(at, under, scale, [code]), `${code} on ${under}`).toBe(code);
+            expect(countryNear([at[0] + 1 / scale, at[1]], under, scale, [code])).toBe(code);
+          }
+        }
+      }
+    }
+  });
+
+  it("reads one a finger's width away from the sea, as before", () => {
+    const [x, y] = place("MT").at;
+    expect(countryNear([x + 20, y], null, 1, ["MT"])).toBe("MT");
+    expect(countryNear([x + 23, y], null, 1, ["MT"])).toBeNull();
+  });
+});
+
+describe("a country a mark may cover whole", () => {
+  it("is one no larger than the mark", () => {
+    expect(underAMark(place("CH"), 0.8)).toBe(true);
+    expect(underAMark(place("CH"), 1.2)).toBe(false);
+    expect(underAMark(place("IT"), 0.8)).toBe(false);
+  });
+
+  it("shares the place with it: whichever has its middle nearer", () => {
+    expect(countryAt(place("CH").at, ["LI", "CH"], null)).toBe("CH");
+    expect(countryAt(place("LI").at, ["LI", "CH"], null)).toBe("LI");
   });
 });
 

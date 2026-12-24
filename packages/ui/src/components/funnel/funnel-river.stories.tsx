@@ -10,6 +10,7 @@ import type { FunnelStep } from "./funnel-steps";
 import {
   ads,
   alone,
+  change,
   InCard,
   joined,
   joinedBefore,
@@ -106,6 +107,53 @@ export const OffTheScale: Story = {
       // Its strip shows the change of period alone; in `Default` the river still pours in then.
       drawIn={false}
     />
+  ),
+};
+
+/** Every step counts devices, so how few of them all are left is what the river says. */
+const stock: FunnelStep[] = [
+  { key: "stock", name: "Im Lager", value: 1_284 },
+  { key: "checked", name: "Geprüft", value: 171, change: change(18) },
+  { key: "repaired", name: "Repariert", value: 96, change: change(7) },
+  { key: "sold", name: "Verkauft", value: 22, change: change(-12) },
+];
+const places: FunnelDoor[] = [
+  { key: "north", name: "Halle Nord", data: stock.slice(0, 3) },
+  {
+    key: "south",
+    name: "Halle Süd",
+    data: [
+      { key: "stock", name: "Im Lager", value: 318 },
+      { key: "checked", name: "Geprüft", value: 204, change: change(-3) },
+      { key: "repaired", name: "Repariert", value: 131, change: change(24) },
+    ],
+  },
+];
+
+/**
+ * A first step far larger than the rest that stays on the scale (`oneScale`): all of them count
+ * devices, so nothing is off it and no waves cross the water. The fewest are a thread.
+ */
+export const OneScale: Story = {
+  name: "One scale",
+  parameters: { visual: { viewport: { width: 890, height: 490 } } },
+  render: () => (
+    <div className="flex flex-wrap items-start gap-6">
+      <InCard title="Aus dem Lager" className="w-[24rem] max-w-full">
+        <FunnelRiver aria-label="Aus dem Lager" data={stock} oneScale />
+      </InCard>
+      <InCard title="Aus zwei Hallen" className="w-[28rem] max-w-full">
+        <FunnelRiver
+          aria-label="Aus zwei Hallen"
+          doors={places}
+          data={[
+            { key: "all", name: "Alle Reparierten", value: 227 },
+            { key: "sold", name: "Verkauft", value: 41, change: change(9) },
+          ]}
+          oneScale
+        />
+      </InCard>
+    </div>
   ),
 };
 

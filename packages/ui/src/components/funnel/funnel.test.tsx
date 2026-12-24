@@ -92,8 +92,28 @@ describe("the rates of a funnel", () => {
     expect(rateOptions(0.1).maximumFractionDigits).toBe(0);
   });
 
+  const plain = (kept: number, locale = "de-DE", decimals?: number) =>
+    readable(rateText(kept, locale, decimals));
+
+  it("have as many decimals as a step says, whatever their size", () => {
+    expect(plain(0.0211, "de-DE", 2)).toBe("2,11 %");
+    expect(plain(0.4, "de-DE", 2)).toBe("40,00 %");
+    expect(plain(0.0211, "en-GB", 0)).toBe("2%");
+    expect(plain(0.0004, "de-DE", 1)).toBe("< 0,1 %");
+    expect(plain(0, "de-DE", 1)).toBe("0,0 %");
+    const data = [
+      { name: "Gezeigt", value: 10_000 },
+      { name: "Geklickt", value: 211, rateDecimals: 2 },
+      { name: "Bestellt", value: 80 },
+    ];
+    for (const locale of [undefined, "de-DE"]) {
+      const html = readable(renderToStaticMarkup(<Funnel data={data} locale={locale} />));
+      expect(html).toContain("2,11 %");
+      expect(html).toContain("38 %");
+    }
+  });
+
   it("keep two under one percent, and never read as 0 where they are not", () => {
-    const plain = (kept: number, locale = "de-DE") => readable(rateText(kept, locale));
     expect(plain(0.0083)).toBe("0,83 %");
     expect(plain(0.0008)).toBe("0,08 %");
     expect(plain(0.00004)).toBe("< 0,01 %");

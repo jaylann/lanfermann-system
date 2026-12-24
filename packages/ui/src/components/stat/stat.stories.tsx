@@ -10,6 +10,7 @@ import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
 import { StoryLogo } from "@/components/icon-tile/story-marks";
 import { Meter, MeterTrack } from "@/components/meter/meter";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
+import { LocaleProvider } from "@/locale/locale";
 
 import { Stat, StatChange, StatGroup, StatLabel, StatValue } from "./stat";
 
@@ -36,6 +37,55 @@ export const Default: Story = {
       </StatChange>
     </Stat>
   ),
+};
+
+/**
+ * A score out of a hundred changes in points: from 60 to 75 is „+15“, not „+25 %“, which reads as
+ * 25 points. The amount stands bare beside the score, and its unit is said to assistive tech.
+ */
+export const InPoints: Story = {
+  parameters: { visual: { viewport: { width: 620, height: 180 } } },
+  render: () => (
+    <StatGroup className="w-full max-w-xl">
+      <Stat>
+        <StatLabel>Barrierefreiheit</StatLabel>
+        <StatValue>75</StatValue>
+        <StatChange trend="up" tone="positive" context="seit der letzten Prüfung">
+          +15<span className="sr-only"> Punkte</span>
+        </StatChange>
+      </Stat>
+      <Stat>
+        <StatLabel>Lesbarkeit</StatLabel>
+        <StatValue>89</StatValue>
+        <StatChange trend="down" tone="negative" context="seit der letzten Prüfung">
+          −1<span className="sr-only"> Punkt</span>
+        </StatChange>
+      </Stat>
+    </StatGroup>
+  ),
+};
+
+/** As a test: what is heard of a change in points, on a German and on an English page. */
+export const InPointsSaid: Story = {
+  render: () => (
+    <>
+      <StatChange trend="up" tone="positive">
+        +15<span className="sr-only"> Punkte</span>
+      </StatChange>
+      <LocaleProvider locale="en">
+        <StatChange trend="down" tone="negative">
+          −3<span className="sr-only"> points</span>
+        </StatChange>
+      </LocaleProvider>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const said = [...canvasElement.querySelectorAll('[data-slot="stat-change-amount"]')];
+    await expect(said.map((amount) => amount.textContent)).toEqual([
+      "Gestiegen: +15 Punkte",
+      "Down: −3 points",
+    ]);
+  },
 };
 
 /** The figures of a dashboard, the first thing after sign-in. */

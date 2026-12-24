@@ -337,6 +337,10 @@ export {
 } from "./components/database-view/model";
 export { type DatabaseNewStart } from "./components/database-view/new-record";
 export {
+  type DatabaseNumberOptions,
+  formatDatabaseNumber,
+} from "./components/database-view/number-text";
+export {
   type DatabaseCalendarConfig,
   type DatabaseCalendarSpan,
   type DatabaseChange,
@@ -735,7 +739,16 @@ export {
   NumberFieldInput,
   type NumberFieldProps,
 } from "./components/number-field/number-field";
+export {
+  OfHundred,
+  type OfHundredPart,
+  type OfHundredProps,
+} from "./components/of-hundred/of-hundred";
 export { OtpField, type OtpFieldProps } from "./components/otp-field/otp-field";
+export { OutlierList, type OutlierListProps } from "./components/outliers/outlier-list";
+export { OutlierPlot, type OutlierPlotProps } from "./components/outliers/outlier-plot";
+export type { OutlierPart } from "./components/outliers/outliers";
+export type { OutlierWords } from "./components/outliers/use-outliers";
 export {
   PageHeader,
   PageHeaderActions,
@@ -811,6 +824,15 @@ export { Prose } from "./components/prose/prose";
 export { Quote, type QuoteProps } from "./components/quote/quote";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./components/radio/radio";
 export { RadioCard, type RadioCardProps } from "./components/radio-card/radio-card";
+export { Rank, type RankProps } from "./components/rank/rank";
+export type { RankPlace, RankReach, RankSize } from "./components/rank/rank-layout";
+export {
+  RateChart,
+  type RateChartActive,
+  type RateChartProps,
+  type RateChartWords,
+  type RateStretch,
+} from "./components/rate-chart/rate-chart";
 export { Rating, type RatingProps } from "./components/rating/rating";
 export {
   ReferenceEntry,
@@ -936,6 +958,13 @@ export {
   type ShortcutListProps,
 } from "./components/shortcut/shortcut-list";
 export {
+  Shortfall,
+  type ShortfallPart,
+  type ShortfallProps,
+  type ShortfallStep,
+  type ShortfallWords,
+} from "./components/shortfall/shortfall";
+export {
   SideNav,
   SideNavGroup,
   type SideNavGroupProps,
@@ -1016,6 +1045,7 @@ export {
   type SliderThumbProps,
   SliderValue,
 } from "./components/slider/slider";
+export { type SliderMark } from "./components/slider/use-slider-marks";
 export { siteOf, type Source } from "./components/sources/source-list";
 export {
   SourceList,
@@ -1025,7 +1055,11 @@ export {
   Sources,
   type SourcesProps,
 } from "./components/sources/sources";
-export { Sparkline, type SparklineProps } from "./components/sparkline/sparkline";
+export {
+  Sparkline,
+  type SparklineProps,
+  type SparklineStretch,
+} from "./components/sparkline/sparkline";
 export { Spinner, type SpinnerProps } from "./components/spinner/spinner";
 export {
   Stat,
@@ -1133,6 +1167,7 @@ export {
   TimeSeriesChartGroup,
   type TimeSeriesChartGroupActive,
   type TimeSeriesChartGroupProps,
+  type TimeSeriesChartStretch,
 } from "./components/time-series-chart/time-series-chart-group";
 export {
   Timeline,
@@ -1140,7 +1175,11 @@ export {
   type TimelineGroupProps,
   TimelineItem,
   type TimelineItemProps,
+  type TimelineProps,
 } from "./components/timeline/timeline";
+export { TimelineResult, type TimelineResultProps } from "./components/timeline/timeline-result";
+export { TimelineRun, type TimelineRunProps } from "./components/timeline/timeline-run";
+export { TimelineVerdict, type TimelineVerdictProps } from "./components/timeline/timeline-verdict";
 export {
   toast,
   Toaster,
@@ -1200,6 +1239,13 @@ export {
   type WaterfallWords,
 } from "./components/waterfall/waterfall";
 export {
+  WithinLimits,
+  type WithinLimitsArea,
+  type WithinLimitsItem,
+  type WithinLimitsProps,
+  type WithinLimitsWords,
+} from "./components/within-limits/within-limits";
+export {
   WorldMapSkeleton,
   type WorldMapSkeletonProps,
 } from "./components/world-map/world-map-skeleton";
@@ -1215,9 +1261,21 @@ export {
   WrittenText,
   type WrittenTextProps,
 } from "./components/written-summary/written-summary";
+export {
+  ZoneGrid,
+  type ZoneGridCell,
+  type ZoneGridColumn,
+  type ZoneGridLead,
+  type ZoneGridProps,
+  type ZoneGridRow,
+  type ZoneGridStep,
+  type ZoneGridWords,
+  type ZoneGridZone,
+} from "./components/zone-grid/zone-grid";
 export { type ChartDetail } from "./internal/chart/details";
 export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
+export { type UsualBetter, type UsualColors } from "./internal/chart/usual";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
 export { type FieldLayout } from "./internal/field-layout";
 export { type Band, bandOf, type BandTone, lighthouseBands } from "./lib/bands";
@@ -1231,6 +1289,7 @@ export {
 } from "./lib/color";
 export {
   type DateOptions,
+  type DurationOptions,
   formatClock,
   formatDate,
   formatDuration,

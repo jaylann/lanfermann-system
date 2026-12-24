@@ -1,9 +1,10 @@
 "use client";
 
-import { type CSSProperties, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { forcedPointer } from "@/internal/chart/forced-colors";
 import { lane, laneAt } from "@/internal/chart/lane";
+import { useLeaving } from "@/internal/chart/use-leaving";
 import { cn } from "@/lib/cn";
 
 /** The days being read that something happened on, and where the line stands on each. */
@@ -86,21 +87,7 @@ export function MarkLight({
   glow?: boolean;
   className?: string;
 }) {
-  const [shown, setShown] = useState<{ now: Lit | null; gone: Lit | null }>({
-    now: lit,
-    gone: null,
-  });
-  // Compared while rendering, as React asks for state that follows a prop.
-  if (lit?.key !== shown.now?.key) setShown({ now: lit, gone: shown.now });
-  const { gone } = shown;
-  useEffect(() => {
-    if (!gone) return;
-    const timer = window.setTimeout(
-      () => setShown((old) => (old.gone === gone ? { ...old, gone: null } : old)),
-      400,
-    );
-    return () => window.clearTimeout(timer);
-  }, [gone]);
+  const gone = useLeaving(lit);
   if (!lit && !gone) return null;
   return (
     <div aria-hidden className={cn(lane, className)}>

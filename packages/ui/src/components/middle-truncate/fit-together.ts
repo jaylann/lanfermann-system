@@ -82,8 +82,8 @@ function write(probe: HTMLElement, text: string): void {
  * Cuts all these texts with as few layouts as one of them needs alone. A width read after a write
  * lays the page out, so a text that measured itself cost a layout per try and per text, each
  * longer the longer the page is (#548). Here every probe is written, then every probe is read: one
- * layout for all rooms and whole texts, and one for each round of tries (`fitName` halves the
- * letters in question each time, so a long path takes six or seven).
+ * layout for all rooms and whole texts, and one for each round of tries (`fitName` starts
+ * where the letters' average width puts the cut, so a long path takes two or three).
  *
  * Between two passes a probe holds its whole text, so a pass that knows its cuts already (a column
  * easing open beside a grid of names) writes nothing at all.

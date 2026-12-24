@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { extensionOf, fitName, kindOf, mayBeTransparent, splitName, typeWord } from "./kinds";
+import {
+  extensionOf,
+  fitName,
+  kindOf,
+  lettersOf,
+  mayBeTransparent,
+  splitName,
+  typeWord,
+} from "./kinds";
 
 describe("mayBeTransparent", () => {
   it("says yes for the formats that can hold see-through pixels", () => {
@@ -110,6 +118,64 @@ describe("fitName", () => {
 
   it("never cuts through an emoji", () => {
     expect(fit("Urlaub-📷📷📷📷.zip", 14)).toBe("Url…📷📷📷.zip");
+  });
+});
+
+describe("fitName's tries", () => {
+  // Letters as uneven as a font draws them: an „i“ is a quarter of a „W“.
+  const drawn = (text: string) =>
+    Array.from(text).reduce(
+      (sum, letter) => sum + (/[il.]/.test(letter) ? 3 : /[MW]/.test(letter) ? 12 : 7),
+      0,
+    );
+  const search = (name: string, width: number) => {
+    const tries = fitName(name, width);
+    let step = tries.next(0);
+    let count = 0;
+    while (!step.done) {
+      count++;
+      step = tries.next(drawn(step.value));
+    }
+    return { cut: step.value, count };
+  };
+
+  it("finds the longest cut that fits, in every width", () => {
+    for (const name of [
+      "ilililililililWMWMWMWMWMWM.pdf",
+      "WMWMWMWMWMilililililililil.pdf",
+      "Angebot-Will.pdf",
+    ]) {
+      const head = name.slice(0, -4 - 3);
+      for (let width = drawn("W…bst.pdf"); width < drawn(name); width++) {
+        const cuts = Array.from(head, (_, i) => `${head.slice(0, i + 1)}…${name.slice(-7)}`);
+        const longest = cuts.findLast((cut) => drawn(cut) <= width);
+        if (longest) expect(search(name, width).cut).toBe(longest);
+      }
+    }
+  });
+
+  it("asks for few widths, since each is a layout of the page", () => {
+    const name = `https://muster.example/${"herbst-".repeat(8)}seite-14.html`;
+    const counts = Array.from({ length: 200 }, (_, i) => search(name, 150 + i).count);
+    // The whole name, then the tries: halving the letters took six or seven.
+    expect(counts.reduce((sum, count) => sum + count) / counts.length).toBeLessThan(5);
+    expect(Math.max(...counts)).toBeLessThan(9);
+  });
+});
+
+describe("lettersOf", () => {
+  it("takes a plain text apart as the segmenter does", () => {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    for (const text of [
+      "Grüße_10\u00a0%.pdf",
+      "Fru\u0308hjahr",
+      "a\r\nb",
+      "📷👩‍👩‍👧👋🏽",
+      "©\ufe0f",
+      "",
+    ]) {
+      expect(lettersOf(text)).toEqual(Array.from(segmenter.segment(text), (part) => part.segment));
+    }
   });
 });
 

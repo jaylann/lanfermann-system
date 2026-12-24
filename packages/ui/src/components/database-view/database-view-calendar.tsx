@@ -97,10 +97,38 @@ export type DatabaseViewCalendarProps = {
    *
    * It is decoration to assistive tech, which hears how many entries a day has and reads their
    * words in the day's list: put no word in it that stands nowhere else. A day with more entries
-   * than marks fit shows two and „+n“, chosen by the entries' options as ever. It is called with
-   * every draw: keep it quick, and use no hooks in it.
+   * than marks fit shows two and „+n“, chosen by the entries' options as ever, after those that
+   * `keeps` and `markWarns` name. It is called with every draw: keep it quick, and use no hooks
+   * in it.
    */
   renderMark?: (item: DatabaseItem, context: DatabaseCalendarMarkContext) => ReactNode;
+  /**
+   * Whether a record stays in sight where its day has more entries than fit: the one that is open
+   * in a composer beside the calendar, so its writer sees where it lands. It has a line in a
+   * month's cell, a lane in the hours and a mark on a phone's month, in its place by its time,
+   * and „+n“ counts the others. The view does not mark it: how it looks is the page's to say
+   * (`renderEntry`, `renderMark`). A filter or a search still leaves it out, and nothing is
+   * scrolled to it (`calendarDate` shows its day).
+   *
+   * Name one, or the few that are being written: where there is no room for all, the first of the
+   * day stay. It is called with every draw for each entry of the days drawn: keep it quick.
+   */
+  keeps?: (item: DatabaseItem) => boolean;
+  /**
+   * For a phone's month only: whether a record's mark warns (`renderMark`), as that of a slot
+   * that nobody confirmed. The month keeps it in sight on a full day, in its place by its time.
+   * Such a day shows two marks and „+n“, picked by the entries' options, which do not tell this
+   * record from the others of its option.
+   *
+   * One that warns stands beside one that `keeps` names, or else beside a red one; a second one
+   * that warns is chosen as any other is. Where „+n“ has two digits a single mark is left: the
+   * kept one's, else that of one that warns, and a red one is counted.
+   *
+   * The view draws no warning of its own: that is `renderMark`'s. The day's list and what
+   * assistive tech hears stay as they are, so let the record's words say what is wrong as well.
+   * It is called with every draw: keep it quick.
+   */
+  markWarns?: (item: DatabaseItem) => boolean;
   /**
    * Whether a record may be made at, or moved to, a day (`"2026-12-21"`) or a moment
    * (`"2026-12-21T09:30"`): `false` for the past, where nothing is planned behind today. Every
@@ -149,6 +177,8 @@ export type DatabaseViewCalendarProps = {
 };
 
 const everywhere = () => true;
+const nothingKept = () => false;
+const nothingWarns = () => false;
 
 /**
  * The height of a calendar the page gives none: its hours, and a month's weeks, scroll in a box
@@ -178,6 +208,8 @@ export function DatabaseViewCalendar({
   className,
   renderEntry,
   renderMark,
+  keeps = nothingKept,
+  markWarns = nothingWarns,
   allows = everywhere,
   menu,
   shortcuts = "page",
@@ -216,6 +248,8 @@ export function DatabaseViewCalendar({
       className={className}
       renderEntry={renderEntry}
       renderMark={renderMark}
+      keeps={keeps}
+      markWarns={markWarns}
       allows={allows}
       menu={menu}
       shortcuts={shortcuts}
@@ -228,6 +262,8 @@ function Calendar({
   className,
   renderEntry,
   renderMark,
+  keeps,
+  markWarns,
   allows,
   menu,
   shortcuts,
@@ -236,6 +272,8 @@ function Calendar({
   className?: string;
   renderEntry: DatabaseViewCalendarProps["renderEntry"];
   renderMark: DatabaseViewCalendarProps["renderMark"];
+  keeps: NonNullable<DatabaseViewCalendarProps["keeps"]>;
+  markWarns: NonNullable<DatabaseViewCalendarProps["markWarns"]>;
   allows: NonNullable<DatabaseViewCalendarProps["allows"]>;
   menu: DatabaseViewCalendarProps["menu"];
   shortcuts: DatabaseCalendarShortcuts;
@@ -291,12 +329,14 @@ function Calendar({
     () => (span === "month" ? null : gridDays(span, date, narrow, first)),
     [span, date, narrow, first],
   );
+  const keepsEntry = useCallback((entry: CalendarEntry) => keeps(entry.item), [keeps]);
+  const warnsEntry = useCallback((entry: CalendarEntry) => markWarns(entry.item), [markWarns]);
   const keys = useMemo(
     () =>
       sight === null
-        ? monthKeys(weeks, byDay, rows, narrow ? picked : null)
-        : gridKeys(sight, byDay, narrow),
-    [sight, weeks, byDay, rows, narrow, picked],
+        ? monthKeys(weeks, byDay, rows, narrow ? picked : null, keepsEntry)
+        : gridKeys(sight, byDay, narrow, keepsEntry),
+    [sight, weeks, byDay, rows, narrow, picked, keepsEntry],
   );
   const selection = useViewSelection({
     keys,
@@ -467,6 +507,8 @@ function Calendar({
       mark,
       renderEntry,
       renderMark,
+      keeps: keepsEntry,
+      markWarns: warnsEntry,
       takes,
       moves,
       movesTo,
@@ -490,6 +532,8 @@ function Calendar({
       mark,
       renderEntry,
       renderMark,
+      keepsEntry,
+      warnsEntry,
       takes,
       moves,
       movesTo,

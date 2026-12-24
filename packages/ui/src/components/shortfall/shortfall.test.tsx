@@ -1,0 +1,191 @@
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
+import { LocaleProvider } from "@/locale/locale";
+
+import { TIERS } from "./gap";
+import { Shortfall, type ShortfallPart, type ShortfallProps } from "./shortfall";
+
+const steps = [
+  { name: "Warteliste anschreiben", value: 148 },
+  { name: "Gutscheine setzen", value: 96 },
+  { name: "Mittwochskurs anbieten", value: 61 },
+];
+const month = { label: "Bis zum Ziel", from: 4_380, to: 8_400, steps };
+
+/** What a reader gets, without the tags; a no-break space reads as a space. */
+const textOf = (node: ReactNode) =>
+  renderToStaticMarkup(node)
+    .replace(/<[^>]*>/g, "")
+    .replace(/[\u00a0\u202f]/g, " ");
+
+const drawings = (["fan", "measure"] as const).flatMap((variant) =>
+  (["horizontal", "vertical"] as const).map((orientation) => ({ variant, orientation })),
+);
+const euro = { style: "currency", currency: "EUR", maximumFractionDigits: 0 } as const;
+
+describe("a Shortfall without a browser", () => {
+  it.each(drawings)("says what stays open, $variant $orientation", (drawing) => {
+    const text = textOf(<Shortfall {...month} {...drawing} format={euro} />);
+    // 8.400 less 4.380 and all three steps, and never a sum of only some of them.
+    expect(text).toContain("3.715 €");
+    expect(text).toMatch(/mit allen/);
+  });
+
+  it.each(drawings)("speaks English, $variant $orientation", (drawing) => {
+    const text = textOf(
+      <LocaleProvider locale="en">
+        <Shortfall {...month} {...drawing} format={euro} />
+      </LocaleProvider>,
+    );
+    expect(text).toContain("€3,715");
+    expect(text).not.toMatch(/fehlen|Schritt|bis|Ziel/);
+  });
+
+  it("names the goal at every width, and says that it is the least that stays missing", () => {
+    const html = renderToStaticMarkup(<Shortfall {...month} format={euro} />);
+    const layouts = html.split('data-slot="shortfall-fan"').slice(1);
+    expect(layouts).toHaveLength(TIERS.length);
+    layouts.forEach((layout, tier) => {
+      expect(layout.match(/bis zum Ziel/g), `tier ${tier}`).toHaveLength(1);
+      if (TIERS[tier]! >= 264) expect(layout, `tier ${tier}`).toContain("fehlen mindestens");
+    });
+  });
+
+  it("takes its own words, one by one", () => {
+    const text = textOf(
+      <Shortfall {...month} variant="measure" words={{ steps: "Maßnahmen", step: "Maßnahme" }} />,
+    );
+    expect(text).toContain("3 Maßnahmen");
+    expect(text).toContain("fehlen");
+  });
+
+  it("never writes that nought is missing", () => {
+    const near = { ...month, format: euro, orientation: "vertical" } as const;
+    expect(textOf(<Shortfall {...near} to={4_685.3} />)).toContain("Kann reichen");
+    const reached = textOf(<Shortfall {...near} to={4_380.4} />);
+    expect(reached).toContain("Ziel erreicht");
+    expect(reached).not.toMatch(/(?<![\d.])0 €/);
+  });
+
+  it("joins names in the language of its words, whatever its numbers are in", () => {
+    const text = textOf(
+      <Shortfall
+        {...month}
+        variant="measure"
+        orientation="vertical"
+        locale="en"
+        defaultPicked={steps.map((s) => s.name)}
+      />,
+    );
+    expect(text).toContain("4,380");
+    expect(text).toContain("Warteliste anschreiben und 2 weitere");
+  });
+
+  it("tells who only hears it how many steps behind the last chip are picked", () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      name: `Schritt ${index}`,
+      value: 300,
+    }));
+    const heard = (picked: string[]) =>
+      renderToStaticMarkup(<Shortfall {...month} steps={many} defaultPicked={picked} />);
+    expect(heard(["Schritt 0"])).not.toMatch(/weitere Schritte, [^"]*gewählt"/);
+    expect(heard(["Schritt 11", "Schritt 10"])).toMatch(
+      /weitere Schritte, [^"]*, 2 davon gewählt"/,
+    );
+  });
+
+  it.each<[ShortfallPart, RegExp]>([
+    ["goal", /Ziel 8\.400/],
+    ["rest", /3\.715/],
+    ["end", /4\.380/],
+  ])("leaves out the %s where something beside it says it", (part, said) => {
+    for (const variant of ["fan", "measure"] as const) {
+      const props: ShortfallProps = { ...month, variant, orientation: "vertical" };
+      expect(textOf(<Shortfall {...props} />)).toMatch(said);
+      expect(textOf(<Shortfall {...props} omit={[part]} />)).not.toMatch(said);
+    }
+  });
+
+  it("leaves out all that is missing, lying", () => {
+    for (const variant of ["fan", "measure"] as const) {
+      expect(textOf(<Shortfall {...month} variant={variant} />)).toMatch(/4\.020/);
+      expect(textOf(<Shortfall {...month} variant={variant} omit={["missing"]} />)).not.toMatch(
+        /4\.020/,
+      );
+    }
+  });
+
+  it.each(drawings)("writes no amount where they are hidden, $variant $orientation", (drawing) => {
+    const html = renderToStaticMarkup(
+      <Shortfall {...month} {...drawing} format={euro} defaultPicked={[steps[0]!.name]} masked />,
+    );
+    const heard = [...html.matchAll(/aria-label="([^"]*)"/g)].map(([, name]) => name).join(" ");
+    expect(textOf(<div dangerouslySetInnerHTML={{ __html: html }} />) + heard).not.toMatch(
+      /148|3\.715|4\.380|8\.400|4\.020|4\.528/,
+    );
+    expect(html).toContain("Ausgeblendet");
+  });
+
+  it.each(drawings)("says an unknown value, never nought, $variant $orientation", (drawing) => {
+    const text = textOf(
+      <Shortfall
+        {...month}
+        {...drawing}
+        steps={[...steps, { name: "Kurs für Kinder", value: null }]}
+        format={euro}
+      />,
+    );
+    expect(text).toContain("unbekannt");
+    expect(text).not.toMatch(/(?<![\d.])0 €/);
+  });
+});
+
+describe("a chart with a Shortfall beside it", () => {
+  const chart = (
+    <TimeSeriesChart
+      data={[
+        { month: "2026-10-01", income: 5_100 },
+        { month: "2026-11-01", income: 4_380 },
+      ]}
+      x="month"
+      series={[{ key: "income", label: "Einnahmen" }]}
+      label="Einnahmen im Monat"
+    />
+  );
+
+  it("stands alone where the chart is not there yet", () => {
+    const alone = textOf(<Shortfall {...month} orientation="vertical" />);
+    expect(alone).toContain("Ziel 8.400");
+    const without = (
+      <Shortfall {...month} orientation="vertical">
+        {false}
+      </Shortfall>
+    );
+    expect(textOf(without)).toBe(alone);
+  });
+
+  it("has the goal on its axis", () => {
+    expect(textOf(chart)).not.toContain("10.000");
+    expect(
+      textOf(
+        <Shortfall {...month} orientation="vertical">
+          {chart}
+        </Shortfall>,
+      ),
+    ).toContain("10.000");
+  });
+
+  it("carries the column in its own grid, and nothing of it alone", () => {
+    expect(renderToStaticMarkup(chart)).not.toContain("time-series-chart-aside");
+    const html = renderToStaticMarkup(
+      <Shortfall {...month} orientation="vertical">
+        {chart}
+      </Shortfall>,
+    );
+    expect(html.match(/data-slot="time-series-chart-aside"/g)).toHaveLength(1);
+    expect(html.match(/data-slot="shortfall-column"/g)).toHaveLength(1);
+  });
+});

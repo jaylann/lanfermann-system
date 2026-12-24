@@ -3,8 +3,7 @@
 import { type RefObject, useEffect, useRef } from "react";
 
 import type { Scrub } from "@/internal/chart/group";
-
-import { sameMark } from "./marker-layer";
+import { sameMark } from "@/internal/chart/mark-pointer";
 
 /**
  * A mark over the plot that was tapped is read until the next touch elsewhere, or on itself: a scrub

@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+
+import { roomOf, usualOf, verdictOf } from "./chance";
+
+describe("the room chance gives a share", () => {
+  it("lies around the usual and closes as more is counted", () => {
+    let before = Infinity;
+    for (const whole of [40, 400, 4000, 40_000, 4_000_000]) {
+      const { low, high } = roomOf(0.08, whole);
+      expect(low).toBeLessThan(0.08);
+      expect(high).toBeGreaterThan(0.08);
+      expect(high - low).toBeLessThan(before);
+      before = high - low;
+    }
+    // A hundred times as many, a tenth as wide.
+    const width = (whole: number) => {
+      const { low, high } = roomOf(0.08, whole);
+      return high - low;
+    };
+    expect(width(1000) / width(100_000)).toBeCloseTo(10, 1);
+  });
+
+  it("holds about nineteen of twenty counts that are as usual", () => {
+    // The binomial itself, added up over the counts whose share lies in the room.
+    const inside = (usual: number, whole: number, confidence?: 0.9 | 0.95 | 0.99) => {
+      const { low, high } = roomOf(usual, whole, confidence);
+      let chance = (1 - usual) ** whole;
+      let sum = 0;
+      for (let part = 0; part <= whole; part++) {
+        if (part / whole >= low && part / whole <= high) sum += chance;
+        chance *= ((whole - part) / (part + 1)) * (usual / (1 - usual));
+      }
+      return sum;
+    };
+    for (const [usual, whole] of [
+      [0.08, 200],
+      [0.08, 900],
+      [0.3, 60],
+      [0.02, 600],
+    ] as const) {
+      expect(inside(usual, whole)).toBeGreaterThan(0.92);
+      expect(inside(usual, whole)).toBeLessThan(0.98);
+      expect(inside(usual, whole, 0.99)).toBeGreaterThan(0.975);
+      expect(inside(usual, whole, 0.9)).toBeLessThan(0.94);
+    }
+  });
+
+  it("is lopsided near none and near all, and never leaves 0 to 1", () => {
+    const { low, high } = roomOf(0.01, 500);
+    expect(high - 0.01).toBeGreaterThan(0.01 - low);
+    for (const usual of [0, 0.001, 0.5, 0.999, 1]) {
+      for (const whole of [1, 3, 50, 1e7]) {
+        const room = roomOf(usual, whole);
+        expect(room.low).toBeGreaterThanOrEqual(0);
+        expect(room.high).toBeLessThanOrEqual(1);
+        expect(room.low).toBeLessThanOrEqual(usual + 1e-12);
+        expect(room.high).toBeGreaterThanOrEqual(usual - 1e-12);
+      }
+    }
+  });
+
+  it("is everything where nothing was counted", () => {
+    expect(roomOf(0.08, 0)).toEqual({ low: 0, high: 1 });
+  });
+});
+
+describe("the usual of a course", () => {
+  it("is the share all make together, not the middle of their shares", () => {
+    expect(
+      usualOf([
+        { part: 1, whole: 10 },
+        { part: 50, whole: 990 },
+      ]),
+    ).toBeCloseTo(0.051);
+  });
+
+  it("leaves out what nobody knows, and is not known without any", () => {
+    expect(
+      usualOf([
+        { part: null, whole: null },
+        { part: 3, whole: 30 },
+      ]),
+    ).toBeCloseTo(0.1);
+    expect(usualOf([{ part: null, whole: null }])).toBeNull();
+    expect(usualOf([{ part: 0, whole: 0 }])).toBeNull();
+    expect(usualOf([])).toBeNull();
+  });
+});
+
+describe("a verdict", () => {
+  it("needs more of a difference the fewer were counted", () => {
+    expect(verdictOf({ part: 11, whole: 100 }, 0.08)).toBe("within");
+    expect(verdictOf({ part: 1100, whole: 10_000 }, 0.08)).toBe("above");
+    expect(verdictOf({ part: 500, whole: 10_000 }, 0.08)).toBe("below");
+  });
+
+  it("needs more of it the surer it has to be", () => {
+    const one = { part: 106, whole: 1000 };
+    expect(verdictOf(one, 0.08, 0.95)).toBe("above");
+    expect(verdictOf(one, 0.08, 0.99)).toBe("above");
+    expect(verdictOf({ part: 99, whole: 1000 }, 0.08, 0.95)).toBe("above");
+    expect(verdictOf({ part: 99, whole: 1000 }, 0.08, 0.99)).toBe("within");
+  });
+
+  it("tells nought, too few and not known apart", () => {
+    expect(verdictOf({ part: 0, whole: 164 }, 0.08)).toBe("below");
+    expect(verdictOf({ part: 0, whole: 9 }, 0.08)).toBe("few");
+    expect(verdictOf({ part: 0, whole: 0 }, 0.08)).toBe("few");
+    expect(verdictOf({ part: null, whole: null }, 0.08)).toBe("unknown");
+    expect(verdictOf({ part: null, whole: 900 }, 0.08)).toBe("unknown");
+  });
+
+  it("says a jump of a rare kind that chance cannot bring about, however few were expected", () => {
+    expect(verdictOf({ part: 50, whole: 1000 }, 0.001)).toBe("above");
+    expect(verdictOf({ part: 950, whole: 1000 }, 0.999)).toBe("below");
+    expect(verdictOf({ part: 9000, whole: 200_000 }, 0.00001)).toBe("above");
+    // One where a tenth was expected is a single case, and a few more than usual are chance.
+    expect(verdictOf({ part: 1, whole: 100 }, 0.001)).toBe("few");
+    expect(verdictOf({ part: 7, whole: 1000 }, 0.003)).toBe("few");
+    expect(verdictOf({ part: 9, whole: 1000 }, 0.003)).toBe("above");
+    expect(verdictOf({ part: 9, whole: 1000 }, 0.003, 0.99)).toBe("few");
+  });
+
+  it("is few at either end: too few that did, too few that did not", () => {
+    expect(verdictOf({ part: 2, whole: 1000 }, 0.002)).toBe("few");
+    expect(verdictOf({ part: 998, whole: 1000 }, 0.998)).toBe("few");
+  });
+
+  it("finds nothing unusual where none did, or all", () => {
+    expect(verdictOf({ part: 0, whole: 5000 }, 0)).toBe("within");
+    expect(verdictOf({ part: 5000, whole: 5000 }, 1)).toBe("within");
+  });
+});

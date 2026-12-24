@@ -1,0 +1,389 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { type ReactNode, useState } from "react";
+import { expect, within } from "storybook/test";
+
+import { Button } from "@/components/button/button";
+import { Card, CardBar } from "@/components/card/card";
+import { Heading } from "@/components/heading/heading";
+
+import { blood, bloodWords, calm, degrees, delivery, hard, rooms, roomWords } from "./story-data";
+import { WithinLimits, type WithinLimitsItem } from "./within-limits";
+
+const meta = {
+  title: "Components/WithinLimits",
+  component: WithinLimits,
+  parameters: { layout: "padded", visual: { viewport: { width: 760, height: 480 } } },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj;
+
+const Sheet = ({
+  title,
+  width = "w-[45rem]",
+  children,
+}: {
+  title: string;
+  width?: string;
+  children: ReactNode;
+}) => (
+  <Card className={`${width} max-w-full`}>
+    <CardBar>
+      <Heading level={2} size="label">
+        {title}
+      </Heading>
+    </CardBar>
+    <div className="p-5">{children}</div>
+  </Card>
+);
+
+const deliverySources = ["Erwartet", "Erreicht"] as const;
+
+/** Five values without a unit in common, each as it was expected and as it came. */
+export const Default: Story = {
+  render: () => (
+    <Sheet title="Lieferdienst im Oktober">
+      <WithinLimits
+        aria-label="Lieferdienst im Oktober"
+        data={delivery}
+        sources={deliverySources}
+        words={{ missing: "nicht erfasst" }}
+      />
+    </Sheet>
+  ),
+};
+
+/** Values that can be too low and too high, one far past its limit, some with one limit only. */
+export const Ranges: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 1100 } } },
+  render: () => (
+    <Sheet title="Blutwerte vom 3. November">
+      <WithinLimits
+        aria-label="Blutwerte vom 3. November"
+        data={blood}
+        sources={["Labor Nord", "Labor Süd"]}
+        words={bloodWords}
+      />
+    </Sheet>
+  ),
+};
+
+/** A range with a stretch on either side that is only a little off, through nought. */
+export const RangesWithAMiddle: Story = {
+  name: "Ranges with a middle",
+  render: () => (
+    <Sheet title="Temperaturen in der Nacht">
+      <WithinLimits
+        aria-label="Temperaturen in der Nacht"
+        data={rooms}
+        sources={["Geplant", "Gemessen"]}
+        format={degrees}
+        words={roomWords}
+      />
+    </Sheet>
+  ),
+};
+
+/** Every state a row can be in. */
+export const States: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 760 } } },
+  render: () => (
+    <Sheet title="Was sein kann">
+      <WithinLimits aria-label="Was sein kann" data={hard} sources={["Geplant", "Gezählt"]} />
+    </Sheet>
+  ),
+};
+
+/** Nothing leaves the band, so nothing has a colour. */
+export const AllGood: Story = {
+  name: "All good",
+  render: () => (
+    <Sheet title="Lieferdienst, alles gut">
+      <WithinLimits aria-label="Lieferdienst, alles gut" data={calm} sources={deliverySources} />
+    </Sheet>
+  ),
+};
+
+const wait = {
+  name: "Wartezeit",
+  value: 70,
+  limits: { good: { to: 45 }, fair: { to: 90 } },
+  format: { style: "unit", unit: "second", unitDisplay: "narrow" },
+} as const;
+
+/** One value alone, from one source and from two. */
+export const OneRow: Story = {
+  name: "One row",
+  render: () => (
+    <div className="flex flex-col gap-5">
+      <Sheet title="Aufzug in Haus 3">
+        <WithinLimits aria-label="Aufzug in Haus 3" data={[wait]} />
+      </Sheet>
+      <Sheet title="Aufzug in Haus 4">
+        <WithinLimits
+          aria-label="Aufzug in Haus 4"
+          data={[{ ...wait, other: 30 }]}
+          sources={["Geplant", "Gemessen"]}
+        />
+      </Sheet>
+    </div>
+  ),
+};
+
+/** On a phone: each row keeps its own piece of the band. */
+export const Phone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1500 } } },
+  render: () => (
+    <div className="flex flex-col gap-5">
+      <Sheet title="Lieferdienst im Oktober">
+        <WithinLimits
+          aria-label="Lieferdienst im Oktober"
+          data={delivery}
+          sources={deliverySources}
+          words={{ missing: "nicht erfasst" }}
+        />
+      </Sheet>
+      <Sheet title="Blutwerte vom 3. November">
+        <WithinLimits
+          aria-label="Blutwerte vom 3. November"
+          data={blood.slice(1, 6)}
+          sources={["Labor Nord", "Labor Süd"]}
+          words={bloodWords}
+        />
+      </Sheet>
+    </div>
+  ),
+};
+
+const linked: WithinLimitsItem[] = delivery.map((item) => ({
+  ...item,
+  href: `#${item.name.toLowerCase().replaceAll(" ", "-")}`,
+}));
+
+/** Each row leads to what stands behind it: the whole row is the link. */
+export const Linked: Story = {
+  parameters: { visual: { target: '[data-slot="within-limits-item"]:nth-child(3) a' } },
+  render: () => (
+    <Sheet title="Lieferdienst im Oktober">
+      <WithinLimits
+        aria-label="Lieferdienst im Oktober"
+        data={linked}
+        sources={deliverySources}
+        words={{ missing: "nicht erfasst" }}
+      />
+    </Sheet>
+  ),
+};
+
+/** The figures and the limits are hidden; where each value stands is not. */
+export const Masked: Story = {
+  render: () => (
+    <Sheet title="Lieferdienst im Oktober">
+      <WithinLimits
+        aria-label="Lieferdienst im Oktober"
+        data={delivery}
+        sources={deliverySources}
+        words={{ missing: "nicht erfasst" }}
+        masked
+      />
+    </Sheet>
+  ),
+};
+
+const euro = { style: "currency", currency: "EUR", maximumFractionDigits: 0 } as const;
+
+/** Amounts too long for their column leave their unit to the figures, then their word. */
+export const LongAmounts: Story = {
+  name: "Long amounts",
+  render: () => (
+    <Sheet title="Ausgaben je Bereich">
+      <WithinLimits
+        aria-label="Ausgaben je Bereich"
+        format={euro}
+        sources={["Haushalt", "Ausgegeben"]}
+        data={[
+          {
+            name: "Straßen und Brücken",
+            other: 2_350_000,
+            value: 2_915_000,
+            limits: { good: { to: 2_400_000 }, fair: { to: 2_800_000 } },
+          },
+          {
+            name: "Schulen",
+            other: 780_000,
+            value: 803_500,
+            limits: { good: { to: 800_000 }, fair: { to: 850_000 } },
+          },
+          {
+            name: "Rücklage",
+            other: 640_000,
+            value: 655_000,
+            limits: { good: { from: 600_000 }, fair: { from: 450_000 } },
+          },
+        ]}
+      />
+    </Sheet>
+  ),
+};
+
+/** Another month: the marks glide to where they now stand, and take the colour of it. */
+export const Changing: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 540 },
+      motion: [{ name: "month", click: '[data-step="month"]' }],
+    },
+  },
+  render: function Render() {
+    const [isCalm, setIsCalm] = useState(false);
+    return (
+      <div className="flex flex-col items-start gap-5">
+        <Sheet title={isCalm ? "Lieferdienst im November" : "Lieferdienst im Oktober"}>
+          <WithinLimits
+            aria-label="Lieferdienst"
+            data={isCalm ? calm : delivery}
+            sources={deliverySources}
+            words={{ missing: "nicht erfasst" }}
+          />
+        </Sheet>
+        <Button variant="secondary" data-step="month" onClick={() => setIsCalm(!isCalm)}>
+          Anderer Monat
+        </Button>
+      </div>
+    );
+  },
+};
+
+/** As a test: each row leads somewhere by its name, and the press lands anywhere in it. */
+export const Keyboard: Story = {
+  render: Linked.render,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const list = canvas.getByRole("list", { name: "Lieferdienst im Oktober" });
+    await step("Tab walks the rows, each named by what is measured", async () => {
+      await userEvent.tab();
+      await expect(within(list).getByRole("link", { name: "Antwort auf Anfragen" })).toHaveFocus();
+      await userEvent.tab();
+      await expect(within(list).getByRole("link", { name: "Pünktlich zugestellt" })).toHaveFocus();
+    });
+    await step("Under the pointer at a row's figure or mark is that row's link", async () => {
+      const row = within(list).getByRole("link", { name: "Schäden je Tausend" }).closest("li")!;
+      const plot = row.querySelector('[data-slot="within-limits-plot"]')!;
+      for (const part of [within(row).getByText("11"), plot]) {
+        const box = part.getBoundingClientRect();
+        const under = canvasElement.ownerDocument.elementFromPoint(box.x + 2, box.y + 8);
+        await expect(under?.closest("a")).toBe(within(row).getByRole("link"));
+      }
+    });
+    await step("A row says its limits, its figures and what is wrong with them", async () => {
+      const row = within(list).getByRole("link", { name: "Pünktlich zugestellt" }).closest("li")!;
+      const said = [...row.childNodes]
+        .filter((node) => !(node instanceof HTMLElement && node.ariaHidden === "true"))
+        .map((node) => node.textContent)
+        .join("")
+        .replaceAll("\u00a0", " ");
+      await expect(said).toBe(
+        "Pünktlich zugestellt, gut ab 94 %, schlecht unter 88 %. Erwartet: 98 %, gut; Erreicht: 90,5 %, mittel",
+      );
+    });
+  },
+};
+
+const stocks: WithinLimitsItem[] = [
+  {
+    name: "Warenlager",
+    other: 2_250_000,
+    value: 3_120_000,
+    limits: {
+      good: { from: 1_900_000, to: 2_600_000 },
+      fair: { from: 1_600_000, to: 2_900_000 },
+    },
+  },
+  {
+    name: "Ersatzteile",
+    other: 410_000,
+    value: 395_000,
+    limits: { good: { from: 350_000 }, fair: { from: 300_000 } },
+  },
+  {
+    name: "Verpackung",
+    other: 72_000,
+    value: 118_000,
+    limits: { good: { from: 60_000, to: 90_000 } },
+  },
+];
+
+/** As a test: nothing leaves its box and no two words meet, at every width a list is given. */
+export const Narrowing: Story = {
+  parameters: { visual: { skip: true } },
+  render: () => (
+    <div className="flex flex-col gap-5">
+      {[260, 280, 320, 390, 520, 640, 700, 960].map((width) => (
+        <div key={width} style={{ width }} className="flex flex-col gap-5">
+          <WithinLimits
+            aria-label={`Zustände bei ${width}`}
+            data={hard}
+            sources={["Geplant", "Gezählt"]}
+          />
+          <WithinLimits
+            aria-label={`Temperaturen bei ${width}`}
+            data={rooms}
+            sources={["Geplant", "Gemessen"]}
+            format={degrees}
+            words={roomWords}
+          />
+          <WithinLimits
+            aria-label={`Blutwerte bei ${width}`}
+            data={blood}
+            sources={["Labor Nord", "Labor Süd"]}
+            words={bloodWords}
+          />
+          <WithinLimits
+            aria-label={`Bestände bei ${width}`}
+            data={stocks}
+            sources={["Geplant", "Gezählt"]}
+            format={euro}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const text = (box: Element) => {
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      const found: { words: string; rect: DOMRect }[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (rect.width > 1) found.push({ words: node.textContent, rect });
+        }
+      }
+      return found;
+    };
+    const faults: string[] = [];
+    for (const list of canvasElement.querySelectorAll('[data-slot="within-limits"]')) {
+      const name = list.querySelector("ul")!.ariaLabel;
+      const box = list.getBoundingClientRect();
+      if (list.scrollWidth > list.clientWidth) faults.push(`${name}: scrolls sideways`);
+      for (const row of list.querySelectorAll("li")) {
+        const words = text(row);
+        for (const [index, one] of words.entries()) {
+          if (one.rect.left < box.left - 0.5 || one.rect.right > box.right + 0.5) {
+            faults.push(`${name}: „${one.words}“ leaves the list`);
+          }
+          for (const next of words.slice(index + 1)) {
+            const across =
+              Math.min(one.rect.right, next.rect.right) - Math.max(one.rect.left, next.rect.left);
+            const down =
+              Math.min(one.rect.bottom, next.rect.bottom) - Math.max(one.rect.top, next.rect.top);
+            if (across > 0.5 && down > 4) {
+              faults.push(`${name}: „${one.words}“ lies on „${next.words}“`);
+            }
+          }
+        }
+      }
+    }
+    await expect(faults).toEqual([]);
+  },
+};

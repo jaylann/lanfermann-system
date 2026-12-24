@@ -26,6 +26,8 @@
 @import "./styles/options.css";
 @import "./styles/sankey.css";
 @import "./styles/funnel-river.css";
+@import "./styles/shortfall.css";
+@import "./styles/outliers.css";
 @import "./styles/copy.css";
 @import "./styles/type.css";
 @import "./styles/radius.css";

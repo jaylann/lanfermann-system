@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { BarChart } from "@/components/bar-chart/bar-chart";
 import { Dumbbell } from "@/components/dumbbell/dumbbell";
 import { Heatmap } from "@/components/heatmap/heatmap";
+import { RateChart } from "@/components/rate-chart/rate-chart";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Waterfall } from "@/components/waterfall/waterfall";
 import { LocaleProvider } from "@/locale/locale";
@@ -56,6 +57,22 @@ const charts: [name: string, hint: string, extra: string[], draw: (words?: objec
           data={[{ name: "Stundensatz", from: 80, to: 92 }]}
           labels={["2025", "2026"]}
           label="Preise"
+          words={words}
+        />
+      ),
+    ],
+    [
+      "RateChart",
+      "Mit den Pfeiltasten durch die Werte gehen.",
+      ["Zeitraum", "Anteil", "Gegenüber üblich", "Gezählt"],
+      (words) => (
+        <RateChart
+          data={[
+            { from: "2026-10-01", part: 12, whole: 200 },
+            { from: "2026-11-01", part: 18, whole: 240 },
+          ]}
+          of="Besuchen"
+          label="Bestellquote"
           words={words}
         />
       ),

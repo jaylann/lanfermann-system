@@ -170,13 +170,15 @@ export function joinCuts(parts: readonly number[], joined: number): number[] {
 
 /**
  * How a rate is written: whole percent („38 %“), one decimal under ten percent („3,7 %“) and two
- * under one („0,08 %“), where a step that keeps few would otherwise read „4 %“ or „0,1 %“.
+ * under one („0,08 %“), where a step that keeps few would otherwise read „4 %“ or „0,1 %“. With
+ * `decimals` it has exactly as many, whatever its size.
  */
-export function rateOptions(kept: number): Intl.NumberFormatOptions {
-  return { style: "percent", maximumFractionDigits: kept < 0.01 ? 2 : kept < 0.1 ? 1 : 0 };
+export function rateOptions(kept: number, decimals?: number): Intl.NumberFormatOptions {
+  const most = decimals ?? (kept < 0.01 ? 2 : kept < 0.1 ? 1 : 0);
+  return { style: "percent", minimumFractionDigits: decimals, maximumFractionDigits: most };
 }
 
 /** A rate as it is written in `locale`: one that would round to nothing is „< 0,01 %“, not „0 %“. */
-export function rateText(kept: number, locale: string): string {
-  return neverAsZero(kept, numberFormatter(locale, rateOptions(kept)));
+export function rateText(kept: number, locale: string, decimals?: number): string {
+  return neverAsZero(kept, numberFormatter(locale, rateOptions(kept, decimals)));
 }

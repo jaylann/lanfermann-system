@@ -36,7 +36,9 @@ export function HeatLegend({ labels, tone = "accent", className, ...props }: Hea
       className={cn("flex items-center gap-1.5 text-xs text-fg-muted", className)}
       {...props}
     >
-      <span className="mr-0.5">{labels?.[0] ?? messages.charts.less}</span>
+      <span data-slot="heat-legend-label" className="mr-0.5">
+        {labels?.[0] ?? messages.charts.less}
+      </span>
       {heatSteps.map((step) => (
         <span
           key={step}
@@ -45,7 +47,9 @@ export function HeatLegend({ labels, tone = "accent", className, ...props }: Hea
           style={{ backgroundColor: heatStepColor(step, tone) }}
         />
       ))}
-      <span className="ml-0.5">{labels?.[1] ?? messages.charts.more}</span>
+      <span data-slot="heat-legend-label" className="ml-0.5">
+        {labels?.[1] ?? messages.charts.more}
+      </span>
     </div>
   );
 }

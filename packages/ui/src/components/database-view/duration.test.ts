@@ -2,7 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import { formatDuration } from "@/lib/format";
 
-import { readDuration } from "./duration";
+import { durationField, readDuration } from "./duration";
+
+describe("durationField", () => {
+  it("opens as the length is written", () => {
+    expect(durationField(0.94, "de-DE", false)).toBe("940 ms");
+    expect(durationField(754, "de-DE", false)).toBe("12 min 34 s");
+  });
+
+  it("has every digit under a minute where the column fixes its decimals", () => {
+    expect(durationField(1.234, "de-DE", true)).toBe("1,234 s");
+    expect(durationField(12.34, "en-GB", true)).toBe("12.34 s");
+    for (const seconds of [0, 0.0004, 0.02, 1.234, 12.34, 59.96, 754]) {
+      expect(readDuration(durationField(seconds, "de-DE", true))).toBeCloseTo(seconds, 9);
+    }
+  });
+});
 
 describe("readDuration", () => {
   it("reads what formatDuration writes", () => {

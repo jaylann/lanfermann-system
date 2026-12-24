@@ -23,6 +23,14 @@
  *
  * Text never wears a series colour: a value or a name stands in the text colours, and the
  * colour stands beside it as a short line or a swatch.
+ *
+ * `chance` is the ground of what chance allows: how far a figure may lie from the usual without
+ * meaning anything. One neutral wash wherever that is drawn (`bg-chance`, `fill-chance`), without an
+ * outline and never in a hue: a colour is for what chance does not explain. It is the text colour,
+ * thinned by `--lf-chance`, over the surface it lies on (`--surface-below`), and opaque, so pieces
+ * that meet or overlap are one ground and no hairline runs through it. A little stronger than the bed
+ * of a `FunnelRiver` (7 %), since its edge is what a value is read against, and stronger on a dark
+ * ground, where a wash of the same share is hardly seen. No text stands on it.
  */
 
 :root,
@@ -39,6 +47,7 @@
   --lf-series-5: #139948;
   --lf-series-6: #b855a6;
   --lf-series-muted: #b4b3c2;
+  --lf-chance: 10%;
 
   /* Text on a series fill (the share in a tall `SegmentedBar`), whichever of white and ink reads
      at 4.5:1. On magenta neither quite does, so it is black. */
@@ -62,6 +71,15 @@
   --lf-on-heat-neutral-2: #ffffff;
   --lf-on-heat-neutral-3: #ffffff;
   --lf-on-heat-neutral-4: #ffffff;
+
+  /* The zones of a `ZoneGrid`: the cell in which nothing is reached, how much of the text colour
+     the best and the last zone mix into it, and the text on them. All of them lie on one side of
+     the ground, the better the further off. Far quieter than the heat scale, as every cell writes
+     its place. */
+  --lf-zone-none: var(--lf-placeholder);
+  --lf-zone-best: 32%;
+  --lf-zone-last: 11%;
+  --lf-on-zone: #13121c;
 }
 
 /* Ink's, and in dark mode every ground's but Indigo's. */
@@ -83,6 +101,7 @@
   --lf-series-5: #47aa62;
   --lf-series-6: #bc65aa;
   --lf-series-muted: #5a5969;
+  --lf-chance: 11%;
 
   --lf-on-series-1: #13121c;
   --lf-on-series-2: #13121c;
@@ -101,6 +120,12 @@
   --lf-on-heat-neutral-2: #000000;
   --lf-on-heat-neutral-3: #13121c;
   --lf-on-heat-neutral-4: #13121c;
+
+  /* Ink's placeholder is darker than Ink, and the zones would run through the ground itself. */
+  --lf-zone-none: color-mix(in oklab, var(--lf-text) 15%, var(--lf-ground));
+  --lf-zone-best: 32%;
+  --lf-zone-last: 11%;
+  --lf-on-zone: #fbfbfd;
 }
 
 /* On dark Paper, Tint and Ink the placeholder is lighter than Ink's, and the accent's third
@@ -113,6 +138,7 @@
 [data-mode="dark"][data-theme="ink"],
 [data-mode="dark"] [data-theme="ink"] {
   --lf-on-heat-3: #000000;
+  --lf-zone-none: var(--lf-placeholder);
 }
 
 [data-theme="indigo"],
@@ -127,6 +153,7 @@
   --lf-series-5: #a8ebb5;
   --lf-series-6: #fec1f0;
   --lf-series-muted: #9a8fe8;
+  --lf-chance: 12%;
 
   --lf-on-series-1: #13121c;
   --lf-on-series-2: #13121c;
@@ -145,15 +172,25 @@
   --lf-on-heat-neutral-2: #13121c;
   --lf-on-heat-neutral-3: #13121c;
   --lf-on-heat-neutral-4: #13121c;
+
+  /* The placeholder is darker than Indigo, as on Ink. The zones are too light for white text. */
+  --lf-zone-none: color-mix(in oklab, var(--lf-text) 8%, var(--lf-ground));
+  --lf-zone-best: 38%;
+  --lf-zone-last: 13%;
+  --lf-on-zone: #13121c;
 }
 
-/* The deeper Indigo of dark mode: the de-emphasis grey steps down with it, and the first heat
-   step is dark enough for white text. */
+/* The deeper Indigo of dark mode: the de-emphasis grey steps down with it, the first heat step is
+   dark enough for white text, and on the last zone only black reads. */
 [data-mode="dark"][data-theme="indigo"],
 [data-mode="dark"] [data-theme="indigo"] {
   --lf-series-muted: #8578dc;
   --lf-on-heat-1: #ffffff;
   --lf-on-heat-neutral-1: #ffffff;
+  --lf-zone-none: color-mix(in oklab, var(--lf-text) 10%, var(--lf-ground));
+  --lf-zone-best: 42%;
+  --lf-zone-last: 16%;
+  --lf-on-zone: #000000;
 }
 
 @theme inline {
@@ -164,6 +201,8 @@
   --color-series-5: var(--lf-series-5);
   --color-series-6: var(--lf-series-6);
   --color-series-muted: var(--lf-series-muted);
+  /* Mixed where it is used, so it is right on every surface of a ground. */
+  --color-chance: color-mix(in oklab, var(--lf-text) var(--lf-chance), var(--surface-below));
 }
 
 /*
@@ -273,12 +312,155 @@
 }
 
 /*
+ * The names of the marks in a strip along a plot (`MarkStrip`), laid out for a few widths of it as
+ * the marks are, of which one shows (`NAME_TIERS` in `internal/chart/mark-names.ts`; a test compares
+ * the two). A layer of the strip is hidden where it is not the plot's, and says nothing otherwise, so
+ * the marks within it still show their own (`chart-marks`). What takes room (`data-box`: the strip's
+ * height, the names as a list) is gone there.
+ */
+@utility chart-names {
+  --gone: initial;
+  --box: initial;
+  visibility: var(--gone, inherit);
+  /* Names of a wider plot reach past this one: unseen, they would still make the page scroll. */
+  overflow: var(--gone, visible);
+  &[data-box] {
+    display: var(--box, block);
+  }
+  @container (width < 560px) {
+    &:not([data-tiers~="0"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (560px <= width < 600px) {
+    &:not([data-tiers~="1"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (600px <= width < 640px) {
+    &:not([data-tiers~="2"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (640px <= width < 680px) {
+    &:not([data-tiers~="3"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (680px <= width < 730px) {
+    &:not([data-tiers~="4"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (730px <= width < 780px) {
+    &:not([data-tiers~="5"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (780px <= width < 840px) {
+    &:not([data-tiers~="6"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (840px <= width < 900px) {
+    &:not([data-tiers~="7"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (900px <= width < 960px) {
+    &:not([data-tiers~="8"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (960px <= width < 1000px) {
+    &:not([data-tiers~="9"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1000px <= width < 1060px) {
+    &:not([data-tiers~="10"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1060px <= width < 1120px) {
+    &:not([data-tiers~="11"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1120px <= width < 1200px) {
+    &:not([data-tiers~="12"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1200px <= width < 1300px) {
+    &:not([data-tiers~="13"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1300px <= width < 1400px) {
+    &:not([data-tiers~="14"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1400px <= width < 1500px) {
+    &:not([data-tiers~="15"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (width >= 1500px) {
+    &:not([data-tiers~="16"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+}
+
+/* A pixel of the screen, or half of one: the lines of a strip of marks begin on one. */
+:root {
+  --chart-pixel: 1px;
+  @media (resolution >= 2dppx) {
+    --chart-pixel: 0.5px;
+  }
+  @media (resolution >= 3dppx) {
+    --chart-pixel: calc(1px / 3);
+  }
+}
+
+/*
+ * How wide a chart is, for the list of names in its plot's column (`MarkNamesList`): registered, so
+ * that the `cqw` of the box that says it is not read again further in. 0 where the list keeps to the
+ * plot.
+ */
+@property --marks-full {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/*
  * A mark arrives as the line is drawn past its day: `--arrive` is when. It drops onto its place on
- * `seat`, its line and its bracket fade in. Once, with the draw-in, and off where that is off.
+ * `seat`, its line and its bracket fade in. Once, with the draw-in, and off where that is off. In a
+ * strip under the plot it comes from below (`--drop`).
  */
 @keyframes chart-mark-drop {
   from {
-    transform: translateY(-10px) scale(0.7);
+    transform: translateY(var(--drop, -10px)) scale(0.7);
     opacity: 0;
   }
 }
@@ -411,6 +593,10 @@
  * a chart's rules and crosshair go down that far to meet the next one's. The last chart's end on its
  * baseline. `cqh` is the row's height, as the box around the plot fills it (a size container).
  * `--group-flag` is how far the first one's rules go up to their marks.
+ *
+ * Lanes (`stretches`) stand in the middle of their rows, on one height with their names:
+ * `--group-lift` is what is over such a plot, and as much is under it; `--group-axis` is the same
+ * for its numbers, which stand in the row and not in the plot.
  */
 @utility chart-group {
   --group-gap: 28px;
@@ -419,17 +605,29 @@
   --group-reach: 0px;
   --group-rest: 0px;
   --group-flag: 0px;
+  --group-lift: 0px;
+  --group-axis: 0px;
+  --marks-full: 100cqw;
   grid-template-columns: auto minmax(0, 1fr);
   &[data-flagged] > [data-slot="time-series-chart"] {
     --group-name: 6px;
     --group-strip: 32px;
     --group-flag: 6px;
   }
+  /* The chips of stretches and the brackets under them (`STRETCH_STRIP`). */
+  &[data-stretched] > [data-slot="time-series-chart"] {
+    --group-name: 8px;
+    --group-strip: 38px;
+  }
   & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
     --group-name: 14px;
     --group-strip: 0px;
     --group-flag: 0px;
     margin-top: var(--group-gap);
+    /* A strip of marks stands over the first one only (`MarkStripRoom`). */
+    & [data-slot="chart-strip-room"] {
+      display: none;
+    }
     &::before {
       content: "";
       position: absolute;
@@ -442,11 +640,49 @@
       }
     }
   }
+  /*
+   * With stretches a list stands under the charts, and in a narrow group right under the first one,
+   * whose chips it explains, after dates of its own and the key of the usual level. A single chart
+   * has its dates over the list.
+   */
+  &[data-stretched] {
+    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+      order: 3;
+    }
+    & > .chart-group-foot {
+      order: 4;
+    }
+    & > .chart-group-dates {
+      order: 1;
+    }
+    & > .chart-group-key {
+      order: 1;
+    }
+    & > .chart-group-list {
+      order: 2;
+      margin-top: 16px;
+    }
+    &:not(:has(> [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"])) {
+      & > .chart-group-foot {
+        order: 1;
+      }
+      & > .chart-group-dates {
+        display: none;
+      }
+    }
+  }
   @container group (width >= 42rem) {
     --group-gap: 40px;
     grid-template-columns: auto minmax(0, 1fr) auto;
+    &[data-stretched] > .chart-group-dates {
+      display: none;
+    }
+    &[data-stretched] > .chart-group-list {
+      order: 5;
+      margin-top: 24px;
+    }
     /* The marks stand beside the day, at the head of the column, whose row is as high as they are. */
-    &[data-flagged] > [data-slot="time-series-chart"] {
+    &:is([data-flagged], [data-stretched]) > [data-slot="time-series-chart"] {
       --group-strip: 0px;
     }
     & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
@@ -454,6 +690,16 @@
     }
     & > [data-slot="time-series-chart"]:has(~ [data-slot="time-series-chart"]) {
       --group-rest: calc(100cqh - var(--chart-height));
+    }
+    &[data-lanes] > [data-slot="time-series-chart"] {
+      --group-axis: calc(50% - var(--chart-height) / 2);
+      --group-lift: calc(50cqh - var(--chart-height) / 2);
+      &:has(~ [data-slot="time-series-chart"]) {
+        --group-rest: var(--group-lift);
+      }
+    }
+    &[data-lanes] > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+      --group-reach: calc(var(--group-gap) + var(--group-lift));
     }
   }
 }

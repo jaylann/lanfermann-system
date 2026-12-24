@@ -76,7 +76,10 @@ export type SearchDockItem = {
    * fills its square; with it, `icon` is not shown.
    */
   thumb?: SearchDockThumb;
-  /** A quieter fact at the row's end. */
+  /**
+   * A quieter fact at the row's end. With a mouse the action takes its place while the row is
+   * highlighted; assistive tech hears it still.
+   */
   detail?: ReactNode;
   /** What Enter does with it, shown on the row while it is highlighted: „Öffnen“. */
   action?: string;

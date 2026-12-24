@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { formatValueChange, formatValueNumber } from "./database-view-value";
-import { changeOf, sortItems } from "./model";
-import type { DatabaseItem, DatabaseProperty } from "./types";
+import { formatValueChange } from "./database-view-value";
+import { changeOf, pointDecimals, sortItems } from "./model";
+import { type DatabaseNumberOptions, formatDatabaseNumber } from "./number-text";
+import type { DatabaseItem, DatabaseNumberProperty, DatabaseProperty } from "./types";
 
 const VIEWS: DatabaseProperty = {
   id: "views",
@@ -81,39 +82,126 @@ describe("a number's change", () => {
 });
 
 describe("a change as it is written", () => {
+  const write = (change: Parameters<typeof formatValueChange>[0], locale = "de-DE") =>
+    plain(formatValueChange(change, locale, points, { least: 0, most: 1 }));
+
   it("keeps a decimal under a hundred percent", () => {
-    expect(plain(formatValueChange({ amount: -0.3989, kind: "relative" }, "de-DE", points))).toBe(
-      "-39,9 %",
-    );
-    expect(plain(formatValueChange({ amount: 0.42, kind: "relative" }, "de-DE", points))).toBe(
-      "+42 %",
-    );
-    expect(plain(formatValueChange({ amount: 1.564, kind: "relative" }, "de-DE", points))).toBe(
-      "+156 %",
-    );
-    expect(plain(formatValueChange({ amount: 0, kind: "relative" }, "de-DE", points))).toBe("0 %");
+    expect(write({ amount: -0.3989, kind: "relative" })).toBe("-39,9 %");
+    expect(write({ amount: 0.42, kind: "relative" })).toBe("+42 %");
+    expect(write({ amount: 1.564, kind: "relative" })).toBe("+156 %");
+    expect(write({ amount: 0, kind: "relative" })).toBe("0 %");
   });
 
   it("writes points with their word", () => {
-    expect(formatValueChange({ amount: -0.72, kind: "points" }, "de-DE", points)).toBe("-0,7 Pkt.");
-    expect(formatValueChange({ amount: 1.82, kind: "points" }, "en-GB", points)).toBe("+1.8 Pkt.");
+    expect(write({ amount: -0.72, kind: "points" })).toBe("-0,7 Pkt.");
+    expect(write({ amount: 1.82, kind: "points" }, "en-GB")).toBe("+1.8 Pkt.");
+  });
+});
+
+describe("a change in points", () => {
+  const score = (more: Partial<DatabaseNumberProperty> = {}): DatabaseNumberProperty => ({
+    id: "views",
+    label: "Punktzahl",
+    type: "number",
+    change: { from: "before", unit: "points" },
+    ...more,
+  });
+  const change = (property: DatabaseProperty, now: number, before: number | null) =>
+    changeOf(property, { views: now, before });
+  const written = (property: DatabaseProperty, now: number, before: number, locale = "de-DE") => {
+    const made = change(property, now, before);
+    if (!made) throw new Error("no change");
+    return plain(formatValueChange(made, locale, points, pointDecimals(property)));
+  };
+
+  it("is the difference itself", () => {
+    expect(change(score(), 75, 60)).toEqual({
+      trend: "up",
+      amount: 15,
+      kind: "difference",
+      tone: "positive",
+    });
+    expect(written(score(), 75, 60)).toBe("+15");
+    expect(written(score(), 57, 60)).toBe("-3");
+  });
+
+  it("is written with the digits the number has", () => {
+    expect(written(score(), 75.5, 60.25)).toBe("+15,25");
+    expect(written(score(), 75.5, 60.25, "en-US")).toBe("+15.25");
+    expect(written(score(), 0.3, 0.1)).toBe("+0,2");
+    expect(written(score({ decimals: 1 }), 75, 60)).toBe("+15,0");
+    expect(written(score({ decimals: 1 }), 4.6, 4.9)).toBe("-0,3");
+    expect(written(score({ decimals: 0 }), 75.4, 60.1)).toBe("+15");
+    expect(written(score(), 4200, 1000)).toBe("+3.200");
+  });
+
+  it("is there against an earlier 0, which has no percent, but not against none", () => {
+    expect(written(score(), 15, 0)).toBe("+15");
+    expect(written(score(), 0, 15)).toBe("-15");
+    expect(change(score(), 15, null)).toBeUndefined();
+    expect(change(VIEWS, 15, 0)).toBeUndefined();
+  });
+
+  it("is flat where it is written as nothing", () => {
+    expect(change(score({ decimals: 1 }), 4.62, 4.6)).toMatchObject({
+      trend: "flat",
+      amount: 0,
+      tone: "neutral",
+    });
+    expect(written(score({ decimals: 1 }), 4.62, 4.6)).toBe("0,0");
+    expect(change(score(), 0.1 + 0.2, 0.3)?.trend).toBe("flat");
+    expect(change(score(), 4.62, 4.6)?.trend).toBe("up");
+  });
+
+  it("takes its tone from which way is good, as a change in percent does", () => {
+    const errors = score({ change: { from: "before", unit: "points", good: "down" } });
+    expect(change(errors, 3, 5)).toMatchObject({ trend: "down", tone: "positive" });
+    expect(change(errors, 5, 3)).toMatchObject({ trend: "up", tone: "negative" });
+  });
+
+  it("is for a plain number: a share stays in percentage points, the rest in percent", () => {
+    expect(change(score({ format: "plain" }), 75, 60)?.kind).toBe("difference");
+    expect(written(score({ format: "percent" }), 0.75, 0.6)).toBe("+15 Pkt.");
+    expect(written(score({ format: "money" }), 75, 60)).toBe("+25 %");
+    expect(written(score({ format: "duration" }), 75, 60)).toBe("+25 %");
+  });
+
+  it("stays in percent where nobody asks, or asks for it", () => {
+    expect(written(VIEWS, 75, 60)).toBe("+25 %");
+    expect(written(score({ change: { from: "before", unit: "percent" } }), 75, 60)).toBe("+25 %");
+  });
+
+  it("is sorted by the difference, not by its share", () => {
+    const rows: DatabaseItem[] = [
+      { id: "small", title: "small", values: { views: 12, before: 6 } },
+      { id: "large", title: "large", values: { views: 90, before: 60 } },
+      { id: "fell", title: "fell", values: { views: 50, before: 60 } },
+      { id: "from-none", title: "from-none", values: { views: 15, before: 0 } },
+      { id: "new", title: "new", values: { views: 70 } },
+    ];
+    const order = (property: DatabaseProperty) =>
+      sortItems(rows, [property], { property: "views", direction: "desc", by: "change" }).map(
+        ({ id }) => id,
+      );
+    expect(order(score())).toEqual(["large", "from-none", "small", "fell", "new"]);
+    expect(order(VIEWS)).toEqual(["small", "large", "fell", "from-none", "new"]);
   });
 });
 
 describe("a number in its format", () => {
-  const number = (format: "percent" | "duration", unit?: "ms") =>
-    ({ id: "n", label: "N", type: "number", format, unit }) as const;
+  const write = (value: number, options: DatabaseNumberOptions) =>
+    plain(formatDatabaseNumber(value, options));
 
   it("keeps a tenth of a small share", () => {
-    expect(plain(formatValueNumber(number("percent"), 0.0268, "de-DE"))).toBe("2,7 %");
-    expect(plain(formatValueNumber(number("percent"), 0.25, "de-DE"))).toBe("25 %");
-    expect(plain(formatValueNumber(number("percent"), 0.254, "de-DE"))).toBe("25 %");
+    expect(write(0.0268, { format: "percent" })).toBe("2,7 %");
+    expect(write(0.25, { format: "percent" })).toBe("25 %");
+    expect(write(0.254, { format: "percent" })).toBe("25 %");
   });
 
   it("writes a length of time from seconds or milliseconds", () => {
-    expect(plain(formatValueNumber(number("duration"), 754, "de-DE"))).toBe("12 min 34 s");
-    expect(plain(formatValueNumber(number("duration", "ms"), 1480, "de-DE"))).toBe("1,5 s");
-    expect(plain(formatValueNumber(number("duration", "ms"), 820, "en-GB"))).toBe("820 ms");
+    expect(write(754, { format: "duration" })).toBe("12 min 34 s");
+    expect(write(1480, { format: "duration", unit: "ms" })).toBe("1,5 s");
+    expect(write(820, { format: "duration", unit: "ms", locale: "en-GB" })).toBe("820 ms");
   });
 });
 

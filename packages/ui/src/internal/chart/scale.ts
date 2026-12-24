@@ -6,12 +6,16 @@
  * stays true. Pure and server-safe.
  */
 
+/** Whether there is a number at all: neither a gap (`null`) nor what is none (`NaN`). */
+export const known = (value: number | null | undefined): value is number =>
+  value != null && Number.isFinite(value);
+
 /** The smallest and the largest of the numbers given, skipping gaps (`null`, `NaN`). */
 export function extent(values: Iterable<number | null | undefined>): [number, number] | undefined {
   let min = Infinity;
   let max = -Infinity;
   for (const value of values) {
-    if (value == null || !Number.isFinite(value)) continue;
+    if (!known(value)) continue;
     if (value < min) min = value;
     if (value > max) max = value;
   }
@@ -211,7 +215,7 @@ function roundTo(value: number, step: number) {
 }
 
 /** Where `value` stands on `domain`, from 0 (its start) to 1 (its end); either may be the larger. */
-export function share(value: number, [start, end]: [number, number]): number {
+export function share(value: number, [start, end]: readonly [number, number]): number {
   return end === start ? 0 : (value - start) / (end - start);
 }
 

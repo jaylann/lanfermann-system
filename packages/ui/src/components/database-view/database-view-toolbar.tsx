@@ -459,6 +459,8 @@ function choicesOf(
     const none =
       held.includes("0") ||
       items.some((item) => heldKeys(property, item.values[property.id]).includes("0"));
+    // What is chosen here are values, not the view's groups: the most stars first, whatever way
+    // the view goes, so the list does not turn round under a hand that knows it.
     return [
       ...starChoices(property).map(({ id, label }) => ({ value: id, label })),
       ...(none ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }] : []),

@@ -172,11 +172,11 @@ type PropertyWithUnknown = {
    * has no value: a 0 is never replaced. While the value is on its way (`pending`) the
    * placeholder stands and nothing is asked.
    *
-   * Every layout that shows values (a calendar does not) and the details show the word, and the
-   * search finds a record by it. Everything
-   * else takes the value as the empty one it is: it sorts last in both directions and passes a
-   * filter on `null`. A value that can be changed is changed by a press on the word, on a card by
-   * one on the property's name, since a card says a word once for all the values it is said of.
+   * Every layout that shows values (a calendar does not) and the details show the word. Everything
+   * else, the search too, takes the value as the empty one it is: it sorts last in both directions
+   * and passes a filter on `null`. A value that can be changed is changed by a press on the word,
+   * on a card by one on the property's name, since a card says a word once for all the values it
+   * is said of.
    *
    * It is called for every record of the view, not only for those in sight: keep it quick, and
    * use no hooks in it. Define the properties outside the component (or in a `useMemo`), so the
@@ -248,8 +248,11 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * percent and none from there on, a plain number up to three, each without a zero at the end,
      * and money its currency's two. A share that is often far below one percent takes `2`: 0.0008
      * is then „0,08 %“, not „0,1 %“. A share's change is written with as many, and with one where
-     * that is none. Sorted and filtered is by the number itself. Not read with
-     * `format: "duration"`.
+     * that is none. Sorted and filtered is by the number itself.
+     *
+     * A length of time under a minute is written in seconds with as many, so 950 ms is „0,95 s“ with
+     * `2` and 2 s is „2,0 s“ with `1`; from a minute on its two units stay whole („12 min 34 s“).
+     * A page writes a number of its own the same way with `formatDatabaseNumber`.
      *
      * With or without it, a share, an amount or a plain number that is not 0 never reads as 0:
      * what rounding would make a 0 is written as less than the last decimal („< 0,01 %“).
@@ -278,8 +281,9 @@ export type DatabaseNumberProperty = PropertyWithDetails &
  * more value of the record, so the values stay plain: `{ views: 1317, viewsBefore: 2191 }` with
  * `change: { from: "viewsBefore" }`. The view works the change out: for a count, an amount or a
  * length of time the relative change in percent, for a share (`format: "percent"`) the
- * difference in percentage points. A record without an earlier number, or with an earlier 0,
- * shows its number alone: a new channel did not grow by „0 %“.
+ * difference in percentage points, for a score the difference itself where `unit` says so. A
+ * record without an earlier number shows its number alone, and so does one with an earlier 0
+ * where the change is in percent: a new channel did not grow by „0 %“.
  */
 export type DatabaseNumberChange = {
   /**
@@ -294,6 +298,18 @@ export type DatabaseNumberChange = {
    */
   good?: "up" | "down" | "none";
   /**
+   * What the change of a plain number is written in: `percent` (the default), or `points`, the
+   * difference itself with the decimals the number has („+15“, „−0,3“). `points` is for a score
+   * and nothing else: from 60 to 75 is „+25 %“, which a reader takes for 25 points. A count (views,
+   * open tasks) stays in percent, since assistive tech hears the unit, „+15 Punkte“, and five
+   * tasks fewer are not five points.
+   *
+   * No unit stands beside the change, so name it in `context`: „In Punkten, gegenüber der Prüfung
+   * davor“. An earlier 0 has a change too („+15“). Read only for a plain number: a share always
+   * changes in percentage points, an amount and a length of time in percent.
+   */
+  unit?: "percent" | "points";
+  /**
    * What the number is held against, in a few words in sentence case: „Gegenüber den 30 Tagen
    * davor“. Said once, with the property's `hint` (over the column's name, in its menu, in the
    * details), never in every cell.
@@ -306,11 +322,18 @@ export type DatabaseNumberChange = {
  * there is no rating, which draws nothing. It is shown as a `Rating`, without a chip or a dot, in
  * a column as wide as its stars, and sorted by the number.
  *
- * It is filtered and grouped by its whole stars, most first: 4.6 fills four and has only begun
- * the fifth, so it stands under four, the row of stars that looks like its own. In a filter, a
+ * It is filtered and grouped by its whole stars: 4.6 fills four and has only begun the fifth, so
+ * it stands under four, the row of stars that looks like its own. Its groups go from the most
+ * stars down, or from the fewest up where the view sorts by it that way or `groupOrder` says so;
+ * the records without a rating stand last either way. The search finds it by the same whole stars,
+ * in the page's words: „4 Sterne“. In a filter, a
  * group and `hiddenGroups` they are written as text, `"4"`; a record dropped into another group
  * takes its number, `4`. Under one star is a group of its own, there only while it holds records.
  * „Neu“ outside the groups starts a record without a rating, in a group one with that group's.
+ *
+ * In a `DatabaseViewSearchDock` the stars stand beside a match where the view is grouped by them
+ * or shows them before any `status` and `select`: the order of the view's properties decides. Of
+ * more than five they stand there in figures, „7 von 10“.
  *
  * At a row's size 4,7 and 4,95 are drawn alike, so averages need a number property beside it.
  */
@@ -319,6 +342,13 @@ export type DatabaseRatingProperty = PropertyBase &
     type: "rating";
     /** How many stars there are; 5 unless given. */
     max?: number;
+    /**
+     * Which way its groups go (a board's columns, too): `desc` (the default) from the most stars
+     * down, `asc` from the fewest up, where the bad reviews are the ones that need somebody. It
+     * orders the groups only, not the records in them. A view that sorts by the rating goes
+     * before it: its groups then run the way its records do.
+     */
+    groupOrder?: DatabaseSort["direction"];
   };
 
 /** One column of the records: what kind of value it holds decides how it is shown and edited. */

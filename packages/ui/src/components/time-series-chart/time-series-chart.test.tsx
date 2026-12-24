@@ -2,6 +2,7 @@ import { Flag02Icon } from "@hugeicons/core-free-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { MaskProvider } from "@/components/masked/mask-context";
 import { Readout } from "@/internal/chart/readout";
 import { LocaleProvider } from "@/locale/locale";
 
@@ -237,7 +238,7 @@ describe("a readout with notes", () => {
     expect(notes.indexOf("Version 2.3")).toBeLessThan(notes.indexOf("Pressebericht"));
     expect(notes.match(/data-slot="icon"/g)).toHaveLength(2);
     expect(notes).toContain('style="color:var(--lf-series-2)"');
-    expect(notes).toMatch(/Version 2\.3<span[^>]*> · Release<\/span>/);
+    expect(notes).toMatch(/Version 2\.3<span[^>]*>\u00a0·<\/span> <span[^>]*>Release<\/span>/);
   });
 
   it("keys a ground without a mark by a slice of it, fainter where it is quiet", () => {
@@ -600,5 +601,89 @@ describe("a TimeSeriesChart of ranks, drawn from 1 downwards", () => {
     const html = drawRanks({ reversed: undefined });
     expect(drawRanks({ reversed: false })).toBe(html);
     expect(labels(html)[0]).toBe("0");
+  });
+});
+
+describe("a TimeSeriesChart whose marks stand in a strip", () => {
+  const plain: TimeSeriesChartMarker[] = [
+    { at: "2026-11-17", label: "Neue Startseite online", icon: Flag02Icon },
+    { at: "2026-11-19", label: "Hilfe überarbeitet" },
+  ];
+  const told: TimeSeriesChartMarker[] = [
+    { ...plain[0]!, short: "Neue Startseite", value: "+4.711\u202f€", valueTone: "success" },
+    { ...plain[1]!, minor: true },
+  ];
+  const strip = (props: Partial<Parameters<typeof TimeSeriesChart<(typeof days)[number]>>[0]>) =>
+    renderToStaticMarkup(
+      <TimeSeriesChart
+        label="Umsatz pro Tag"
+        data={days}
+        x="tag"
+        series={[{ key: "umsatz", label: "Umsatz" }]}
+        {...props}
+      />,
+    );
+
+  it("is the chart it was where nobody asks for one", () => {
+    const html = strip({ markers: plain });
+    expect(html).toBe(strip({ markers: plain, marks: undefined, marksAt: undefined }));
+    expect(html).not.toContain("chart-strip");
+    expect(html).not.toContain("Bild auf");
+    expect(count(html, "time-series-chart-flag")).toBeGreaterThan(0);
+  });
+
+  it("has a notch for each day, and a name only for what counts", () => {
+    const html = strip({ markers: told });
+    expect(html).toBe(strip({ markers: told, marks: "names", marksAt: "over" }));
+    expect(count(html, "chart-strip-notch")).toBe(1);
+    expect(count(html, "chart-strip-rule")).toBe(1);
+    expect(html).toMatch(/data-slot="chart-strip-name"[^>]*><span[^>]*>Neue Startseite</);
+    // Its list says it whole, for the widths at which the name has no place.
+    expect(html).toMatch(/data-slot="chart-strip-names".*Neue Startseite online/);
+    expect(html).toContain("mit der Leertaste alle eines Tages öffnen");
+  });
+
+  it("writes no name and no list where it wants the chips alone", () => {
+    const html = strip({ markers: told, marks: "chips" });
+    expect(count(html, "chart-strip-name")).toBe(0);
+    expect(count(html, "chart-strip-names")).toBe(0);
+    expect(count(html, "time-series-chart-flag")).toBeGreaterThan(0);
+  });
+
+  it("stands on either side of the plot, and draws no line through it from below", () => {
+    for (const marks of [undefined, "chips"] as const) {
+      const html = strip({ markers: told, marks, marksAt: "under" });
+      expect(count(html, "chart-strip-room")).toBe(1);
+      expect(count(html, "chart-strip-rule")).toBe(0);
+      expect(count(html, "chart-strip-names")).toBe(marks ? 0 : 1);
+    }
+  });
+
+  it("is not there without anything that happened, however it is asked for", () => {
+    for (const markers of [undefined, [], [{ at: "2026-12-24", label: "Danach", minor: true }]])
+      expect(strip({ markers, marks: "names", marksAt: "under" })).not.toContain("chart-strip");
+  });
+
+  it("says what each marker did, for eyes and in the table", () => {
+    const html = strip({ markers: told });
+    expect(markerCells(html)[1]).toBe("Neue Startseite online (+4.711\u202f€)");
+    expect(html).toMatch(/text-success[^>]*>\+4\.711/);
+  });
+
+  it("writes no value while masked, nor whether it was good", () => {
+    const html = renderToStaticMarkup(
+      <MaskProvider masked>
+        <TimeSeriesChart
+          label="Umsatz pro Tag"
+          data={days}
+          x="tag"
+          series={[{ key: "umsatz", label: "Umsatz" }]}
+          markers={told}
+        />
+      </MaskProvider>,
+    );
+    expect(html).not.toContain("4.711");
+    expect(html).not.toContain("text-success");
+    expect(html).toContain("Neue Startseite");
   });
 });

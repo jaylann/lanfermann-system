@@ -10,6 +10,7 @@ import {
   onlyUnknown,
   partlyUnknown,
   revenue,
+  revenueInCurrencies,
   smallCountries,
   visitors,
   visitorsFarApart,
@@ -53,6 +54,66 @@ export const Default: Story = {
     <InCard>
       <Visitors data={visitorsWithShare} />
     </InCard>
+  ),
+};
+
+/** Opened on the whole world, which a wide card has the room for; the key then goes close up. */
+export const OpensWhole: Story = {
+  name: "Opens on the whole world",
+  render: () => (
+    <InCard>
+      <Visitors data={visitorsWithShare} defaultWhole />
+    </InCard>
+  ),
+};
+
+/**
+ * Opened on the whole world from a width of its own on (`"@lg"`, 512px): the wide card shows it at a
+ * glance, and the narrow one opens close up, where one can tell Germany from its neighbours.
+ */
+export const OpensWholeFromAWidth: Story = {
+  name: "Opens on the whole world from a width on",
+  parameters: { visual: { viewport: { width: 1030, height: 420 } } },
+  render: () => (
+    <div className="flex items-start gap-6">
+      {[578, 390].map((width) => (
+        <div key={width} style={{ width }}>
+          <InCard className="w-full">
+            <Visitors data={visitorsWithShare} defaultWhole="@lg" />
+          </InCard>
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/** The head by the map's own width: two rows below 512px, then one, and the scale's words from 672px on. */
+export const HeadByWidth: Story = {
+  name: "Head by width",
+  parameters: { visual: { viewport: { width: 1290, height: 650 } } },
+  render: () => (
+    <div className="grid w-max grid-cols-[34rem_42rem] items-start gap-6">
+      {[511, 672, 512, 530].map((width) => (
+        <div key={width} style={{ width }}>
+          <Visitors data={visitorsWithShare} label={`Besucher nach Land bei ${width} px`} />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/** The same with hidden amounts: the head turns at the same widths, and the glyphs are never cut. */
+export const HeadByWidthMasked: Story = {
+  name: "Head by width, masked",
+  parameters: { visual: { viewport: { width: 1290, height: 650 } } },
+  render: () => (
+    <div className="grid w-max grid-cols-[34rem_42rem] items-start gap-6">
+      {[511, 672, 512, 530].map((width) => (
+        <div key={width} style={{ width }}>
+          <Visitors data={visitorsWithShare} label={`Besucher nach Land bei ${width} px`} masked />
+        </div>
+      ))}
+    </div>
   ),
 };
 
@@ -194,6 +255,36 @@ export const Masked: Story = {
   render: () => (
     <InCard title="Umsatz nach Land">
       <WorldMap label="Umsatz nach Land, November 2026" data={revenue} format={euro} masked />
+    </InCard>
+  ),
+};
+
+/**
+ * Amounts in other currencies, in words of the page's own. Switzerland's and Liechtenstein's have no
+ * rate, so they have no colour; a pointer, the keys and the table read them as they read the others.
+ */
+export const OtherCurrencies: Story = {
+  name: "Other currencies",
+  parameters: { visual: { viewport: { width: 930, height: 590 } } },
+  render: () => (
+    <InCard title="Umsatz nach Land">
+      <WorldMap label="Umsatz nach Land, November 2026" data={revenueInCurrencies} format={euro} />
+    </InCard>
+  ),
+};
+
+/** The same amounts hidden: each keeps the sign of its own currency beside the glyphs. */
+export const OtherCurrenciesMasked: Story = {
+  name: "Other currencies, masked",
+  parameters: { visual: { viewport: { width: 930, height: 590 } } },
+  render: () => (
+    <InCard title="Umsatz nach Land">
+      <WorldMap
+        label="Umsatz nach Land, November 2026"
+        data={revenueInCurrencies}
+        format={euro}
+        masked
+      />
     </InCard>
   ),
 };

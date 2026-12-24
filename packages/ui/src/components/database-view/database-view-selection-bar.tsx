@@ -43,9 +43,8 @@ export function DatabaseViewSelectionBar({
   position,
   ground,
 }: DatabaseViewSelectionBarProps) {
-  const { selected, setSelected, groupProperty, properties, items, commit, look } = useDatabaseView(
-    "DatabaseViewSelectionBar",
-  );
+  const { selected, setSelected, groupProperty, properties, items, commit, look, view } =
+    useDatabaseView("DatabaseViewSelectionBar");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const ids = [...selected];
@@ -57,7 +56,7 @@ export function DatabaseViewSelectionBar({
     groupProperty.type !== "person" &&
     movesBetweenGroups(groupProperty) &&
     !holdsSeveral(groupProperty)
-      ? groupChoices(groupProperty, look.chips)
+      ? groupChoices(groupProperty, look.chips, view.sort)
       : [];
   return (
     <ActionBar

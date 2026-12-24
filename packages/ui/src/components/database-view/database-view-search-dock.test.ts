@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { firstDated, firstShown, matchHint } from "./database-view-search-dock";
 import type { DatabaseSection } from "./model";
 import { CUSTOMER, KIND, PROPERTIES, STATUS, TAGS } from "./story-data";
-import type { DatabaseItem, DatabaseViewConfig } from "./types";
+import { REVIEW_PROPERTIES } from "./story-rating";
+import type { DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 describe("matchHint", () => {
   const item: DatabaseItem = {
@@ -17,33 +18,78 @@ describe("matchHint", () => {
     type: "list",
     ...patch,
   });
+  /** The hint in a word: an option's name, or the stars of how many there are. */
+  const hintOf = (...args: Parameters<typeof matchHint>): string | undefined => {
+    const hint = matchHint(...args);
+    return hint?.type === "rating" ? `${hint.value}/${hint.max}` : hint?.option.label;
+  };
 
   it("is the option of the property the view is grouped by", () => {
-    const hint = matchHint(item, PROPERTIES, view({ groupBy: "status", shown: ["art"] }));
-    expect(hint?.label).toBe("In Arbeit");
+    expect(hintOf(item, PROPERTIES, view({ groupBy: "status", shown: ["art"] }))).toBe("In Arbeit");
   });
 
   it("is the first shown status or select where the view is not grouped by one", () => {
-    expect(matchHint(item, PROPERTIES, view({ shown: ["kunde", "art", "status"] }))?.label).toBe(
-      "Möbel",
-    );
+    expect(hintOf(item, PROPERTIES, view({ shown: ["kunde", "art", "status"] }))).toBe("Möbel");
     // Grouped by a multi-select: its options are several, so the next one speaks.
-    expect(
-      matchHint(item, PROPERTIES, view({ groupBy: "hinweise", shown: ["status"] }))?.label,
-    ).toBe("In Arbeit");
+    expect(hintOf(item, PROPERTIES, view({ groupBy: "hinweise", shown: ["status"] }))).toBe(
+      "In Arbeit",
+    );
   });
 
   it("reads every property in order where the view names none", () => {
-    expect(matchHint(item, [CUSTOMER, KIND, STATUS], view({}))?.label).toBe("Möbel");
+    expect(hintOf(item, [CUSTOMER, KIND, STATUS], view({}))).toBe("Möbel");
   });
 
   it("is nothing where no status or select holds a value", () => {
     const bare: DatabaseItem = { id: "a2", title: "Neu", values: { status: null } };
-    expect(matchHint(bare, PROPERTIES, view({ groupBy: "status" }))).toBeUndefined();
-    expect(matchHint(item, [CUSTOMER, TAGS], view({}))).toBeUndefined();
+    expect(hintOf(bare, PROPERTIES, view({ groupBy: "status" }))).toBeUndefined();
+    expect(hintOf(item, [CUSTOMER, TAGS], view({}))).toBeUndefined();
     // An id no option has is no hint.
     const stray: DatabaseItem = { id: "a3", title: "Alt", values: { status: "weg" } };
-    expect(matchHint(stray, [STATUS], view({}))).toBeUndefined();
+    expect(hintOf(stray, [STATUS], view({}))).toBeUndefined();
+  });
+
+  describe("of a rating", () => {
+    const TEN: DatabaseProperty = { id: "zehn", label: "Von zehn", type: "rating", max: 10 };
+    const review = (values: DatabaseItem["values"]): DatabaseItem => ({
+      id: "r",
+      title: "Kruste wie früher",
+      values,
+    });
+    const five = review({ sterne: 5, ware: "brot", antwort: "fertig" });
+
+    it("is the stars where the view is grouped by them, whatever it shows first", () => {
+      const grouped = view({ groupBy: "sterne", shown: ["antwort", "sterne"] });
+      expect(hintOf(five, REVIEW_PROPERTIES, grouped)).toBe("5/5");
+    });
+
+    it("is what stands first among the stars, the statuses and the selects shown", () => {
+      expect(hintOf(five, REVIEW_PROPERTIES, view({ shown: ["von", "sterne", "ware"] }))).toBe(
+        "5/5",
+      );
+      expect(hintOf(five, REVIEW_PROPERTIES, view({ shown: ["antwort", "sterne"] }))).toBe(
+        "Beantwortet",
+      );
+      expect(hintOf(five, REVIEW_PROPERTIES, view({ groupBy: "antwort" }))).toBe("Beantwortet");
+      expect(hintOf(five, REVIEW_PROPERTIES, view({}))).toBe("5/5");
+    });
+
+    it("keeps an average and the number of stars there are", () => {
+      expect(hintOf(review({ zehn: 4.6 }), [TEN], view({}))).toBe("4.6/10");
+      // No star of five is an answer, not a missing one.
+      expect(hintOf(review({ zehn: 0 }), [TEN], view({}))).toBe("0/10");
+    });
+
+    it("is the next value where a record has no stars, and nothing where it has none", () => {
+      const shown = view({ groupBy: "sterne", shown: ["sterne", "antwort"] });
+      for (const sterne of [null, NaN, "5"]) {
+        expect(hintOf(review({ sterne, antwort: "offen" }), REVIEW_PROPERTIES, shown)).toBe(
+          "Offen",
+        );
+      }
+      expect(hintOf(review({ antwort: "offen" }), REVIEW_PROPERTIES, shown)).toBe("Offen");
+      expect(hintOf(review({ sterne: null }), REVIEW_PROPERTIES, shown)).toBeUndefined();
+    });
   });
 });
 

@@ -232,8 +232,8 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `FileThumbSkeleton`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`, `EditableName`,
   `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `TimeSeriesChartGroup`, `BarChart`, `BarList`,
-  `Sparkline`, `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`,
-  `Bullet`, `Waterfall`, `Dumbbell`, `Sankey`, and `WorldMap`, from
+  `Sparkline`, `SegmentedBar`, `OfHundred`, `Tracker`, `Heatmap`, `HeatGrid`, `ZoneGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`,
+  `Shortfall`, `Bullet`, `WithinLimits`, `Waterfall`, `Dumbbell`, `OutlierPlot`, `OutlierList`, `RateChart`, `Sankey`, and `WorldMap`, from
   [an entry of its own](#world-map), with its `WorldMapSkeleton`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
   `SegmentedControl`, `SectionSelect`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`,
@@ -262,7 +262,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `ITEMS_TYPE`), consent (`parseConsent`, `consentAllows`, `consentLabels`, `createMemoryJar`), the
   docs navigation (`docsPages`, `docsPageState`, `findDocsPage`, `sameDocsPage`), the records of a
   `DatabaseView` (`applyDatabaseChange`, `reflectsDatabaseChange`, `matchesDatabaseFilters`,
-  `databaseOptionColors`, `databaseViewOf`),
+  `databaseOptionColors`, `databaseViewOf`, `formatDatabaseNumber`),
   `weekByHour`, `firstDayOfWeek`, the heat scale (`heatSteps`, `heatStepBounds`, `heatStepOf`,
   `heatStepColor`, `heatStepTextColor`), `isTypingTarget`, `isOverlayTarget`, `readClipboard`,
   `writeClipboard`, colour (`parseHexColor`, `relativeLuminance`, `contrastRatio`, `colorTone`),
@@ -319,7 +319,8 @@ import { WorldMap } from "@lanfermann/ui/world-map";
 
 - A country is named by its ISO 3166-1 alpha-2 code; Kosovo is `XK`. A code the map has no place
   for is named with its amount in a line under it.
-- It opens on the part of the world that brings most of the amount, and a key shows the rest. The
+- It opens on the part of the world that brings most of the amount, and a key shows the rest;
+  `defaultWhole` opens it on the whole world, always or from a width of its own on (`"@lg"`). The
   line above names the country with the most until another is read; `summary` puts a sentence of
   yours there.
 - A country with an `href` or a `render` (a router's link) leads there; `onCountryPress` is told of

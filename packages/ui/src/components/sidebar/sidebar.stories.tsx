@@ -14,6 +14,7 @@ import {
   NoteEditIcon,
   Notification01Icon,
   PackageIcon,
+  RepairIcon,
   Settings01Icon,
   Store01Icon,
   UserGroupIcon,
@@ -21,7 +22,7 @@ import {
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import {
@@ -121,6 +122,18 @@ const more: readonly Required<Place>[] = [
   { name: "Lieferanten", icon: DeliveryTruck01Icon },
 ];
 
+/** The same with a name too long for the entry. */
+const moreWithLongName: readonly Required<Place>[] = more.map((place) =>
+  place.name === "Artikel" ? { name: "Wartung und Gewährleistung", icon: RepairIcon } : place,
+);
+
+/** Some of them have pages of their own, which stand under „Mehr“ while the place is read. */
+const toolPages: Partial<Record<string, readonly string[]>> = {
+  "Wartung und Gewährleistung": ["Fällige Wartungen", "Gewährleistungsfälle", "Prüfprotokolle"],
+  Zeiterfassung: ["Stundenzettel", "Abwesenheiten", "Überstunden"],
+  Lieferanten: ["Bestellungen", "Lieferzeiten"],
+};
+
 const businesses = [
   { value: "huber", name: "Schreinerei Huber", initials: "SH" },
   { value: "weiss", name: "Gärtnerei Weiß", initials: "GW" },
@@ -129,7 +142,11 @@ const businesses = [
 type EntriesProps = Partial<SidebarProps> & {
   /** The page the story opens on. */
   start?: Page;
-  /** The subpage of that page that is being worked on, if any. */
+  /** The places behind „Mehr“. */
+  tools?: readonly Required<Place>[];
+  /** The place behind „Mehr“ the story opens on, in place of a page of the list. */
+  tool?: string;
+  /** The subpage of that page or place that is being worked on, if any. */
   subpage?: string;
   /** Whether the groups with a name fold under it. */
   folds?: boolean;
@@ -207,6 +224,8 @@ function WorkspaceMenu({ open = false }: { open?: boolean }) {
  */
 function Entries({
   start = "angebote",
+  tools = more,
+  tool,
   subpage,
   folds = false,
   folded = false,
@@ -216,10 +235,13 @@ function Entries({
   brandMenuOpen = false,
   ...props
 }: EntriesProps) {
-  const [at, setAt] = useState<{ page: Page | "mehr"; sub?: string }>({
-    page: start,
+  // Behind „Mehr“ it is the `tool` that is read, or a subpage of it (`sub`).
+  const [at, setAt] = useState<{ page: Page | "mehr"; tool?: string; sub?: string }>({
+    page: tool ? "mehr" : start,
+    tool,
     sub: subpage,
   });
+  const under = toolPages[at.tool ?? ""];
   const [business, setBusiness] = useState("huber");
   const active = businesses.find((entry) => entry.value === business) ?? businesses[0];
 
@@ -313,26 +335,50 @@ function Entries({
           <SidebarItem icon={Calendar03Icon} {...item("termine")} />
           <SidebarMenu
             icon={MoreHorizontalIcon}
-            current={at.page === "mehr"}
+            current={at.page === "mehr" && !at.sub}
+            within={at.page === "mehr" && Boolean(at.sub)}
+            // Only while their place is read; the key tells the lists of two places apart.
+            sub={
+              under && (
+                <Fragment key={at.tool}>
+                  {under.map((name) => (
+                    <SidebarSubItem
+                      key={name}
+                      href={`#${name}`}
+                      current={at.sub === name}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        setAt({ ...at, sub: name });
+                      }}
+                    >
+                      {name}
+                    </SidebarSubItem>
+                  ))}
+                </Fragment>
+              )
+            }
             defaultOpen={moreOpen}
             modal={!moreOpen}
-            items={more.map(({ name, icon }) => (
+            items={tools.map(({ name, icon }) => (
               <MenuLinkItem
                 key={name}
+                icon={icon}
                 href={`#${name}`}
+                current={at.tool === name}
+                // On a subpage of it, that one is the page: this is the place it belongs to.
+                aria-current={at.tool === name && at.sub ? "true" : undefined}
                 // The story has no router to take the reader away, so the menu closes itself.
                 closeOnClick
                 onClick={(event) => {
                   event.preventDefault();
-                  setAt({ page: "mehr", sub: name });
+                  setAt({ page: "mehr", tool: name });
                 }}
               >
-                <Icon icon={icon} size={16} className="text-fg-muted" />
                 {name}
               </MenuLinkItem>
             ))}
           >
-            Mehr
+            {at.tool ? `Mehr · ${at.tool}` : "Mehr"}
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup title="Verwaltung" collapsible={folds} defaultOpen={!folded}>
@@ -377,30 +423,46 @@ function Entries({
   );
 }
 
+type PageProps = {
+  /** The page that is read, „Angebote“ unless the story opens on another. */
+  title?: string;
+  /** What it says of itself. */
+  says?: string;
+  children?: ReactNode;
+};
+
 /** The page beside the sidebar: enough of it to see that it is pushed, not covered. */
-function Page({ children }: { children?: ReactNode }) {
+function Page({
+  title = "Angebote",
+  says = "Zwölf Angebote sind offen, drei davon laufen diese Woche ab.",
+  children,
+}: PageProps) {
   return (
     <AppShellPage>
       <AppShellBar>
         <SidebarTrigger />
         <Breadcrumbs label="Pfad">
           <BreadcrumbItem>
-            <BreadcrumbPage>Angebote</BreadcrumbPage>
+            <BreadcrumbPage>{title}</BreadcrumbPage>
           </BreadcrumbItem>
         </Breadcrumbs>
       </AppShellBar>
       <AppShellMain className="flex flex-col gap-2">
         <PageHeader>
-          <PageHeaderTitle>Angebote.</PageHeaderTitle>
-          <PageHeaderDescription>
-            Zwölf Angebote sind offen, drei davon laufen diese Woche ab.
-          </PageHeaderDescription>
+          <PageHeaderTitle>{title}.</PageHeaderTitle>
+          <PageHeaderDescription>{says}</PageHeaderDescription>
         </PageHeader>
         {children}
       </AppShellMain>
     </AppShellPage>
   );
 }
+
+/** The page of the stories that open on „Abwesenheiten“, behind „Mehr“. */
+const absences = {
+  title: "Abwesenheiten",
+  says: "Drei Anträge warten auf eine Antwort, einer davon für nächste Woche.",
+};
 
 const shell = { viewport: { width: 900, height: 560 }, clip: "viewport" } as const;
 
@@ -427,8 +489,28 @@ export const Default: Story = {
   render: (args) => <Entries {...args} />,
 };
 
-/** „Mehr“, open: the places that are needed now and then, each with its symbol. */
+const ZEITERFASSUNG = '[role="menuitem"]:has-text("Zeiterfassung")';
+const LIEFERANTEN = '[role="menuitem"]:has-text("Lieferanten")';
+const ARTIKEL = '[role="menuitem"]:has-text("Artikel")';
+
+/**
+ * „Mehr“, open: the places that are needed now and then, each with its symbol. „Zeiterfassung“
+ * has pages of its own: chosen, they fold open under the entry.
+ */
 export const MenuOpen: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "unfold", click: ZEITERFASSUNG, frames: 8 },
+        {
+          name: "unfold, then elsewhere",
+          click: ZEITERFASSUNG,
+          frames: 10,
+          then: { click: 'a[href="#kunden"]', at: 150 },
+        },
+      ],
+    },
+  },
   render: (args) => <Entries {...args} moreOpen />,
 };
 
@@ -732,6 +814,100 @@ export const RailSubpage: Story = {
 };
 
 /**
+ * A place behind „Mehr“ that has pages of its own, „Zeiterfassung“, on one of them: they stand
+ * under the entry as they do under any other, the tint is on the subpage, and the entry names
+ * the place and stays in the text colour. Its subpages fold away when the reader goes elsewhere.
+ */
+export const MenuSubpages: Story = {
+  parameters: {
+    visual: {
+      target: '[data-slot="sidebar-menu"]',
+      motion: [
+        { name: "fold", click: 'a[href="#kunden"]', frames: 8 },
+        {
+          name: "fold, then back",
+          click: 'a[href="#angebote"]',
+          frames: 10,
+          then: { click: 'a[href="#termine"]', at: 100 },
+        },
+      ],
+    },
+  },
+  render: (args) => <Entries {...args} tool="Zeiterfassung" subpage="Abwesenheiten" />,
+};
+
+/** The place itself is read: the entry stands on the tint, with its subpages under it. */
+export const MenuSubpagesCurrent: Story = {
+  render: (args) => <Entries {...args} tool="Zeiterfassung" />,
+};
+
+/**
+ * The worst case, a long name: the entry cuts it, and it stands whole in the menu and in the
+ * tooltip of the rail.
+ */
+export const MenuSubpagesLongName: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell>
+      <Entries
+        {...args}
+        tools={moreWithLongName}
+        tool="Wartung und Gewährleistung"
+        subpage="Gewährleistungsfälle"
+      />
+      <Page
+        title="Gewährleistungsfälle"
+        says="Vier Fälle sind offen, einer davon wartet auf ein Ersatzteil."
+      />
+    </AppShell>
+  ),
+};
+
+/** With the menu open: the place one is in is marked among the others. */
+export const MenuSubpagesOpen: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "to a place without subpages", click: ARTIKEL, frames: 8 },
+        { name: "to another with subpages", click: LIEFERANTEN, frames: 8 },
+      ],
+    },
+  },
+  render: (args) => <Entries {...args} tool="Zeiterfassung" subpage="Abwesenheiten" moreOpen />,
+};
+
+/**
+ * On the rail the subpages are folded away and the entry wears the tint in their place, also
+ * under the pointer and while its menu is open.
+ */
+export const MenuSubpagesRail: Story = {
+  parameters: {
+    visual: {
+      ...shell,
+      target: '[data-slot="sidebar-menu"]',
+      motion: [{ name: "expand", click: '[data-slot="sidebar-trigger"]', frames: 10 }],
+    },
+  },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <Entries {...args} tool="Zeiterfassung" subpage="Abwesenheiten" />
+      <Page {...absences} />
+    </AppShell>
+  ),
+};
+
+/** The rail with the menu open. */
+export const MenuSubpagesRailOpen: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <Entries {...args} tool="Zeiterfassung" subpage="Abwesenheiten" moreOpen />
+      <Page {...absences} />
+    </AppShell>
+  ),
+};
+
+/**
  * The sidebar as a plate of its own beside the page: `bg-well` as its class. The page's ground
  * with a hairline is the default; both are in use.
  */
@@ -745,12 +921,24 @@ export const Plate: Story = {
   ),
 };
 
-/** Presses the trigger once the story stands, so the drawer shows in a still picture. */
-function Opened({ children }: { children: ReactNode }) {
+const drawerMenu = '[data-slot="sidebar"][data-drawer] [data-slot="sidebar-menu"]';
+
+/**
+ * Presses the trigger once the story stands, so the drawer shows in a still picture; with
+ * `menu` then „Mehr“ in the drawer as well.
+ */
+function Opened({ menu = false, children }: { menu?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('[data-slot="sidebar-trigger"]')?.click();
-  }, []);
+    if (!menu) return;
+    let frame = requestAnimationFrame(function press() {
+      const entry = document.querySelector<HTMLElement>(drawerMenu);
+      if (entry) entry.click();
+      else frame = requestAnimationFrame(press);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [menu]);
   return <div ref={box}>{children}</div>;
 }
 
@@ -781,6 +969,32 @@ export const PhoneOpen: Story = {
       <AppShell>
         <Entries {...args} />
         <Page />
+      </AppShell>
+    </Opened>
+  ),
+};
+
+/** The drawer on a subpage of a place behind „Mehr“. */
+export const MenuSubpagesPhone: Story = {
+  parameters: { visual: phone },
+  render: (args) => (
+    <Opened>
+      <AppShell>
+        <Entries {...args} tool="Zeiterfassung" subpage="Abwesenheiten" />
+        <Page {...absences} />
+      </AppShell>
+    </Opened>
+  ),
+};
+
+/** And with its menu open, which stands under the entry, over the subpages. */
+export const MenuSubpagesPhoneOpen: Story = {
+  parameters: { visual: phone },
+  render: (args) => (
+    <Opened menu>
+      <AppShell>
+        <Entries {...args} tool="Zeiterfassung" subpage="Abwesenheiten" />
+        <Page {...absences} />
       </AppShell>
     </Opened>
   ),
@@ -1282,6 +1496,191 @@ export const Keyboard: Story = {
   },
 };
 
+/** Whether an element is washed or tinted by itself, not seen through. */
+const painted = (element: Element) =>
+  getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)";
+
+/** What a screen reader finds in the list, item by item: the first thing in it that has a name. */
+const listed = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole("listitem")
+    .map((item) => {
+      const parts = [
+        ...within(item).queryAllByRole("link"),
+        ...within(item).queryAllByRole("button"),
+      ];
+      return parts.map((part) => part.textContent.trim()).find(Boolean) ?? "";
+    });
+
+/**
+ * Watches the lists of subpages under an entry frame by frame, until the result is called: a
+ * list that comes or goes in one frame is not seen part way.
+ */
+function filmed(entry: HTMLElement) {
+  const frames: { open: boolean; height: number; full: number; claims: boolean }[][] = [];
+  let frame = requestAnimationFrame(function look() {
+    frames.push(
+      [...entry.querySelectorAll<HTMLElement>('[data-slot="sidebar-sub"]')].map((list) => ({
+        open: list.hasAttribute("data-open"),
+        height: list.offsetHeight,
+        full: list.scrollHeight,
+        claims: list.querySelector("[aria-current], [data-current]") !== null,
+      })),
+    );
+    frame = requestAnimationFrame(look);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    return frames;
+  };
+}
+
+/**
+ * Subpages under „Mehr“, as a test: the place chosen in the menu folds its subpages open under
+ * the entry, one of them takes the page over, and they fold away again when another place is
+ * chosen, although the app hands them over only while they are read. No entry of the list is
+ * without a name on the way.
+ */
+export const MenuSubpagesKeyboard: Story = {
+  parameters: { visual: shell },
+  render: (args) => <Entries {...args} />,
+  play: async ({ canvas, userEvent, step }) => {
+    const nav = canvas.getByRole("navigation", { name: "Hauptnavigation" });
+    const entry = nav.querySelector<HTMLElement>('[data-slot="sidebar-menu"]')!;
+    const row = entry.closest("li")!;
+    const lists = () => [...row.querySelectorAll<HTMLElement>('[data-slot="sidebar-sub"]')];
+    /** One list stands under the entry, at its full height. */
+    const unfolded = () =>
+      waitFor(async () => {
+        const [list, ...others] = lists();
+        await expect(others).toHaveLength(0);
+        await expect(list).toHaveAttribute("data-open");
+        await expect(list!.offsetHeight).toBe(list!.scrollHeight);
+      });
+    const place = (name: string) => screen.getByRole("menuitem", { name });
+    const choose = async (name: string) => {
+      await userEvent.click(entry);
+      await userEvent.click(await screen.findByRole("menuitem", { name }));
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    };
+
+    await step("without a place in it being read, nothing is under the entry", async () => {
+      await expect(lists()).toHaveLength(0);
+      await expect(listed(nav)).not.toContain("");
+    });
+
+    await step("a place with subpages, chosen by key: they fold open under it", async () => {
+      entry.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(place("Vorlagen")).toHaveFocus());
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+      await expect(place("Zeiterfassung")).toHaveFocus();
+      await expect(place("Zeiterfassung")).not.toHaveAttribute("aria-current");
+      const film = filmed(row);
+      await userEvent.keyboard("{Enter}");
+      await unfolded();
+      await expect(film().some(([list]) => list?.open && list.height < list.full)).toBe(true);
+      await waitFor(() => expect(entry).toHaveFocus());
+      await expect(entry).toHaveAccessibleName("Mehr · Zeiterfassung");
+      await expect(entry).toHaveAttribute("aria-current", "true");
+      await expect(entry).toHaveAttribute("data-current");
+      await expect(listed(nav)).not.toContain("");
+    });
+
+    await step("Tab goes on to its subpages, and one of them takes the page over", async () => {
+      await userEvent.tab();
+      await userEvent.tab();
+      const away = canvas.getByRole("link", { name: "Abwesenheiten" });
+      await expect(away).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await expect(away).toHaveAttribute("aria-current", "page");
+      await expect(away).toHaveAttribute("data-current");
+      await expect(entry).toHaveAttribute("data-within");
+      await expect(entry).not.toHaveAttribute("data-current");
+      await expect(entry).not.toHaveAttribute("aria-current");
+      await expect(nav.querySelectorAll("[data-current]")).toHaveLength(1);
+      await expect(listed(nav)).not.toContain("");
+    });
+
+    await step("the menu marks the place the subpage belongs to", async () => {
+      await userEvent.click(entry);
+      await expect(await screen.findByRole("menuitem", { current: true })).toHaveTextContent(
+        "Zeiterfassung",
+      );
+      await expect(screen.queryByRole("menuitem", { current: "page" })).not.toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    });
+
+    await step("a place without subpages: they fold away before they leave", async () => {
+      const film = filmed(row);
+      await choose("Artikel");
+      await waitFor(() => expect(lists()).toHaveLength(0));
+      const folding = film().flatMap((frame) => frame.filter((list) => !list.open));
+      await expect(folding.some((list) => list.height > 0)).toBe(true);
+      // What still shows on the way claims nothing any more: the tint goes to the entry.
+      await expect(folding.some((list) => list.claims)).toBe(false);
+      await expect(entry).toHaveAttribute("aria-current", "true");
+      await expect(listed(nav)).not.toContain("");
+    });
+
+    await step(
+      "from one place with subpages to another: one folds as the other opens",
+      async () => {
+        await choose("Zeiterfassung");
+        await unfolded();
+        const film = filmed(row);
+        await choose("Lieferanten");
+        await waitFor(() => expect(canvas.queryByText("Stundenzettel")).not.toBeInTheDocument());
+        await unfolded();
+        const frames = film();
+        await expect(
+          frames.some(([from, to]) => from && to && !from.open && from.height > 0 && to.open),
+        ).toBe(true);
+        // What stands below goes straight to its new place: the two together are never lower
+        // than the one that stays.
+        const heights = frames.map((lists) => lists.reduce((sum, { height }) => sum + height, 0));
+        await expect(Math.min(...heights)).toBeGreaterThanOrEqual(lists()[0]!.offsetHeight - 2);
+        await expect(canvas.getByRole("link", { name: "Bestellungen" })).toBeVisible();
+      },
+    );
+
+    await step("hidden and drawn again, as in a group that unfolds, they stand open", async () => {
+      row.style.display = "none";
+      await expect(lists()[0]!.offsetHeight).toBe(0);
+      const film = filmed(row);
+      row.style.removeProperty("display");
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const drawn = film().flatMap((frame) => frame.filter((list) => list.height > 0));
+      await expect(drawn.length).toBeGreaterThan(0);
+      await expect(drawn.every((list) => list.height === list.full)).toBe(true);
+    });
+
+    await step("left while they still fold open, they fold away from there", async () => {
+      await choose("Artikel");
+      await waitFor(() => expect(lists()).toHaveLength(0));
+      await userEvent.click(entry);
+      const item = await screen.findByRole("menuitem", { name: "Zeiterfassung" });
+      const film = filmed(row);
+      item.click();
+      // By the frame, not by polling: they are left part way, while the menu is still closing.
+      const customers = canvas.getByRole("link", { name: "Kunden" });
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(function look() {
+          if ((lists()[0]?.offsetHeight ?? 0) <= 40) return requestAnimationFrame(look);
+          customers.click();
+          resolve();
+        });
+      });
+      await waitFor(() => expect(lists()).toHaveLength(0));
+      const frames = film().flat();
+      const folding = frames.filter((list) => !list.open);
+      await expect(frames.some((list) => list.height === list.full)).toBe(false);
+      await expect(folding.at(-1)!.height).toBeLessThan(10);
+    });
+  },
+};
+
 /**
  * Where the keyboard is left when Strg B takes away what it stood on, as a test. The rail folds
  * the subpages away and switches off the name a group folds under: from there the focus goes to
@@ -1451,16 +1850,20 @@ const places: readonly (Required<Place> & { page: Page })[] = [
 /**
  * A sidebar on two levels: the app's places, and the settings' own list with a way back on
  * top. `inner` opens it on the settings, as a page under them loads. With `folds` the places
- * fold under „Arbeit“, and stay folded over a visit to the settings, as an app keeps them.
+ * fold under „Arbeit“, and stay folded over a visit to the settings, as an app keeps them. With
+ * `tool` it opens on a subpage of „Zeiterfassung“, a place behind „Mehr“.
  */
 function TwoLevels({
   inner = false,
   folds = false,
+  tool = false,
   ...props
-}: Partial<SidebarProps> & { inner?: boolean; folds?: boolean }) {
+}: Partial<SidebarProps> & { inner?: boolean; folds?: boolean; tool?: boolean }) {
   const [open, setOpen] = useState(true);
-  const [at, setAt] = useState<string>(inner ? "Team" : "angebote");
-  const [back, setBack] = useState<string>("angebote");
+  const first = tool ? "Abwesenheiten" : "angebote";
+  const [at, setAt] = useState<string>(inner ? "Team" : first);
+  const [back, setBack] = useState<string>(first);
+  const pagesOfTool = toolPages.Zeiterfassung ?? [];
   const inSettings = settings.some((entry) => entry.name === at);
   const go = (next: string) => (event: MouseEvent) => {
     event.preventDefault();
@@ -1511,6 +1914,29 @@ function TwoLevels({
                   {name}
                 </SidebarItem>
               ))}
+              {tool ? (
+                <SidebarMenu
+                  icon={MoreHorizontalIcon}
+                  within={pagesOfTool.includes(at)}
+                  sub={pagesOfTool.map((name) => (
+                    <SidebarSubItem
+                      key={name}
+                      href={`#${name}`}
+                      current={at === name}
+                      onClick={go(name)}
+                    >
+                      {name}
+                    </SidebarSubItem>
+                  ))}
+                  items={
+                    <MenuLinkItem icon={Clock01Icon} href="#zeiterfassung">
+                      Zeiterfassung
+                    </MenuLinkItem>
+                  }
+                >
+                  Mehr · Zeiterfassung
+                </SidebarMenu>
+              ) : null}
             </SidebarGroup>
             <SidebarGroup title="Betrieb">
               <SidebarItem icon={Settings01Icon} href="#Betrieb" onClick={go("Betrieb")}>
@@ -1656,6 +2082,66 @@ export const LevelsFoldedKeyboard: Story = {
       await expect(group()).toHaveAttribute("aria-expanded", "false");
       await userEvent.keyboard("{Enter}");
       await waitFor(() => expect(canvas.getByRole("link", { name: "Angebote" })).toBeVisible());
+    });
+  },
+};
+
+/**
+ * On the rail, on a subpage of a place behind „Mehr“, as a test: the entry wears the tint and
+ * keeps it under the pointer and while its menu is open, and the way back from the settings
+ * with the keyboard hands it the focus.
+ */
+export const LevelsMenuRail: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <TwoLevels {...args} tool />
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const entry = () => canvas.getByRole("button", { name: "Mehr · Zeiterfassung" });
+    const mark = () => document.querySelector<HTMLElement>('[data-slot="sidebar-mark"]')!;
+    /** The tint stands on the entry and nothing of the entry's own covers it. */
+    const tinted = async () => {
+      await expect(entry()).toHaveAttribute("data-current");
+      await expect(painted(entry())).toBe(false);
+      await expect(mark()).toHaveAttribute("data-shown");
+      const [on, at] = [entry().getBoundingClientRect(), mark().getBoundingClientRect()];
+      await expect(Math.abs(on.top - at.top)).toBeLessThan(1);
+      await expect(Math.abs(on.height - at.height)).toBeLessThan(1);
+    };
+
+    await step("the entry wears the tint, and says that the page is behind it", async () => {
+      await tinted();
+      await expect(entry()).toHaveAttribute("aria-current", "true");
+      await expect(canvas.queryByRole("link", { name: "Abwesenheiten" })).not.toBeInTheDocument();
+      await expect(
+        listed(canvas.getByRole("navigation", { name: "Hauptnavigation" })),
+      ).not.toContain("");
+    });
+
+    await step("it keeps it under the pointer and while its menu is open", async () => {
+      await userEvent.hover(entry());
+      await tinted();
+      await userEvent.click(entry());
+      await screen.findByRole("menu");
+      const open = document.querySelector('[data-slot="sidebar-menu"]')!;
+      await expect(open).toHaveAttribute("data-popup-open");
+      await expect(open).toHaveAttribute("data-current");
+      await expect(painted(open)).toBe(false);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    });
+
+    await step("into the settings and back by key: it has the focus", async () => {
+      canvas.getByRole("link", { name: "Einstellungen" }).focus();
+      await userEvent.keyboard("{Enter}");
+      const back = await canvas.findByRole("link", { name: "Zurück" });
+      back.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(entry()).toHaveFocus());
+      await tinted();
     });
   },
 };

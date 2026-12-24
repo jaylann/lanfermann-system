@@ -1387,6 +1387,36 @@ export const MoveRulesChange: Story = {
   },
 };
 
+/**
+ * As a test: an entry that may not move is not lifted by a long press, its menu opens while the
+ * finger is still down. The lift then chooses nothing in it, wherever the menu has room.
+ */
+export const HeldFixed: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <Demo can={{ move: false }} />,
+  play: async ({ canvasElement }) => {
+    const card = () =>
+      canvasElement.querySelector<HTMLElement>(
+        '[data-slot="database-view-calendar-entry"]:not([inert] *)',
+      )!;
+    await waitFor(() => expect(card()).not.toBeNull());
+    const on = card();
+    const [clientX, clientY] = middleOf(on);
+    const touch = new Touch({ identifier: 1, target: on, clientX, clientY });
+    const finger = (type: string, touches: Touch[]) =>
+      on.dispatchEvent(
+        new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: [touch] }),
+      );
+    finger("touchstart", [touch]);
+    await waitFor(() => expect(menuRow("Umbenennen")).toBeDefined());
+    // Held back, the browser makes no click of it.
+    await expect(finger("touchend", [])).toBe(false);
+    await expect(menuRow("Umbenennen")).toBeDefined();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(menuRow("Umbenennen")).toBeUndefined());
+  },
+};
+
 /** In a week nothing with a time of its own goes into the strip of days alone, nor is made there. */
 export const MoveRulesWeek: Story = {
   render: () => <Demo span="week" properties={TIMED} can={OPEN_ONLY} calendarAllows={fromNow} />,

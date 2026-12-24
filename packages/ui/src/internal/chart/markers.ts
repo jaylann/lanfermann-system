@@ -65,6 +65,26 @@ export type ChartMarker = {
   flag?: boolean;
   /** Where more about it is: its flag is a link there. */
   href?: string;
+  /**
+   * Whether it counts for less than others: it then has a notch on its day instead of a chip and a
+   * line, and is read the same way. Once any marker says so, `true` or `false`, the marks stand in
+   * the strip that `marks` describes, so say it of each: give `false` to those that explain the
+   * figures, and `true` to what is there for the record.
+   */
+  minor?: boolean;
+  /**
+   * Its name in a word or three, written beside its chip where names are written out
+   * (`marks="names"`): „Wochenmagazin“ for „Wochenmagazin: Das leiseste Museum der Stadt“. The
+   * `label` where there is none. The readout, the lists and the table always say the whole `label`.
+   */
+  short?: string;
+  /**
+   * What it did, in a figure with its sign: „+620 €“, „−3 Plätze“. It stands in its chip or
+   * beside its name, and after its label. A masked chart shows glyphs in its place.
+   */
+  value?: string;
+  /** Whether that is good or bad. Its sign has to say it as well: colour alone never does. */
+  valueTone?: "success" | "danger";
 };
 
 /** The flag of a point: the markers on it, and the spans that start there and have a flag. */
@@ -153,9 +173,12 @@ export function stretchEnds(
 
 const NONE: readonly never[] = [];
 
-/** A marker in words, for the table and what the keys say: „Release: Version 2.3 im App Store“. */
-export const spokenOf = ({ kind, label }: ChartMarker): string =>
-  kind === undefined ? label : `${kind}: ${label}`;
+/**
+ * A marker in words, for the table and what the keys say: „Release: Version 2.3 im App Store“, and
+ * what it did after it: „(+620 €)“.
+ */
+export const spokenOf = ({ kind, label, value }: ChartMarker): string =>
+  `${kind === undefined ? "" : `${kind}: `}${label}${value === undefined ? "" : ` (${value})`}`;
 
 /**
  * Whether a marker has a flag: every one but a span that goes without. One whose end cannot be read

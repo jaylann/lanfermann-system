@@ -1,9 +1,11 @@
 "use client";
 
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
+import { useRef } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { listSheet, listSheetFits } from "@/internal/popup";
+import { swallowClickOfOpening } from "@/internal/swallow-click";
 import { mergeClassName } from "@/lib/cn";
 
 /**
@@ -21,9 +23,26 @@ export const ContextMenu = ContextMenuPrimitive.Root;
  * The area the menu belongs to. It is a plain block around its children; make it the thing
  * itself with `render` (a table row, a card). While the menu is open it carries
  * `data-popup-open`, so the thing it is about can stay marked.
+ *
+ * A long press opens the menu while the finger is still down. Lifting it presses nothing: neither
+ * a row that has come to stand under the finger nor the page behind the menu.
  */
-export function ContextMenuTrigger(props: ContextMenuPrimitive.Trigger.Props) {
-  return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />;
+export function ContextMenuTrigger({ onTouchStart, ...props }: ContextMenuPrimitive.Trigger.Props) {
+  const giveUp = useRef<() => void>(undefined);
+  return (
+    <ContextMenuPrimitive.Trigger
+      data-slot="context-menu-trigger"
+      onTouchStart={(event) => {
+        onTouchStart?.(event);
+        // Only one finger alone opens the menu.
+        const touch = event.touches.length === 1 ? event.touches[0] : undefined;
+        if (!touch) return;
+        giveUp.current?.();
+        giveUp.current = swallowClickOfOpening(event.currentTarget, event.target, touch.identifier);
+      }}
+      {...props}
+    />
+  );
 }
 
 export type ContextMenuContentProps = ContextMenuPrimitive.Popup.Props;

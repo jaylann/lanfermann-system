@@ -93,6 +93,85 @@ describe("a world map's countries", () => {
   });
 });
 
+describe("the names a page gives", () => {
+  const data = [
+    { code: "BA", value: 4 },
+    { code: "GB", value: 3, name: "England" },
+    { code: "", value: 2 },
+    { code: "constructor", value: 1 },
+  ];
+  const names = { BA: "Bosnien-Herzegowina", GB: "Britannien", "": "Ohne Land", US: "" };
+
+  it("are used by a table or a function, and a row's own comes first", () => {
+    const expected = [
+      ["Bosnien-Herzegowina", "4"],
+      ["England", "3"],
+      ["Ohne Land", "2"],
+      ["Unbekannte Region", "1"],
+    ];
+    expect(table(draw(data, { names }))).toEqual(expected);
+    const asFunction = (code: string) => (names as Record<string, string>)[code];
+    expect(table(draw(data.slice(0, 3), { names: asFunction }))).toEqual(expected.slice(0, 3));
+    // The line above, too.
+    expect(draw(data, { names })).toMatch(/Am meisten: .*Bosnien-Herzegowina<\/span>/);
+  });
+
+  it("leave the kit's where they have none", () => {
+    expect(table(draw([{ code: "US", value: 4 }], { names }))).toEqual([["USA", "4"]]);
+    expect(table(draw([{ code: "DE", value: 4 }], { names: () => undefined }))).toEqual([
+      ["Deutschland", "4"],
+    ]);
+  });
+});
+
+describe("a world map's country with a text and no value", () => {
+  const francs = { code: "CH", value: null, text: "12,50 CHF", detail: "drei Verkäufe" };
+  const euro = { style: "currency", currency: "EUR" } as const;
+
+  it("is in the table after those with a value, as one with a value is", () => {
+    const html = draw([francs, { code: "AT", value: 3 }, { code: "DE", value: 40 }], {
+      format: euro,
+    });
+    expect(table(html)).toEqual([
+      ["Deutschland", "40,00 €"],
+      ["Österreich", "3,00 €"],
+      ["Schweiz", "12,50 CHF, drei Verkäufe"],
+    ]);
+  });
+
+  it("has no colour of the scale and is not the one with the most", () => {
+    const html = draw([francs, { code: "AT", value: 3 }], { format: euro });
+    expect(stepOf(html, "CH")).toBe("0");
+    expect(stepOf(html, "AT")).toBe("4");
+    // Of one amount alone there is no most.
+    expect(html).not.toContain("Am meisten");
+    expect(draw([francs])).not.toMatch(/Am meisten|world-map-named/);
+  });
+
+  it("alone keeps `empty` away and the keys on the map", () => {
+    const html = draw([francs], { empty: "Noch kein Umsatz." });
+    expect(html).not.toContain("Noch kein Umsatz.");
+    expect(html).toMatch(/data-slot="world-map-map"[^>]*tabindex="0"/);
+    expect(table(html)).toEqual([["Schweiz", "12,50 CHF, drei Verkäufe"]]);
+  });
+
+  it("leads where the others do, and is named under the map where that has no place for it", () => {
+    const html = draw([
+      { ...francs, href: "/ch" },
+      { ...francs, code: "EU", name: "Europa" },
+    ]);
+    expect(html.match(/<a [^>]*href="\/ch"/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain("Nicht auf der Karte:");
+    expect(table(html).map(([name]) => name)).toEqual(["Schweiz", "Europa"]);
+  });
+
+  it("is nothing where its value is nought", () => {
+    const html = draw([{ ...francs, value: 0 }], { empty: "Noch kein Umsatz." });
+    expect(html).toContain("Noch kein Umsatz.");
+    expect(table(html)).toEqual([]);
+  });
+});
+
 describe("a world map given a country twice", () => {
   it("says the sum, and drops the words that were about one part of it", () => {
     const html = draw(
@@ -193,6 +272,52 @@ describe("a masked world map", () => {
       ["Deutschland", "Ausgeblendet"],
       ["Österreich", "Ausgeblendet"],
       ["Unbekannte Region", "Ausgeblendet"],
+    ]);
+  });
+
+  it("keeps the currency a row's text is in", () => {
+    const francs = { code: "CH", value: 13, text: "12,50 CHF", currency: "chf" };
+    const nowhere = { ...francs, code: "", value: null, text: "9,00 $", currency: "USD" };
+    const html = draw([francs, nowhere], { format: euro, unit: orders, masked: true });
+    expect(table(html)).toEqual([
+      ["Schweiz", "Ausgeblendet, CHF"],
+      ["Unbekannte Region", "Ausgeblendet, $"],
+    ]);
+    // In the line above and under the map: the sign beside the glyphs, and no word for a count.
+    const seen = readable(html.replace(/<table.*<\/table>/s, ""));
+    expect(seen).toMatch(/Schweiz\s+· +CHF/);
+    expect(seen).toMatch(/Unbekannte Region\s+\$/);
+    expect(seen).not.toMatch(/€|Bestellungen|\d/);
+    expect(table(draw([francs], { format: euro }))).toEqual([["Schweiz", "12,50 CHF"]]);
+  });
+
+  it("claims no currency for a text without a value, and the map's own for any other", () => {
+    const seen = (row: WorldMapCountry) =>
+      readable(draw([row], { format: euro, masked: true, summary: "Umsatz" }));
+    const elsewhere = { code: "", value: null, text: "12,50 CHF" };
+    expect(seen(elsewhere)).not.toMatch(/€|CHF|\d/);
+    expect(seen({ ...elsewhere, value: 13 })).toContain("€");
+    // Said without a text, of a row given twice or as no code of a currency, it says nothing.
+    expect(seen({ code: "", value: 13, currency: "CHF" })).toContain("€");
+    expect(seen({ code: "", value: 13, text: "12,50 Fr.", currency: "Franken" })).toContain("€");
+    const twice = [{ code: "", value: 13, text: "12,50 CHF", currency: "CHF" }];
+    expect(
+      table(draw([...twice, ...twice], { format: euro, masked: true })).map(([, amount]) => amount),
+    ).toEqual(["Ausgeblendet"]);
+  });
+
+  it("lists what is hidden, and no country that has nothing", () => {
+    const rows = [
+      { code: "DE", value: 1284.5 },
+      { code: "FR", value: 0 },
+      { code: "ES", value: null },
+      { code: "CH", value: null, text: "12,50 CHF", currency: "CHF" },
+      { code: "PL", value: -5 },
+    ];
+    expect(table(draw(rows, { format: euro, masked: true }))).toEqual([
+      ["Deutschland", "Ausgeblendet"],
+      ["Polen", "Ausgeblendet"],
+      ["Schweiz", "Ausgeblendet, CHF"],
     ]);
   });
 

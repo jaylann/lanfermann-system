@@ -87,8 +87,12 @@ const timed = (entry: CalendarEntry): entry is CalendarEntry & { time: string } 
   entry.time !== null;
 
 /** A day's entries at their hours, laid out in lanes. */
-function layoutOf(entries: readonly CalendarEntry[], room: { span: number; maxLanes: number }) {
-  return layoutDay(entries.filter(timed), (entry) => entry.time, room);
+function layoutOf(
+  entries: readonly CalendarEntry[],
+  room: { span: number; maxLanes: number },
+  keeps: CalendarScope["keeps"],
+) {
+  return layoutDay(entries.filter(timed), (entry) => entry.time, room, keeps);
 }
 
 /** The entries of a grid's days in sight, by id: what its selection walks. */
@@ -96,13 +100,16 @@ export function gridKeys(
   days: readonly string[],
   byDay: ReadonlyMap<string, readonly CalendarEntry[]>,
   narrow: boolean,
+  keeps: CalendarScope["keeps"],
 ): string[] {
   const room = gridRoom(days.length, narrow);
   return days.flatMap((day) => {
     const entries = byDay.get(day) ?? [];
     return [
       ...entries.filter((entry) => !timed(entry)).map((entry) => entry.item.id),
-      ...layoutOf(entries, room).flatMap((one) => (one.kind === "item" ? [one.item.item.id] : [])),
+      ...layoutOf(entries, room, keeps).flatMap((one) =>
+        one.kind === "item" ? [one.item.item.id] : [],
+      ),
     ];
   });
 }
@@ -574,11 +581,12 @@ type DayColumnProps = {
 
 /** One day's hours: its cards, the ghost of a new one, and on today the line of now. */
 function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
-  const { calendar, creates, takes, startDraft, landing, carried, asked } = useCalendarScope();
+  const { calendar, keeps, creates, takes, startDraft, landing, carried, asked } =
+    useCalendarScope();
   const { draft } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
-  const laid = useMemo(() => layoutOf(entries, room), [entries, room]);
+  const laid = useMemo(() => layoutOf(entries, room, keeps), [entries, room, keeps]);
   // A property without times takes a new record on the day alone.
   const clocked = holdsTime(calendar.property);
   const startIn = (row: number) => startAt(calendar.property, { day, row, strip: false }, takes);
@@ -658,7 +666,8 @@ function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
       )}
       {laid.map((one) => (
         <LaidEntry
-          key={one.kind === "item" ? one.item.item.id : `more ${one.row} ${one.lane}`}
+          // A „+n“ keeps its element while its row changes: its list may be open.
+          key={one.kind === "item" ? one.item.item.id : `more ${one.id}`}
           one={one}
           day={day}
           roomy={roomy}

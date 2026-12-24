@@ -59,9 +59,17 @@ function tokensFor(ground: Ground, mode: Mode, css: string, prefix = "--lf-") {
   return tokens;
 }
 
-/** A token's value, following one that names another of its scope (`var(--lf-text-body)`). */
+/**
+ * A token's value, following one that names another of its scope (`var(--lf-text-body)`) or mixes
+ * two of them in OKLab.
+ */
 function resolve(tokens: Map<string, string>, name: string) {
   const value = tokens.get(name);
+  const [, hue, share, base] =
+    /^color-mix\(in oklab, var\((--lf-[a-z0-9-]+)\) (\d+)%, var\((--lf-[a-z0-9-]+)\)\)$/.exec(
+      value ?? "",
+    ) ?? [];
+  if (hue && base) return mixOklab(tokens.get(hue)!, tokens.get(base)!, Number(share) / 100);
   const named = /^var\((--lf-[a-z0-9-]+)\)$/.exec(value ?? "")?.[1];
   return named ? tokens.get(named) : value;
 }
@@ -411,6 +419,57 @@ describe("ground tokens", () => {
       expect(on, `on-heat ${tone} ${step} on ${scope}`).toMatch(/^#[0-9a-f]{6}$/);
       const face = mixOklab(hue, base, (STEP_MIX[step] ?? 0) / 100);
       expect(contrast(on!, face)).toBeGreaterThanOrEqual(TEXT);
+    });
+  });
+
+  // The zones of a `ZoneGrid` run evenly from `--lf-zone-best` to `--lf-zone-last`, shares of the
+  // text colour over the cell in which nothing is reached (`--lf-zone-none`: the placeholder, or a
+  // share of the text colour over the ground). They carry `--lf-on-zone`; a grid has two to four.
+  describe.each([...byScope.keys()])("the zones of a grid on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const share = (name: string) => Number.parseFloat(tokens.get(name)!) / 100;
+    const [best, last] = [share("--lf-zone-best"), share("--lf-zone-last")];
+    const ground = tokens.get("--lf-ground")!;
+    const none = resolve(tokens, "--lf-zone-none")!;
+    const at = (mix: number) => mixOklab(tokens.get("--lf-text")!, none, mix);
+    it.each([2, 3, 4])("%s of them read at 4.5:1", (count) => {
+      for (let place = 0; place < count; place++) {
+        const strength = 1 - place / (count - 1);
+        const ink = tokens.get("--lf-on-zone")!;
+        const face = at(last + (best - last) * strength);
+        expect(contrast(ink, face), `zone ${place + 1} of ${count}`).toBeGreaterThanOrEqual(TEXT);
+      }
+    });
+    it("lead away from the ground, step by step", () => {
+      const steps = [0, last, (last + best) / 2, best].map((mix) => contrast(ground, at(mix)));
+      expect(steps[0], "nothing reached").toBeGreaterThanOrEqual(1.13);
+      for (const [index, step] of steps.slice(1).entries()) {
+        expect(step / steps[index]!, `step ${index + 1}`).toBeGreaterThanOrEqual(1.2);
+      }
+    });
+    // The marks in a cell: the dash of a zone in which nothing is reached, and the dot of what has
+    // something to do, which is mostly in that zone or the last one.
+    it("carry their marks at 3:1", () => {
+      expect(contrast(tokens.get("--lf-text-muted")!, at(0)), "the dash").toBeGreaterThanOrEqual(3);
+      for (const mix of [0, last]) {
+        expect(contrast(tokens.get("--lf-accent")!, at(mix)), "the dot").toBeGreaterThanOrEqual(3);
+      }
+    });
+  });
+
+  // The ground of what chance allows (`bg-chance`): the text colour thinned over the surface it
+  // lies on. A value that chance explains stands on it as a muted mark, the usual as a muted line,
+  // and one it does not explain begins at its edge in a status tone.
+  describe.each([...byScope.keys()])("the ground of chance on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    it.each(["ground", "surface", "sheet", "well"])("on the %s", (below) => {
+      const surface = resolve(tokens, `--lf-${below}`)!;
+      const share = Number.parseFloat(tokens.get("--lf-chance")!) / 100;
+      const face = mixOklab(resolve(tokens, "--lf-text")!, surface, share);
+      for (const mark of ["text", "text-muted", "success", "danger"])
+        expect(contrast(resolve(tokens, `--lf-${mark}`)!, face), mark).toBeGreaterThanOrEqual(MARK);
+      // Its edge says where chance ends: soft, and still found (the hairlines are about as strong).
+      expect(contrast(face, surface)).toBeGreaterThan(1.14);
     });
   });
 

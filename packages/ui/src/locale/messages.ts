@@ -96,6 +96,9 @@ const german = {
     chart: "Diagramm",
     calendar: "Kalender",
     hintValues: "Mit den Pfeiltasten durch die Werte gehen.",
+    /** After it, for a time chart whose events stand in a strip. */
+    hintMarkers:
+      "Mit Bild auf und Bild ab von Ereignis zu Ereignis gehen, mit der Leertaste alle eines Tages öffnen.",
     hintSteps: "Mit den Pfeiltasten durch die Schritte gehen.",
     hintRows: "Mit den Pfeiltasten durch die Zeilen gehen.",
     hintDays: "Mit den Pfeiltasten durch die Tage gehen.",
@@ -112,6 +115,24 @@ const german = {
     quiet: "Kein Wert",
     /** For a chart of a group at a moment only the others have. */
     missing: "Keine Daten",
+    /**
+     * A line against its usual level: the key of the grey line, with the day it is known from; what is
+     * usual beside a value; a chart that did as ever while others stood out, and the key where none did.
+     */
+    usualLevel: (from?: string) => (from ? `üblich, ab ${from}` : "üblich"),
+    usualAt: (value: string) => `üblich ${value}`,
+    asUsual: "wie sonst",
+    allAsUsual: (from?: string) => (from ? `wie sonst, ab ${from}` : "wie sonst"),
+    /** Before the figures of a stretch whose last days are still being counted. */
+    soFar: "bisher",
+    /** The list of the stretches something was unusual in, and one nobody has an explanation for. */
+    stretches: "Ungewöhnliche Zeiträume",
+    nothingNoted: "Nichts vermerkt",
+    /** The week that is read beside them, by its first day. */
+    weekFrom: (day: string) => `Woche ab ${day}`,
+    /** Between the first and the last day of one, and after the charts a row of it names. */
+    until: "bis",
+    andOthers: (count: number) => `und ${count} weitere`,
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -153,6 +174,13 @@ const german = {
     most: "Am meisten",
     notYet: "Noch offen",
     /**
+     * A grid of zones: what its count means („5 von 8 erreicht“), a place where a row has no entry,
+     * and how many entries have something to do.
+     */
+    reached: "erreicht",
+    notPart: "Nicht dabei",
+    stepsOpen: (count: number) => (count === 1 ? "1 Schritt offen" : `${count} Schritte offen`),
+    /**
      * A world map: what assistive tech calls it, its keys (where a country leads somewhere, too),
      * the heads of its table, what it has no place for, and its two views.
      */
@@ -167,6 +195,172 @@ const german = {
     nowhere: "Zu diesen Werten ist kein Land bekannt.",
     wholeMap: "Ganze Welt",
     framedMap: "Vergrößern",
+    /**
+     * A `RateChart`: its answer, which is its legend (after a count: „2 klar höher“), what a stretch
+     * without one says, and the heads of its table.
+     */
+    rate: {
+      above: "klar höher",
+      below: "klar niedriger",
+      within: "im Rahmen des Zufalls",
+      /** After the share the others are held against: „7,8 % üblich“. */
+      usual: "üblich",
+      few: "zu wenige gezählt",
+      unknown: "nicht bekannt",
+      counting: "läuft noch",
+      /** Under the one share there is, with nothing beside it to compare it with. */
+      alone: "Noch nichts zum Vergleichen",
+      period: "Zeitraum",
+      share: "Anteil",
+      counted: "Gezählt",
+      compared: "Gegenüber üblich",
+    },
+  },
+  /** The verdicts of a `WithinLimits`, and how it says its limits. */
+  withinLimits: {
+    good: "gut",
+    fair: "mittel",
+    poor: "schlecht",
+    /** Where a value can leave good on either side, the side says more: „zu hoch“. */
+    under: "zu niedrig",
+    over: "zu hoch",
+    /** Before them, where it is still fair and where it lies past what is drawn. */
+    slightly: "etwas",
+    far: "viel",
+    /** Before an amount: „über 8 Std.“, „gut bis 8 Std.“, „gut 19 bis 23 °C“. */
+    above: "über",
+    below: "unter",
+    upTo: "bis",
+    from: "ab",
+    to: "bis",
+    /** A side without a limit in a row that has one on the other, and a row without any. */
+    noLimit: "keine Grenze",
+    noLimits: "ohne Grenzen",
+    /** Under a value that is not final yet. */
+    counting: "läuft noch",
+  },
+  /** What is missing to a goal, and what the open steps would fill of it (`Shortfall`). */
+  shortfall: {
+    /** Before the goal's amount: „Ziel 8.400 €“. */
+    goal: "Ziel",
+    /** Before what a step brings at most: „bis 148 €“. */
+    upTo: "bis",
+    /** In the place of a value nobody knows, and after how many of them there are. */
+    unknown: "unbekannt",
+    /** Between what the known steps bring and how many are unknown: „bis 288 € und 2 unbekannt“. */
+    and: "und",
+    /** After how many steps there are: „1 Schritt“, „10 Schritte“, „7 weitere Schritte“. */
+    step: "Schritt",
+    steps: "Schritte",
+    more: "weitere",
+    /** The same after a single one: „Gutscheine setzen und 1 weiterer“. */
+    moreOne: "weiterer",
+    /** Before what several bring: „zusammen bis 106 €“. */
+    together: "zusammen",
+    /** After how many of the steps behind one chip are picked: „2 davon gewählt“. */
+    ofThem: "davon gewählt",
+    /** After the count of steps of which none has a known value. */
+    noneKnown: "Wirkung unbekannt",
+    /** After where it ends without a step, and with what is picked: „4.528 € mit dem gewählten Schritt“. */
+    without: "ohne Schritte",
+    withOne: "mit dem gewählten Schritt",
+    withMany: "mit den gewählten Schritten",
+    withKnown: "ohne die unbekannten",
+    /** The same for a step or steps that are only looked at. */
+    withThis: "mit diesem Schritt",
+    withThese: "mit diesen Schritten",
+    /** Before where it ends with what is picked, after what that brings: „bis 148 €, dann 4.528 €“. */
+    then: "dann",
+    /** Between what stays open and all that is missing: „3.609 € von 4.020 €“. */
+    of: "von",
+    /** After all that is missing: „4.020 € bis zum Ziel“. */
+    toGoal: "bis zum Ziel",
+    /**
+     * Around what stays missing with every step: under the figure, the same in a narrow column, and
+     * before it in a line, in full, and in two shorter forms for a line that is as long as the gap. A
+     * step brings „bis zu“ its amount, so it is at least that much: only the shortest leaves that out.
+     */
+    missingAll: {
+      under: "fehlen mindestens, auch mit allen Schritten",
+      brief: "fehlen mit allen Schritten",
+      before: "mit allen Schritten fehlen mindestens",
+      short: "mit allen fehlen mindestens",
+      least: "mit allen fehlen",
+    },
+    /** With a single step. */
+    missingOne: {
+      under: "fehlen mindestens, auch mit diesem Schritt",
+      brief: "fehlen mit diesem Schritt",
+      before: "danach fehlen mindestens",
+      short: "danach fehlen mindestens",
+      least: "danach fehlen",
+    },
+    /** With some steps whose value nobody knows. */
+    missingKnown: {
+      under: "fehlen ohne die unbekannten",
+      brief: "fehlen ohne die unbekannten",
+      before: "mit den bekannten fehlen",
+      short: "mit den bekannten fehlen",
+      least: "mit den bekannten fehlen",
+    },
+    /** Without any step, or with none that brings something known. */
+    missing: {
+      under: "fehlen",
+      brief: "fehlen",
+      before: "bis zum Ziel fehlen",
+      short: "es fehlen",
+      least: "es fehlen",
+    },
+    /** In the figure's place and after it, where the steps bring just what is missing. */
+    enough: "Kann reichen",
+    enoughFor: "genau bis zum Ziel",
+    /** After what the steps bring too much, alone and before the goal's amount („… von 8.400 €“). */
+    above: "mehr als nötig",
+    aboveGoal: "über dem Ziel",
+    /** In the figure's place and after it, where nothing is missing. */
+    reached: "Ziel erreicht",
+    reachedBy: "auch ohne Schritte",
+  },
+  /** Parts held against all the others together (`OutlierPlot`, `OutlierList`). */
+  outliers: {
+    /** The line every part is held against. */
+    others: "Die anderen",
+    chance: "Was der Zufall hergibt",
+    /** The two sides of that line. */
+    lower: "niedriger",
+    higher: "höher",
+    /** The heads of a part's rate and of what its distance to the others is worth. */
+    rate: "Anteil",
+    worth: "Unterschied",
+    /** What the thickness of a bar and the size of a disc say, by the word for `worth`. */
+    thickness: (worth: string) => `Dicke: ${worth}`,
+    size: (worth: string) => `Größe: ${worth}`,
+    /** After a part's own rate: „31,0 % statt 48,5 %“. */
+    instead: (others: string) => `statt ${others}`,
+    /** The two ends of the plot's height: „viele Plätze, bis 1.180“, or either without the other. */
+    many: (count?: string, unit?: string) =>
+      `viele${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, bis ${count}`}`,
+    few: (count?: string, unit?: string) =>
+      `wenige${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, ab ${count}`}`,
+    /** In the place of a judgement, and of a rate nobody knows. */
+    tooFew: (unit?: string) => (unit === undefined ? "zu wenige" : `zu wenige ${unit}`),
+    unknown: "nicht bekannt",
+    /** After the name of a part whose figures are still being counted. */
+    incomplete: "vorläufig",
+    /** Over those that don't differ and those nobody can judge, and how many they are. */
+    within: "Im Rahmen des Zufalls",
+    unjudged: "Nicht zu beurteilen",
+    withinCount: (count: number) => `${count} im Rahmen des Zufalls`,
+    unjudgedCount: (count: number) => `${count} nicht zu beurteilen`,
+    /** Where no part differs, and where there is only one. */
+    nobody: "Nichts weicht mehr ab, als der Zufall hergibt.",
+    alone: "Es gibt nichts anderes zum Vergleich.",
+    /** The key that unfolds the rest: beside some that stand, or where none does. */
+    more: (count: number) => `${count} weitere anzeigen`,
+    all: (count: number) => `Alle ${count} anzeigen`,
+    fewer: "Weniger anzeigen",
+    /** After a distance between two percentages: „+10 Pkt.“. */
+    points: "Pkt.",
   },
   sources: {
     title: "Quellen",
@@ -340,6 +534,8 @@ const german = {
   databaseView: {
     /** A change in percentage points, after its amount: „+1,2 Pkt.“. */
     changePoints: (amount: string) => `${amount}\u00a0Pkt.`,
+    /** What assistive tech hears after a number's change in points: „+15“ „Punkte“. */
+    points: (single: boolean): string => (single ? "Punkt" : "Punkte"),
     /** A column with a change, sorted by it, in its menu. */
     sortChangeAscending: "Größter Rückgang zuerst",
     sortChangeDescending: "Größter Anstieg zuerst",
@@ -390,7 +586,10 @@ const german = {
     titlePlaceholder: "Titel eingeben",
     untitled: "Ohne Titel",
     noValue: "Ohne Angabe",
-    /** A number of stars: in a rating's filter, as a group's name and as a key of its editor. */
+    /**
+     * A number of stars: in a rating's filter, as a group's name and as a key of its editor. The
+     * search finds a rating by these words.
+     */
     stars: (count: number) => (count === 1 ? "1 Stern" : `${count} Sterne`),
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
@@ -610,6 +809,20 @@ const german = {
       error: "Fehlgeschlagen",
     },
   },
+  timeline: {
+    /** What came of an entry, where there is no figure: no more than chance, or nobody can say. */
+    chance: "im Rahmen des Zufalls",
+    unknown: "lässt sich nicht sagen",
+    /** Another entry stands for what these days brought. */
+    shared: (other: string) => `selbe Tage wie „${other}“`,
+    /** How far the measuring is. */
+    measuring: (day: number, of: number) =>
+      day === 0 ? "noch kein Tag gemessen" : `Tag ${day} von ${of}`,
+    /** The entries folded between two others, always two or more. */
+    run: (entries: number) => `${entries} weitere ohne eigenes Ergebnis`,
+    /** The same where the list begins with them. */
+    runFirst: (entries: number) => `${entries} ohne eigenes Ergebnis`,
+  },
   otpField: {
     /** The name of each box after the first. */
     slot: (position: number, total: number) => `Ziffer ${position} von ${total}`,
@@ -702,7 +915,42 @@ const german = {
   rating: {
     /** What a row of stars says to assistive tech; `value` is written in the page's language. */
     given: (value: string, max: number) => `${value} von ${max} ${max === 1 ? "Stern" : "Sternen"}`,
+    /** The same in figures, where a row of so many stars has no room: beside a match in a dock. */
+    figure: (value: string, max: number) => `${value} von ${max}`,
     none: "Keine Bewertung",
+  },
+  rank: {
+    /** Before the number, where nothing else on the page says that it is a place. */
+    word: "Platz",
+    /** What assistive tech hears of a place; the numbers come written in the page's language. */
+    place: (place: string, of: string) => `Platz ${place} von ${of}`,
+    /** In the place's stead where one is only known to stand past the end of the list. */
+    beyond: (of: string) => `hinter Platz ${of}`,
+    unknown: "unbekannt",
+    placeUnknown: "Platz unbekannt",
+    /** The best place within reach, or the best and the last of several. */
+    reach: (best: string, last?: string) =>
+      last === undefined ? `Platz ${best} erreichbar` : `Platz ${best} bis ${last} erreichbar`,
+  },
+  ofHundred: {
+    /** What the figure is out of, where each mark is one thing: „5 von 9“. */
+    of: (whole: string) => `von ${whole}`,
+    /** The same where a mark stands for more than one: „35 von je 100“. */
+    ofEvery: (whole: string) => `von je ${whole}`,
+    /** In the figure's place where it is less than one of a hundred. */
+    under: "Unter 1",
+    /** The same in the legend, beside the name of what there is so little of. */
+    lessThanOne: "unter 1",
+    /** The real figures under such a rate. */
+    exact: (value: string, of: string) => `genau ${value} von ${of}`,
+    /** In the figure's place where nobody knows it. */
+    unknown: "Nicht bekannt",
+    /** Under it: what nobody knows, read on with the caller's words. */
+    howMany: (of: string) => `Wie viele von ${of}`,
+    /** The same where that figure is hidden, or not known either. */
+    howManyOfThem: "Wie viele von den",
+    /** Said by itself where the things are too few to conclude anything from. */
+    tooFew: "Zu wenige für eine Aussage",
   },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
@@ -961,6 +1209,8 @@ export const en: Messages = {
     chart: "Chart",
     calendar: "Calendar",
     hintValues: "Use the arrow keys to move through the values.",
+    hintMarkers:
+      "Use Page Up and Page Down to move between events, and Space to open all of a day.",
     hintSteps: "Use the arrow keys to move through the steps.",
     hintRows: "Use the arrow keys to move through the rows.",
     hintDays: "Use the arrow keys to move through the days.",
@@ -972,6 +1222,16 @@ export const en: Messages = {
     details: "More details",
     quiet: "No value",
     missing: "No data",
+    usualLevel: (from) => (from ? `usual, from ${from}` : "usual"),
+    usualAt: (value) => `usually ${value}`,
+    asUsual: "as usual",
+    allAsUsual: (from) => (from ? `as usual, from ${from}` : "as usual"),
+    soFar: "so far",
+    stretches: "Unusual periods",
+    nothingNoted: "Nothing noted",
+    weekFrom: (day) => `Week of ${day}`,
+    until: "to",
+    andOthers: (count) => `and ${count} more`,
     category: "Category",
     step: "Step",
     row: "Row",
@@ -998,6 +1258,9 @@ export const en: Messages = {
     released: "Released",
     most: "Peak",
     notYet: "Not yet",
+    reached: "reached",
+    notPart: "Not included",
+    stepsOpen: (count: number) => (count === 1 ? "1 step to take" : `${count} steps to take`),
     map: "World map",
     mostCountry: "Most",
     hintCountries: "Use the arrow keys to move through the countries.",
@@ -1008,6 +1271,121 @@ export const en: Messages = {
     nowhere: "No country is known for these values.",
     wholeMap: "Whole world",
     framedMap: "Zoom in",
+    rate: {
+      above: "clearly higher",
+      below: "clearly lower",
+      within: "within chance",
+      usual: "usual",
+      few: "too few counted",
+      unknown: "not known",
+      counting: "still counting",
+      alone: "Nothing to compare with yet",
+      period: "Period",
+      share: "Share",
+      counted: "Counted",
+      compared: "Against the usual",
+    },
+  },
+  withinLimits: {
+    good: "good",
+    fair: "fair",
+    poor: "poor",
+    under: "too low",
+    over: "too high",
+    slightly: "slightly",
+    far: "far",
+    above: "over",
+    below: "under",
+    upTo: "up to",
+    from: "from",
+    to: "to",
+    noLimit: "no limit",
+    noLimits: "no limits",
+    counting: "still counting",
+  },
+  shortfall: {
+    goal: "Goal",
+    upTo: "up to",
+    unknown: "unknown",
+    and: "and",
+    step: "step",
+    steps: "steps",
+    more: "more",
+    moreOne: "more",
+    together: "together",
+    ofThem: "of them chosen",
+    noneKnown: "effect unknown",
+    without: "without steps",
+    withOne: "with the chosen step",
+    withMany: "with the chosen steps",
+    withKnown: "without the unknown ones",
+    withThis: "with this step",
+    withThese: "with these steps",
+    then: "then",
+    of: "of",
+    toGoal: "to the goal",
+    missingAll: {
+      under: "or more missing, even with every step",
+      brief: "missing with every step",
+      before: "still missing with all steps: at least",
+      short: "missing with all: at least",
+      least: "missing with all:",
+    },
+    missingOne: {
+      under: "or more missing, even with this step",
+      brief: "missing with this step",
+      before: "missing after it: at least",
+      short: "missing after it: at least",
+      least: "missing after it:",
+    },
+    missingKnown: {
+      under: "missing without the unknown ones",
+      brief: "missing without the unknown ones",
+      before: "missing with the known ones:",
+      short: "missing with the known:",
+      least: "missing with the known:",
+    },
+    missing: {
+      under: "missing",
+      brief: "missing",
+      before: "missing to the goal:",
+      short: "missing:",
+      least: "missing:",
+    },
+    enough: "Can be enough",
+    enoughFor: "exactly up to the goal",
+    above: "more than needed",
+    aboveGoal: "above the goal",
+    reached: "Goal reached",
+    reachedBy: "even without steps",
+  },
+  outliers: {
+    others: "The others",
+    chance: "What chance allows",
+    lower: "lower",
+    higher: "higher",
+    rate: "Rate",
+    worth: "Difference",
+    thickness: (worth) => `Thickness: ${worth}`,
+    size: (worth) => `Size: ${worth}`,
+    instead: (others) => `vs ${others}`,
+    many: (count, unit) =>
+      `many${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, up to ${count}`}`,
+    few: (count, unit) =>
+      `few${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, from ${count}`}`,
+    tooFew: (unit) => (unit === undefined ? "too few" : `too few ${unit}`),
+    unknown: "not known",
+    incomplete: "not final",
+    within: "Within chance",
+    unjudged: "Can’t be judged",
+    withinCount: (count) => `${count} within chance`,
+    unjudgedCount: (count) => `${count} can’t be judged`,
+    nobody: "Nothing differs more than chance allows.",
+    alone: "There is nothing else to compare it with.",
+    more: (count) => `Show ${count} more`,
+    all: (count) => `Show all ${count}`,
+    fewer: "Show fewer",
+    points: "pts",
   },
   sources: {
     title: "Sources",
@@ -1146,6 +1524,7 @@ export const en: Messages = {
   },
   databaseView: {
     changePoints: (amount) => `${amount}\u00a0pts`,
+    points: (single) => (single ? "point" : "points"),
     sortChangeAscending: "Biggest drop first",
     sortChangeDescending: "Biggest rise first",
     valuePending: "Loading",
@@ -1355,6 +1734,14 @@ export const en: Messages = {
       error: "Failed",
     },
   },
+  timeline: {
+    chance: "within chance",
+    unknown: "no way to tell",
+    shared: (other) => `same days as “${other}”`,
+    measuring: (day, of) => (day === 0 ? "no day measured yet" : `day ${day} of ${of}`),
+    run: (entries) => `${entries} more without a result of their own`,
+    runFirst: (entries) => `${entries} without a result of their own`,
+  },
   otpField: {
     slot: (position, total) => `Digit ${position} of ${total}`,
   },
@@ -1425,7 +1812,28 @@ export const en: Messages = {
   },
   rating: {
     given: (value, max) => `${value} out of ${max} ${max === 1 ? "star" : "stars"}`,
+    figure: (value, max) => `${value} out of ${max}`,
     none: "No rating",
+  },
+  rank: {
+    word: "Place",
+    place: (place, of) => `Place ${place} of ${of}`,
+    beyond: (of) => `beyond place ${of}`,
+    unknown: "unknown",
+    placeUnknown: "Place unknown",
+    reach: (best, last) =>
+      last === undefined ? `Place ${best} within reach` : `Places ${best} to ${last} within reach`,
+  },
+  ofHundred: {
+    of: (whole) => `of ${whole}`,
+    ofEvery: (whole) => `of every ${whole}`,
+    under: "Under 1",
+    lessThanOne: "under 1",
+    exact: (value, of) => `exactly ${value} of ${of}`,
+    unknown: "Not known",
+    howMany: (of) => `How many of ${of}`,
+    howManyOfThem: "How many of the",
+    tooFew: "Too few to tell",
   },
   scoreRing: {
     none: "n/a",

@@ -261,6 +261,10 @@ export type StatChangeProps = useRender.ComponentProps<"p"> & {
  * give the amount as a `RollingNumber` (`{ style: "percent", signDisplay: "exceptZero" }`), as
  * the `StatValue` takes one: it rolls to the new amount and its sign turns over.
  *
+ * The amount is written as the figure changes: „+12 %“ for a count, „+15“ for a score out of a
+ * hundred, whose percent a reader would take for points. Say the unit of such a bare amount to
+ * assistive tech: `+15<span className="sr-only"> Punkte</span>`.
+ *
  * In a row aligned by its text (`items-baseline`) it stands on the amount's line.
  *
  * It is a paragraph. Inside a control, where a paragraph may not stand (the tab of a

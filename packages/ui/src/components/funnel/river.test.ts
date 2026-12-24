@@ -71,6 +71,27 @@ describe("the scale of a river", () => {
     expect(all(lines).some((each) => each.open)).toBe(false);
   });
 
+  it("keeps every step on it where all count the same thing", () => {
+    const stock = { stock: 1_284, checked: 171, repaired: 96, sold: 22 };
+    const opened = (lines: ReturnType<typeof riverLines>) =>
+      all(lines).filter((each) => each.open).length;
+    expect(opened(riverLines([], flow(stock), false))).toBe(1);
+    const lines = riverLines([], flow(stock), false, true);
+    expect(opened(lines)).toBe(0);
+    expect(widthOf(lines, "joined", 0)).toBe(1);
+    expect(widthOf(lines, "joined", 1)).toBeCloseTo(171 / 1_284);
+    expect(widthOf(lines, "joined", 2)).toBeCloseTo(96 / 1_284);
+    // In doors as well, whose steps then keep their own lines.
+    const doors = [flow({ seen: 500_000, clicks: 5_000, page: 1_000, downloads: 700 }), store];
+    expect(opened(riverLines(doors, joined, true))).toBe(1);
+    const beside = riverLines(doors, joined, true, true);
+    expect(opened(beside)).toBe(0);
+    expect(widthOf(beside, 0, 0)).toBeCloseTo(0.95);
+    // A hundredth of it is a thread, and still there.
+    expect(widthOf(beside, 0, 1)).toBeGreaterThan(0.01);
+    expect(widthOf(beside, 0, 1)).toBeLessThan(0.05);
+  });
+
   it("never lets a step that counts anything vanish, and draws nothing for none", () => {
     const lines = riverLines([], flow({ visits: 9_000, asked: 9_000, bought: 1 }), false);
     expect(widthOf(lines, "joined", 2)).toBeGreaterThan(0.01);

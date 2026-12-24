@@ -32,7 +32,13 @@ export function MenuTrigger(props: MenuPrimitive.Trigger.Props) {
 export type MenuContentProps = MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance" | "anchor"
+    | "side"
+    | "align"
+    | "sideOffset"
+    | "alignOffset"
+    | "collisionAvoidance"
+    | "collisionPadding"
+    | "anchor"
   >;
 
 /**
@@ -51,6 +57,7 @@ export function MenuContent({
   sideOffset = 6,
   alignOffset,
   collisionAvoidance,
+  collisionPadding,
   anchor,
   ...props
 }: MenuContentProps) {
@@ -65,6 +72,7 @@ export function MenuContent({
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionAvoidance={collisionAvoidance}
+        collisionPadding={collisionPadding}
         // Where the sheet should hang from something other than its trigger (a menu opened from
         // a part inside another control).
         anchor={anchor}
@@ -148,6 +156,26 @@ function actionRow(inRow: boolean): string {
   return cn("group", listItem, inRow ? [dangerWords, rowLabel] : dangerRow);
 }
 
+// The place one is in, in a menu of places: it stands on the tint, a weight up and with its
+// symbol in the text colour, as the current entry of a `Sidebar` and a `SideNav` does. Reached,
+// its tint deepens as a chosen row's does (`listTint`), so the row still says both. Forced colours
+// drop the tint: the row is outlined there, and inside the system's highlight while it is reached.
+const currentPlace = [
+  "bg-tint font-medium data-highlighted:bg-[color-mix(in_srgb,var(--lf-tint),var(--lf-text)_5%)]",
+  "forced-colors:data-current:[outline:1px_solid_CanvasText] forced-colors:data-current:-outline-offset-1",
+  "forced-colors:data-current:data-highlighted:[outline:1px_solid_HighlightText] forced-colors:data-current:data-highlighted:-outline-offset-3",
+].join(" ");
+
+// The same in a `MenuRow`, whose highlight is the row's and not the item's: so is the tint, for
+// its whole width. The row cannot know what stands in it, so the item names it from inside.
+const currentPlaceInRow = [
+  "font-medium [[data-slot=menu-row]:has(>&)]:bg-tint",
+  "[[data-slot=menu-row]:has(>&):has([data-highlighted])]:bg-[color-mix(in_srgb,var(--lf-tint),var(--lf-text)_5%)]",
+  "forced-colors:[[data-slot=menu-row]:has(>&)]:[outline:1px_solid_CanvasText] forced-colors:[[data-slot=menu-row]:has(>&)]:-outline-offset-1",
+  "forced-colors:[[data-slot=menu-row]:has(>&):has([data-highlighted])]:bg-[color:Highlight]",
+  "forced-colors:[[data-slot=menu-row]:has(>&):has([data-highlighted])]:[outline:1px_solid_HighlightText] forced-colors:[[data-slot=menu-row]:has(>&):has([data-highlighted])]:-outline-offset-3",
+].join(" ");
+
 type WithShortcut = {
   /**
    * The keys that do the same from the page, written like the `keys` of a `Shortcut`
@@ -172,12 +200,15 @@ function RowShortcut({ shortcut }: WithShortcut) {
   return shortcut === undefined ? null : <Shortcut keys={shortcut} className={rowShortcut} />;
 }
 
-function RowIcon({ icon }: WithIcon) {
+function RowIcon({ icon, current = false }: WithIcon & { current?: boolean }) {
   return icon ? (
     <Icon
       icon={icon}
       size={16}
-      className={`${listItemIcon} group-data-[tone=danger]:not-group-data-disabled:text-danger`}
+      className={cn(
+        `${listItemIcon} group-data-[tone=danger]:not-group-data-disabled:text-danger`,
+        current && "text-fg",
+      )}
     />
   ) : null;
 }
@@ -211,24 +242,43 @@ export function MenuItem({
   );
 }
 
-/** A place rather than an action: a real link, so it can be opened in a new tab. */
+type WithCurrent = {
+  /**
+   * The place this row leads to is the one the reader is in, among the others of the menu: the
+   * row stands on the tint and says `aria-current="page"`. Where a subpage of the place is read,
+   * that one is the page: mark the row all the same and give it `aria-current="true"`.
+   */
+  current?: boolean;
+};
+
+/**
+ * A place rather than an action: a real link, so it can be opened in a new tab. In a menu that
+ * holds the places of an app, the one being read is `current`.
+ */
 export function MenuLinkItem({
   className,
   icon,
   tone,
   shortcut,
+  current = false,
+  "aria-current": ariaCurrent = current ? "page" : undefined,
   children,
   ...props
-}: MenuPrimitive.LinkItem.Props & WithIcon & WithTone & WithShortcut) {
+}: MenuPrimitive.LinkItem.Props & WithIcon & WithTone & WithShortcut & WithCurrent) {
   const inRow = useContext(RowContext);
   return (
     <MenuPrimitive.LinkItem
       data-slot="menu-item"
       data-tone={tone === "danger" ? "danger" : undefined}
-      className={mergeClassName(actionRow(inRow), className)}
+      aria-current={ariaCurrent}
+      data-current={current ? "" : undefined}
+      className={mergeClassName(
+        cn(actionRow(inRow), current && (inRow ? currentPlaceInRow : currentPlace)),
+        className,
+      )}
       {...props}
     >
-      <RowIcon icon={icon} />
+      <RowIcon icon={icon} current={current} />
       {children}
       <RowShortcut shortcut={shortcut} />
     </MenuPrimitive.LinkItem>
@@ -344,39 +394,48 @@ export function MenuRowKey({ className, label, icon, tone, remove, ...props }: M
   );
 }
 
+type WithDetail = {
+  /**
+   * A second, quieter fact at the row's right end, muted with tabular digits, as a `SelectItem`'s
+   * detail („neu“, „vor 2 Tagen“, „148“). The chosen row then stands on the tint in place of the
+   * mark, which would be a third column after it.
+   */
+  detail?: ReactNode;
+};
+
 /**
  * An option that is on or off. The menu stays open, so several can be set in one go. Its words
- * start at the row's edge like every other row's; when it is on, the tick stands at the right.
+ * start at the row's edge like every other row's; when it is on, the tick stands at the right, or the
+ * row stands on the tint where it has a `detail`.
  */
 export function MenuCheckboxItem({
   className,
   icon,
+  detail,
   children,
   ...props
-}: MenuPrimitive.CheckboxItem.Props & WithIcon) {
+}: MenuPrimitive.CheckboxItem.Props & WithIcon & WithDetail) {
+  const detailed = drawn(detail);
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="menu-checkbox-item"
-      className={mergeClassName(["group", listItem], className)}
+      className={mergeClassName(["group", listItem, detailed && listTint], className)}
       {...props}
     >
       <RowIcon icon={icon} />
       {children}
-      <ListMark kind="multiple" className="ml-auto" />
+      {detailed ? (
+        <span data-slot="menu-checkbox-item-detail" className={listItemDetail}>
+          {detail}
+        </span>
+      ) : (
+        <ListMark kind="multiple" className="ml-auto" />
+      )}
     </MenuPrimitive.CheckboxItem>
   );
 }
 
 export const MenuRadioGroup = MenuPrimitive.RadioGroup;
-
-type WithDetail = {
-  /**
-   * A second, quieter fact at the row's right end, muted with tabular digits, as a `SelectItem`'s
-   * detail („neu“, „vor 2 Tagen“, „148“). The chosen row then stands on the tint in place of the
-   * disc, which would be a third column after it.
-   */
-  detail?: ReactNode;
-};
 
 /**
  * One of several: the chosen one carries the disc at the right, or stands on the tint where the

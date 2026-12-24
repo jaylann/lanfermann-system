@@ -1154,7 +1154,9 @@ function SuggestionRow({
         )}
       </span>
       {suggestion.kind === "item" && suggestion.item.detail !== undefined && (
-        <span className="ml-auto shrink-0 pl-3 text-sm whitespace-nowrap text-fg-muted tabular-nums group-data-highlighted/row:hidden pointer-coarse:group-data-highlighted/row:inline">
+        // In the highlighted row the action takes its place on the screen only: the row is what a
+        // screen reader says just then, and it says its second fact as well.
+        <span className="ml-auto shrink-0 pl-3 text-sm whitespace-nowrap text-fg-muted tabular-nums not-pointer-coarse:group-data-highlighted/row:sr-only">
           {suggestion.item.detail}
         </span>
       )}

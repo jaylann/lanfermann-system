@@ -1,4 +1,10 @@
-import { DrumIcon, GuitarIcon, Mic01Icon } from "@hugeicons/core-free-icons";
+import {
+  Alert02Icon,
+  DrumIcon,
+  GuitarIcon,
+  Mic01Icon,
+  PencilEdit02Icon,
+} from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, waitFor } from "storybook/test";
@@ -12,7 +18,8 @@ import { DatabaseViewToolbar, DatabaseViewToolbarSpacer } from "./database-view-
 import type { DatabaseCalendarSpan, DatabaseItem, DatabaseProperty } from "./types";
 
 // A page's own mark of a calendar's entry (`calendarMark`), most of all in a phone's month, which
-// shows nothing else of one: the plan of a rehearsal studio, whose held slots wear the band.
+// shows nothing else of one: the plan of a rehearsal studio, whose held slots wear the band. And
+// which of these marks warn (`calendarMarkWarns`), so that a full day keeps one in sight.
 const meta = {
   title: "Components/DatabaseViewCalendarMarks",
   parameters: {
@@ -135,17 +142,86 @@ const ITEMS: DatabaseItem[] = ROWS.map(([band, stand, termin], at) => ({
 const bandMark: DatabaseViewContentProps["calendarMark"] = (item) =>
   item.values.stand === "gehalten" ? BANDS[String(item.values.band)]?.mark : null;
 
+/**
+ * Fuller days, a letter per slot in its order: `h` held, `b` booked, `x` fell through, `w` held
+ * and confirmed by nobody, `k` held and open in the page's composer.
+ */
+const FULL_DAYS: Record<string, string> = {
+  "2026-12-07": "hhhw",
+  "2026-12-08": "whhbh",
+  "2026-12-09": "hhxhw",
+  "2026-12-10": "hhwxwh",
+  "2026-12-11": "hkhhw",
+  "2026-12-12": "hbw",
+  "2026-12-13": "w",
+  "2026-12-14": "hhhhhhhhhhwh",
+  "2026-12-15": "hhhhxhhhhwhh",
+  "2026-12-16": "hhkhhhhhhwhh",
+  "2026-12-17": "hhhhhhhhhhw",
+  "2026-12-18": "hhwhhw",
+  "2026-12-19": "hhhbh",
+};
+const FULL_ITEMS: DatabaseItem[] = Object.entries(FULL_DAYS).flatMap(([day, slots]) =>
+  [...slots].map((slot, at) => {
+    const band = ["kessel", "trio", "schicht", "blech", "chor"][(at * 3) % 5] ?? "solo";
+    const name = BANDS[band]?.name ?? band;
+    return {
+      id: `${day}-${at}`,
+      title: slot === "w" ? `Nicht bestätigt: ${name}` : name,
+      values: {
+        stand: { b: "gebucht", x: "geplatzt" }[slot] ?? "gehalten",
+        termin: `${day}T${String(8 + at).padStart(2, "0")}:00`,
+        band,
+        slot,
+      },
+    };
+  }),
+);
+
+/** A slot that nobody confirmed wears a warning, the one in the composer a pencil. */
+const slotMark: DatabaseViewContentProps["calendarMark"] = (item, context) => {
+  if (item.values.slot === "w") {
+    return <Icon icon={Alert02Icon} data-mark="warnt" className="text-warning" />;
+  }
+  if (item.values.slot === "k") {
+    return <Icon icon={PencilEdit02Icon} data-mark="offen" className="text-accent" />;
+  }
+  return bandMark(item, context);
+};
+
+/** The studio on its fuller days; without `warns` as the view shows them by itself. */
+function FullStudio({ warns = true, label }: { warns?: boolean; label?: string }) {
+  return (
+    <Studio
+      records={FULL_ITEMS}
+      date="2026-12-10"
+      label={label}
+      calendarMark={slotMark}
+      calendarKeeps={({ values }) => values.slot === "k"}
+      calendarMarkWarns={warns ? ({ values }) => values.slot === "w" : undefined}
+    />
+  );
+}
+
 function Studio({
   span = "month",
   shown = ["stand"],
   label = "Proberaum",
+  records = ITEMS,
+  date = TODAY,
   ...content
 }: {
   span?: DatabaseCalendarSpan;
   shown?: string[];
   label?: string;
-} & Pick<DatabaseViewContentProps, "calendarMark" | "calendarEntry">) {
-  const [items, setItems] = useState(ITEMS);
+  records?: DatabaseItem[];
+  /** The day that is picked, whose list stands under a phone's month. */
+  date?: string;
+} & Pick<
+  DatabaseViewContentProps,
+  "calendarMark" | "calendarEntry" | "calendarKeeps" | "calendarMarkWarns"
+>) {
+  const [items, setItems] = useState(records);
   return (
     <DatabaseView
       aria-label={label}
@@ -155,7 +231,7 @@ function Studio({
       views={[
         { id: "plan", label: "Plan", type: "calendar", calendar: { date: "termin", span }, shown },
       ]}
-      defaultCalendarDate={TODAY}
+      defaultCalendarDate={date}
       today={TODAY}
       now={NOW}
     >
@@ -200,6 +276,22 @@ export const PhoneMonthOwnFace: Story = {
 /** Where the view shows no state, what the page has no mark for keeps the view's dot. */
 export const PhoneMonthNoState: Story = {
   render: () => <Studio calendarMark={bandMark} shown={[]} />,
+};
+
+/**
+ * A slot that nobody confirmed keeps its warning in sight on a full day, in its place by its time,
+ * though it is held as the others are. It stands beside one that fell through (the 9th, the 10th
+ * with two that warn) and beside the one in the composer (the 11th). With „+11“ one mark is
+ * left: the warning's before the red one's (the 15th), the open one's before both (the 16th).
+ */
+export const PhoneMonthWarns: Story = {
+  render: () => <FullStudio />,
+};
+
+/** The same on the smallest screens, where two marks and „+n“ fill the day. */
+export const SmallPhoneMonthWarns: Story = {
+  parameters: { visual: { viewport: { width: 320, height: 740 } } },
+  render: () => <FullStudio />,
 };
 
 /** Before the words of the view's own face, at 14px: a month on a desktop. */
@@ -310,5 +402,121 @@ export const MarksRead: Story = {
         for (const mark of own) await expect(mark).toHaveAttribute("inert");
       });
     }
+  },
+};
+
+/** Which marks warn decides what stands under a day's number, and nothing else. */
+export const WarnsRead: Story = {
+  render: () => (
+    <>
+      <div style={{ width: 358 }}>
+        <FullStudio label="Mit Warnung" />
+      </div>
+      <div style={{ width: 288 }}>
+        <FullStudio label="Mit Warnung, schmal" />
+      </div>
+      <div style={{ width: 358 }}>
+        <FullStudio warns={false} label="Ohne" />
+      </div>
+    </>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const views = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="database-view"]')];
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll("[data-narrow]")).toHaveLength(views.length),
+    );
+    const [wide, small, plain] = views as [HTMLElement, HTMLElement, HTMLElement];
+    const day = (view: HTMLElement, iso: string) =>
+      view.querySelector<HTMLElement>(`[data-calendar-day="${iso}"]`)!;
+    const parts = (view: HTMLElement, iso: string) => [
+      ...day(view, iso).querySelector<HTMLElement>('[data-slot$="calendar-marks"]')!.children,
+    ];
+    /** A day's marks as they stand: the page's by name, a state's by its phase, a band's. */
+    const marks = (view: HTMLElement, iso: string) =>
+      parts(view, iso)
+        .map((part) => {
+          if (/^\+\d+$/.test(part.textContent)) return part.textContent;
+          const own = part.querySelector<HTMLElement>("[data-mark]")?.dataset.mark;
+          const phase = part.querySelector<HTMLElement>("[data-phase]")?.dataset.phase;
+          return own ?? (phase === "done" ? "geplatzt" : phase === "doing" ? "gebucht" : "Band");
+        })
+        .join(" ");
+    const read = (view: HTMLElement) =>
+      Object.keys(FULL_DAYS).map((iso) => `${Number(iso.slice(-2))}: ${marks(view, iso)}`);
+
+    await step("Ein voller Tag behält eine Warnung im Blick, an ihrem Platz", async () => {
+      for (const view of [wide, small]) {
+        await expect(read(view)).toEqual([
+          "7: Band warnt +2",
+          "8: warnt gebucht +3",
+          "9: geplatzt warnt +3",
+          "10: warnt geplatzt +4",
+          "11: offen warnt +3",
+          "12: Band gebucht warnt",
+          "13: warnt",
+          "14: warnt +11",
+          "15: warnt +11",
+          "16: offen +11",
+          "17: Band warnt +9",
+          "18: Band warnt +4",
+          "19: Band gebucht +3",
+        ]);
+      }
+    });
+
+    await step("Ohne die Angabe wählt der Kalender nach dem Stand", async () => {
+      await expect(read(plain)).toEqual([
+        "7: Band Band +2",
+        "8: warnt gebucht +3",
+        "9: Band geplatzt +3",
+        "10: Band geplatzt +4",
+        "11: Band offen +3",
+        "12: Band gebucht warnt",
+        "13: warnt",
+        "14: Band +11",
+        "15: geplatzt +11",
+        "16: offen +11",
+        "17: Band Band +9",
+        "18: Band Band +4",
+        "19: Band gebucht +3",
+      ]);
+    });
+
+    await step("Zeichen und Zahl bleiben in ihrem Tag", async () => {
+      for (const view of [wide, small]) {
+        for (const iso of Object.keys(FULL_DAYS)) {
+          const box = day(view, iso).getBoundingClientRect();
+          for (const part of parts(view, iso)) {
+            const { left, right } = part.getBoundingClientRect();
+            await expect(left).toBeGreaterThanOrEqual(box.left);
+            await expect(right).toBeLessThanOrEqual(box.right);
+          }
+        }
+      }
+    });
+
+    await step("Vorgelesen wird dasselbe, und die Liste bleibt, wie sie war", async () => {
+      const heard = (view: HTMLElement) =>
+        [...view.querySelectorAll<HTMLElement>("[data-calendar-day]")].map((cell) => [
+          cell.getAttribute("aria-label"),
+          cell.querySelector('[data-slot$="calendar-marks"]')?.getAttribute("aria-hidden"),
+        ]);
+      const list = (view: HTMLElement) =>
+        [
+          ...view.querySelectorAll<HTMLElement>(
+            '[data-slot$="calendar-picked"] [data-calendar-entry]',
+          ),
+        ].map((entry) => entry.textContent);
+      await expect(heard(wide)).toEqual(heard(plain));
+      await expect(day(wide, "2026-12-10")).toHaveAccessibleName(
+        "Donnerstag, 10. Dezember 2026, 6 Einträge",
+      );
+      await expect(list(wide)).toEqual(list(plain));
+      await expect(list(wide)).toHaveLength(6);
+      for (const view of [wide, plain]) await userEvent.click(day(view, "2026-12-15"));
+      await waitFor(() => expect(list(wide)).toHaveLength(12));
+      await expect(list(wide)).toEqual(list(plain));
+      await expect(list(wide)[9]).toContain("Nicht bestätigt: ");
+    });
   },
 };

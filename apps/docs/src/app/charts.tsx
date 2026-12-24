@@ -10,6 +10,8 @@ import {
   heatStepBounds,
   heatStepColor,
   heatStepOf,
+  OfHundred,
+  RateChart,
   Sankey,
   SegmentedBar,
   Sparkline,
@@ -17,6 +19,8 @@ import {
   Tracker,
   Waterfall,
   weekByHour,
+  WithinLimits,
+  ZoneGrid,
 } from "@lanfermann/ui";
 
 /**
@@ -106,6 +110,12 @@ export function Charts({ ground }: { ground: string }) {
           { name: "Überfällig", value: 3_120, color: "muted" },
         ]}
       />
+      <OfHundred
+        value={11}
+        of={860}
+        noun="Karten"
+        says={{ one: "wurde nicht abgeholt", other: "wurden nicht abgeholt" }}
+      />
       <Tracker
         label={`Verfügbarkeit, letzte 30 Tage (${ground})`}
         data={days.map((day, index) => ({
@@ -125,6 +135,42 @@ export function Charts({ ground }: { ground: string }) {
         rowsLabel="Wochentag"
         unit={{ one: "Besuch", other: "Besuche" }}
         cellValues={false}
+      />
+      {/* A link and what a popover holds cross to the client part as markup. */}
+      <ZoneGrid
+        label={`Lieferanten nach Werk und Note (${ground})`}
+        rowsLabel="Lieferant"
+        valueLabel="Note"
+        zones={[
+          { key: "a", label: "Erste Wahl" },
+          { key: "b", label: "Mit Auflagen" },
+          { key: "none", label: "Nicht geprüft", none: true },
+        ]}
+        columns={[
+          { key: "au", label: "AU", name: "Werk Augsburg" },
+          { key: "ke", label: "KE", name: "Werk Kempten" },
+        ]}
+        rows={[
+          {
+            key: "beschlag",
+            label: "Beschläge Aigner",
+            cells: {
+              au: { zone: "a", value: "A", href: "#aigner" },
+              ke: { zone: "none", step: { label: "Audit planen", href: "#audit" } },
+            },
+          },
+          {
+            key: "glas",
+            label: "Glas Obermeier",
+            cells: {
+              au: {
+                zone: "b",
+                value: "B",
+                step: { label: "Auflage prüfen", content: <p>Der Nachweis läuft im März ab.</p> },
+              },
+            },
+          },
+        ]}
       />
       {/* A figure of the page's own in the same scale: the steps and their colours come from
           the library, the list says every value in words, and the legend is its key. */}
@@ -161,6 +207,27 @@ export function Charts({ ground }: { ground: string }) {
         data={[{ name: "Umsatz im November", value: 38_400, target: 50_000 }]}
         format={{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }}
       />
+      <WithinLimits
+        aria-label={`Lieferungen im November (${ground})`}
+        sources={["Erwartet", "Erreicht"]}
+        data={[
+          {
+            name: "Antwort auf Anfragen",
+            other: 5,
+            value: 11,
+            limits: { good: { to: 8 }, fair: { to: 16 } },
+            format: { style: "unit", unit: "hour" },
+          },
+          {
+            name: "Pünktlich zugestellt",
+            other: 0.98,
+            value: 0.966,
+            limits: { good: { from: 0.94 }, fair: { from: 0.88 } },
+            max: 1,
+            format: { style: "percent", maximumFractionDigits: 1 },
+          },
+        ]}
+      />
       <Waterfall
         label={`Ergebnis im November (${ground})`}
         height={140}
@@ -176,6 +243,17 @@ export function Charts({ ground }: { ground: string }) {
         data={[
           { name: "Beratung", from: 95, to: 105 },
           { name: "Wartung", from: 75, to: 75 },
+        ]}
+      />
+      <RateChart
+        label={`Bestellquote (${ground})`}
+        of="Besuchen"
+        height={180}
+        data={[
+          { from: "2026-08-01", part: 41, whole: 610 },
+          { from: "2026-09-01", part: 52, whole: 730 },
+          { from: "2026-10-01", part: 118, whole: 980 },
+          { from: "2026-11-01", part: 38, whole: 560 },
         ]}
       />
       <Sankey

@@ -33,6 +33,18 @@ export type DatabaseViewContentProps = {
    * (`DatabaseViewCalendar`'s `renderMark`).
    */
   calendarMark?: DatabaseViewCalendarProps["renderMark"];
+  /**
+   * Which record a calendar keeps in sight on a full day, as the one open in the page's composer
+   * (`DatabaseViewCalendar`'s `keeps`).
+   */
+  calendarKeeps?: DatabaseViewCalendarProps["keeps"];
+  /**
+   * For a phone's month only: which record's mark warns. The month keeps it in sight on a full
+   * day, in its place by its time. Where „+n“ has two digits and leaves one mark, that of a kept
+   * one is shown, else one that warns, and a red one is counted (`DatabaseViewCalendar`'s
+   * `markWarns`).
+   */
+  calendarMarkWarns?: DatabaseViewCalendarProps["markWarns"];
   /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */
   calendarAllows?: DatabaseViewCalendarProps["allows"];
   /** The menu of an empty place in a calendar (`DatabaseViewCalendar`'s `menu`). */
@@ -52,6 +64,8 @@ function Layout({
   calendarClassName,
   calendarEntry,
   calendarMark,
+  calendarKeeps,
+  calendarMarkWarns,
   calendarAllows,
   calendarMenu,
   calendarShortcuts,
@@ -69,6 +83,8 @@ function Layout({
           className={calendarClassName}
           renderEntry={calendarEntry}
           renderMark={calendarMark}
+          keeps={calendarKeeps}
+          markWarns={calendarMarkWarns}
           allows={calendarAllows}
           menu={calendarMenu}
           shortcuts={calendarShortcuts}

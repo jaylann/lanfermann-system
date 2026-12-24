@@ -100,6 +100,50 @@ export const REVIEWS: DatabaseItem[] = [
   review("kinder", "Kinder lieben ihn", 4, "kuchen", "fertig", "Marek Nowak", "2026-12-09", 5),
 ];
 
+/** What a search for „brot“ finds: one title longer than a phone, and one review without stars. */
+export const BREAD_REVIEWS: DatabaseItem[] = [
+  review("bestes", "Bestes Brot seit Jahren", 5, "brot", "fertig", "Klara Moser", "2026-12-18", 14),
+  review(
+    "urlaub",
+    "Brotkiste lässt sich im Urlaub nicht pausieren und kam trotzdem",
+    1,
+    "abo",
+    "offen",
+    "Emil Stark",
+    "2026-12-17",
+    9,
+  ),
+  review("brot", "Brot kam zerdrückt an", 2, "abo", "entwurf", "Timo Reiter", "2026-12-16", 6),
+  review(
+    "frage",
+    "Frage zum glutenfreien Brot",
+    null,
+    "brot",
+    "offen",
+    "Hanna Vogt",
+    "2026-12-15",
+    0,
+  ),
+  review(
+    "dinkel",
+    "Dinkelbrot gut, aber klein",
+    4,
+    "brot",
+    "fertig",
+    "Ayla Demir",
+    "2026-12-14",
+    3,
+  ),
+  review("roggen", "Roggenbrot zu dunkel", 3, "brot", "offen", "Lotte Kern", "2026-12-12", 2),
+];
+
+const OF_TEN = [9, 1, 4.6, null, 7, 5];
+/** The same given out of ten, one as an average. */
+export const BREAD_REVIEWS_OF_TEN: DatabaseItem[] = BREAD_REVIEWS.map((item, at) => ({
+  ...item,
+  values: { ...item.values, sterne: OF_TEN[at] ?? null },
+}));
+
 const ALL = REVIEW_PROPERTIES.map(({ id }) => id);
 
 export const REVIEW_VIEWS: DatabaseViewConfig[] = [

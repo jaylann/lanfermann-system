@@ -83,11 +83,13 @@ import {
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
+import { useHeaderHome } from "./header-home";
 import { ItemMenuEntries } from "./item-menu";
 import {
   clampWidth,
   type DatabaseColumnType,
   type DatabaseSection,
+  groupsInOrder,
   hideProperty,
   holdsSeveral,
   type KeyStep,
@@ -654,6 +656,7 @@ function RecordRows({
       <GlideFrame
         glide={glide}
         change={`${groups.map((section) => section.key).join(",")}\n${placesWithNotes(places, notes)}`}
+        groups={groupsInOrder(groups)}
       />
     </div>
   );
@@ -1407,6 +1410,8 @@ function HeaderCell({
   className,
 }: HeaderCellProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const keyRef = useRef<HTMLButtonElement>(null);
+  const home = useHeaderHome(keyRef, index);
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -1423,6 +1428,7 @@ function HeaderCell({
     <MenuTrigger
       render={
         <button
+          ref={keyRef}
           type="button"
           data-slot="database-view-header-key"
           // Heard once, with the name: the menu's copy is for the eye.
@@ -1480,7 +1486,14 @@ function HeaderCell({
       // The title's least is its track's own (45% of a narrow table).
       style={{ ...vars, ...(title ? undefined : { minWidth: least }) }}
     >
-      <Menu {...nonModal} open={open} onOpenChange={setOpen}>
+      <Menu
+        {...nonModal}
+        open={open}
+        onOpenChange={(next) => {
+          if (next) home.letGo();
+          setOpen(next);
+        }}
+      >
         {notes.length > 0 ? (
           <Tooltip disabled={open}>
             <TooltipTrigger render={key} />
@@ -1494,7 +1507,7 @@ function HeaderCell({
         ) : (
           key
         )}
-        <MenuContent align="start">
+        <MenuContent align="start" anchor={home.anchor} finalFocus={home.finalFocus}>
           {hint && (
             <p
               aria-hidden
@@ -1509,15 +1522,16 @@ function HeaderCell({
               chosen; `undefined` would let the group keep a choice of its own. */}
           <MenuRadioGroup<HeaderSort | null>
             value={sorted}
-            onValueChange={(value) =>
+            onValueChange={(value) => {
+              home.hold();
               updateView({
                 sort: {
                   property: id,
                   direction: value?.endsWith("desc") ? "desc" : "asc",
                   ...(value?.startsWith("change") ? { by: "change" as const } : {}),
                 },
-              })
-            }
+              });
+            }}
           >
             <MenuRadioItem value="asc" closeOnClick icon={ArrowUp01Icon}>
               {words.sortAscending}

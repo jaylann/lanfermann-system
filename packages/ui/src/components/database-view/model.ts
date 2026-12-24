@@ -4,6 +4,7 @@
  * on its own (`model.test.ts`).
  */
 import { starsGiven, starsWidth } from "@/components/rating/rating-value";
+import type { Messages } from "@/locale/messages";
 
 import type { OptionChipLook } from "./option-chip";
 import type {
@@ -364,8 +365,10 @@ function folded(text: string): string {
 }
 
 /**
- * The words a record can be found by: its title, its texts, the names of its options and people,
- * and what stands in place of a value nobody knows.
+ * The words a record can be found by: its title, its texts and the names of its options and people.
+ * The word for a value nobody knows is not one: it says that something is missing, and „/a“ typed
+ * for a path would find every "n/a". A rating's are not among them: they count only together
+ * (`withoutStars`).
  */
 function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): string {
   const words = [item.title];
@@ -387,19 +390,67 @@ function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): s
       default:
         break;
     }
-    // Whatever the type: a word that is seen is found.
-    words.push(unknownOf(property, item)?.word ?? "");
   }
   return folded(words.join("\n"));
 }
 
-/** Whether a record is found by what was typed into the search: every word of it, anywhere. */
+/** How the page says a number of stars: „1 Stern“, „5 Sterne“. */
+export type StarWords = Messages["databaseView"]["stars"];
+
+const termsOf = (text: string): string[] => folded(text).split(/\s+/).filter(Boolean);
+
+/**
+ * What is left to look for once the words of a record's ratings are found: „5 Sterne“ typed as it
+ * is said. Only the last word typed may be unfinished („5 Ste“): in „5 st martin“ the „st“ is a
+ * word of its own, to be found in the record's. The words count only side by side
+ * and the number whole, so „5“ alone finds no rating, „Sterne“ alone not every one, and „1 Stern“
+ * neither „10 Sterne“ nor a review of four whose text has a 1. An average is said as its group is:
+ * 4.6 is „4 Sterne“. What has no rating has no words.
+ */
+function withoutStars(
+  terms: readonly string[],
+  item: DatabaseItem,
+  properties: readonly DatabaseProperty[],
+  stars: StarWords,
+): readonly string[] {
+  let left = terms;
+  // Whether the last word typed is still to be found: a rating may have taken it.
+  let typing = true;
+  for (const property of properties) {
+    if (property.type !== "rating") continue;
+    for (const count of heldKeys(property, item.values[property.id])) {
+      const said = termsOf(stars(Number(count)));
+      const at = left.findIndex((_, start) =>
+        said.every((word, index) => {
+          const term = left[start + index];
+          if (term === word) return true;
+          // Only a word is found while it is being typed: a 1 is not the start of 10.
+          const unfinished = typing && start + index === left.length - 1;
+          const last = index > 0 && index === said.length - 1 && !/\d/.test(word);
+          return unfinished && last && term !== undefined && word.startsWith(term);
+        }),
+      );
+      if (at === -1) continue;
+      typing &&= at + said.length < left.length;
+      left = left.toSpliced(at, said.length);
+    }
+  }
+  return left;
+}
+
+/**
+ * Whether a record is found by what was typed into the search: every word of it, anywhere, and a
+ * rating by its number of stars as the page says it (`stars`, in the page's language).
+ */
 export function matchesQuery(
   item: DatabaseItem,
   properties: readonly DatabaseProperty[],
   query: string,
+  stars?: StarWords,
 ): boolean {
-  const terms = folded(query).split(/\s+/).filter(Boolean);
+  const typed = termsOf(query);
+  if (typed.length === 0) return true;
+  const terms = stars ? withoutStars(typed, item, properties, stars) : typed;
   if (terms.length === 0) return true;
   const words = wordsOf(item, properties);
   return terms.every((term) => words.includes(term));
@@ -444,12 +495,15 @@ function collator(locale: string): Intl.Collator {
 export type DatabaseValueChange = {
   /** Which way it went; `flat` where the amount rounds to nothing. */
   trend: "up" | "down" | "flat";
-  /**
-   * By how much: a share of the earlier number (`relative`: -0.399 is „−39,9 %“), or a
-   * difference in percentage points (`points`: -1.2 is „−1,2 Pkt.“).
-   */
+  /** By how much, in what `kind` says. */
   amount: number;
-  kind: "relative" | "points";
+  /**
+   * What the amount is: a share of the earlier number (`relative`: -0.399 is „−39,9 %“), a
+   * difference in percentage points (`points`, for a share: -1.2 is „−1,2 Pkt.“), or the
+   * difference of the two numbers themselves (`difference`: 15 is „+15“). The last comes only
+   * from a property whose `change.unit` is `points`.
+   */
+  kind: "relative" | "points" | "difference";
   /** Whether that is good news, by the property's `good`. */
   tone: "positive" | "negative" | "neutral";
 };
@@ -457,24 +511,41 @@ export type DatabaseValueChange = {
 /** The relative change below which there is none: a twentieth of a percent. */
 const FLAT = 0.0005;
 
-/** With how many decimals a change in points is written. */
+/** With how many decimals a change in points, or a difference, is written. */
 export type PointDecimals = { least: number; most: number };
 
+/** The decimals a plain number has where nobody says how many: none, and at most `Intl`'s three. */
+const PLAIN_DECIMALS: PointDecimals = { least: 0, most: 3 };
+
 /**
- * The decimals of a share's change in points: as many as the share itself. One that is written
- * whole changes by up to a tenth, and one without `decimals` too.
+ * The decimals of a change in points: as many as the number itself. A share that is written whole
+ * changes by up to a tenth, and one without `decimals` too.
  */
 export function pointDecimals(property: DatabaseProperty): PointDecimals {
-  const decimals = property.type === "number" ? (property.decimals ?? 0) : 0;
-  return { least: decimals, most: Math.max(1, decimals) };
+  if (property.type !== "number") return PLAIN_DECIMALS;
+  const { decimals } = property;
+  if (property.format === "percent") {
+    return { least: decimals ?? 0, most: Math.max(1, decimals ?? 0) };
+  }
+  return decimals === undefined ? PLAIN_DECIMALS : { least: decimals, most: decimals };
+}
+
+/** What a number property's change is worked out as (`DatabaseNumberChange`'s `unit`). */
+function changeKind(
+  property: Extract<DatabaseProperty, { type: "number" }>,
+): DatabaseValueChange["kind"] {
+  if (property.format === "percent") return "points";
+  const plain = property.format === undefined || property.format === "plain";
+  return plain && property.change?.unit === "points" ? "difference" : "relative";
 }
 
 /**
  * How a record's number changed against its earlier one (`change.from`), or `undefined` where
  * there is nothing to say: the property shows no change, either number is missing, or the
- * earlier one is 0 (nothing can be a share of nothing). A share (`format: "percent"`) changes
- * in points, everything else relative to the earlier number. One that rounds to nothing as it
- * is written is `flat`.
+ * earlier one is 0 and the change relative to it (nothing can be a share of nothing). A share
+ * (`format: "percent"`) changes in points, a plain number whose change is in points by the
+ * difference, everything else relative to the earlier number. One that rounds to nothing as it is
+ * written is `flat`.
  */
 export function changeOf(
   property: DatabaseProperty,
@@ -485,11 +556,13 @@ export function changeOf(
   const before = values[property.change.from];
   if (typeof now !== "number" || typeof before !== "number") return undefined;
   if (Number.isNaN(now) || Number.isNaN(before)) return undefined;
-  const kind = property.format === "percent" ? "points" : "relative";
+  const kind = changeKind(property);
   if (kind === "relative" && before === 0) return undefined;
-  const amount = kind === "points" ? (now - before) * 100 : (now - before) / Math.abs(before);
+  const apart = now - before;
+  const amount =
+    kind === "relative" ? apart / Math.abs(before) : kind === "points" ? apart * 100 : apart;
   // Half of the last decimal the points are written with.
-  const flat = kind === "points" ? 0.5 / 10 ** pointDecimals(property).most : FLAT;
+  const flat = kind === "relative" ? FLAT : 0.5 / 10 ** pointDecimals(property).most;
   const trend = Math.abs(amount) < flat ? "flat" : amount > 0 ? "up" : "down";
   const good = property.change.good ?? "up";
   const tone =
@@ -578,7 +651,8 @@ export function sortItems(
 /**
  * The records a view shows, in its order: those that pass its filters and the search. `kept`
  * names records that stay whatever the filters say: one just made in a filtered view does not
- * vanish under the hand that made it.
+ * vanish under the hand that made it. `stars` is how the page says a rating, which the search
+ * then finds.
  */
 export function visibleItems(
   items: readonly DatabaseItem[],
@@ -587,12 +661,13 @@ export function visibleItems(
   query = "",
   kept: ReadonlySet<string> = new Set(),
   locale = "de",
+  stars?: StarWords,
 ): DatabaseItem[] {
   const filters = view.filters ?? [];
   const passing = items.filter(
     (item) =>
       kept.has(item.id) ||
-      (matchesFilters(item, properties, filters) && matchesQuery(item, properties, query)),
+      (matchesFilters(item, properties, filters) && matchesQuery(item, properties, query, stars)),
   );
   return sortItems(passing, properties, view.sort, locale);
 }
@@ -610,10 +685,33 @@ export type DatabaseSection = {
 };
 
 /**
- * The groups a property makes, in order: the empty one first, then each option or person, or a
- * rating's stars from the most down to none.
+ * Which way the groups of a rating go: as the view sorts by it, so its groups and the records in
+ * them run the same way, else as the property says (`groupOrder`), else from the most stars down.
  */
-export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "items">[] {
+export function starsOrder(
+  property: DatabaseRatingProperty,
+  sort: DatabaseSort | null | undefined,
+): DatabaseSort["direction"] {
+  return sort?.property === property.id ? sort.direction : (property.groupOrder ?? "desc");
+}
+
+/**
+ * What a `GlideFrame` takes as its groups: each by its property and key, in order, so that the
+ * groups of another property are others, also where both are ratings.
+ */
+export function groupsInOrder(sections: readonly DatabaseSection[]): string[] {
+  return sections.map(({ key, group }) => `${group?.property ?? ""}\n${key}`);
+}
+
+/**
+ * The groups a property makes, in order: the empty one first, then each option or person. A
+ * rating's go by its stars (`starsOrder`, which reads the view's `sort`), and there the empty one
+ * stands last either way, as what has no value does in a sort.
+ */
+export function groupsOf(
+  property: DatabaseProperty,
+  sort?: DatabaseSort | null,
+): Omit<DatabaseSection, "items">[] {
   const none = { key: NO_VALUE, group: { property: property.id, value: null } };
   if ("options" in property) {
     return [
@@ -637,10 +735,10 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
   }
   if (property.type === "rating") {
     const max = starsOf(property);
+    const up = starsOrder(property, sort) === "asc";
     return [
-      none,
       ...Array.from({ length: max + 1 }, (_, index) => {
-        const count = max - index;
+        const count = up ? index : max - index;
         const value = String(count);
         return {
           key: groupKey(value),
@@ -648,6 +746,7 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
           stars: { count, max },
         };
       }),
+      none,
     ];
   }
   return [];
@@ -663,14 +762,17 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
 export function sectionsOf(
   visible: readonly DatabaseItem[],
   properties: readonly DatabaseProperty[],
-  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
+  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups" | "sort">,
   { keepEmpty = false, keepNoValue = false }: { keepEmpty?: boolean; keepNoValue?: boolean } = {},
 ): { sections: DatabaseSection[]; hidden: DatabaseSection[] } {
   const property = propertyById(properties, view.groupBy);
   if (!property || !canGroupBy(property)) {
     return { sections: [{ key: "all", group: null, items: [...visible] }], hidden: [] };
   }
-  const all = groupsOf(property).map((section) => ({ ...section, items: [] as DatabaseItem[] }));
+  const all = groupsOf(property, view.sort).map((section) => ({
+    ...section,
+    items: [] as DatabaseItem[],
+  }));
   const byKey = new Map(all.map((section) => [section.key, section]));
   for (const item of visible) {
     const held = heldKeys(property, item.values[property.id]);

@@ -1,21 +1,19 @@
 "use client";
 
-import { Flag02Icon } from "@hugeicons/core-free-icons";
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  useState,
-} from "react";
+import { type CSSProperties, type KeyboardEvent, useState } from "react";
 
-import { Icon } from "@/components/icon/icon";
 import { forcedHairline, forcedMark, forcedSpan } from "@/internal/chart/forced-colors";
 import type { KeyedMarker } from "@/internal/chart/group";
 import { lane, laneAt } from "@/internal/chart/lane";
-import { countOf, facesOf, MARK, type Mark, type MarkLayout } from "@/internal/chart/mark-layout";
 import {
-  type ChartMarker,
+  arrival,
+  follow,
+  MarkChip,
+  NO_SYMBOL,
+  type OnMarkerClick,
+} from "@/internal/chart/mark-chip";
+import { MARK, type Mark, type MarkLayout } from "@/internal/chart/mark-layout";
+import {
   flagLook,
   hasFlag,
   markerPaint,
@@ -28,23 +26,6 @@ import { cn } from "@/lib/cn";
 /** The room above a plot with markers for their marks, in px (`pt-9` on the plot's grid). */
 export const FLAG_STRIP = 36;
 
-/** What a mark shows of a marker that brings no symbol. */
-const NO_SYMBOL = Flag02Icon;
-
-type OnMarkerClick = (marker: ChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
-
-/**
- * What a click on a marker's link does besides following it (`onMarkerClick`): nothing where it
- * asks for a new tab or window, which is the browser's.
- */
-const follow = (marker: KeyedMarker, onMarkerClick: OnMarkerClick | undefined) =>
-  onMarkerClick &&
-  ((event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
-    onMarkerClick(marker.own, event);
-  });
-
 /** A marker as a readout lists it. */
 export const noteOf = (marker: KeyedMarker): ReadoutNote => ({
   key: String(marker.key),
@@ -53,8 +34,12 @@ export const noteOf = (marker: KeyedMarker): ReadoutNote => ({
   icon: marker.icon ?? NO_SYMBOL,
   color: markerPaint(marker.tone).fill,
   quiet: marker.quiet,
+  minor: marker.minor,
   leads: marker.href !== undefined,
   ground: !hasFlag(marker),
+  value: marker.value,
+  valueTone: marker.valueTone,
+  masked: marker.masked,
 });
 
 /** The most a readout lists of what happened; where it stands over a chart there is less room. */
@@ -69,51 +54,50 @@ export function listNotes(
   const most = above ? LISTED.above : LISTED.beside;
   // One more than fits takes the line that would only say so.
   if (notes.length <= most + 1) return { notes };
-  // The caller's first ones stay, each in its place among the days.
+  // What counts stays, then the caller's first ones, each in its place among the days.
   const telling = notes
-    .map(({ key }) => Number(key))
-    .toSorted((a, b) => a - b)
+    .toSorted(
+      (a, b) => Number(a.minor ?? 0) - Number(b.minor ?? 0) || Number(a.key) - Number(b.key),
+    )
     .slice(0, most);
   return {
-    notes: notes.filter(({ key }) => telling.includes(Number(key))),
+    notes: notes.filter((note) => telling.includes(note)),
     more: others(notes.length - most),
   };
 }
+
+/** When a marker was, where that is not the whole of the point at `index` (`MarkStrip.dayOf`). */
+type DayOf = (marker: KeyedMarker, index: number) => string | undefined;
 
 /** What a mark of several days says: each day, and under it what happened on it. */
 export const notesByDay = (
   days: readonly number[],
   places: MarkerPlaces<KeyedMarker>,
   momentAt: (index: number) => string,
+  dayOf?: DayOf,
 ): ReadoutNote[] =>
   places.flags
     .filter(({ index }) => days.includes(index))
     .flatMap(({ index, markers }) =>
-      markers.map((marker) => ({ ...noteOf(marker), heading: momentAt(index) })),
+      markers.map((marker) => ({
+        ...noteOf(marker),
+        heading: momentAt(index),
+        when: dayOf?.(marker, index),
+      })),
     );
 
 /** What a point says: first what happened on it, then the spans that run over it. */
-export function notesAt(index: number, places: MarkerPlaces<KeyedMarker>): ReadoutNote[] {
+export function notesAt(
+  index: number,
+  places: MarkerPlaces<KeyedMarker>,
+  dayOf?: DayOf,
+): ReadoutNote[] {
   const own = places.flags.find((flag) => flag.index === index)?.markers ?? [];
-  return [...own, ...places.at(index).filter((marker) => !own.includes(marker))].map(noteOf);
+  return [...own, ...places.at(index).filter((marker) => !own.includes(marker))].map((marker) => ({
+    ...noteOf(marker),
+    when: dayOf?.(marker, index),
+  }));
 }
-
-/**
- * The days of the mark under the pointer, if it is on one. A finger's events go on to where it went
- * down, so while it moves the page is asked what is under it.
- */
-export function markAt(event: PointerEvent | MouseEvent): number[] | undefined {
-  const under =
-    event.type === "pointermove" && "pointerType" in event && event.pointerType !== "mouse"
-      ? document.elementFromPoint(event.clientX, event.clientY)
-      : event.target;
-  const mark = under instanceof Element ? under.closest<HTMLElement>("[data-mark]") : null;
-  return mark?.dataset.mark?.split(" ").map(Number);
-}
-
-/** Whether two points read the same mark, or none. */
-export const sameMark = (a: readonly number[] | undefined, b: readonly number[] | undefined) =>
-  a?.join() === b?.join();
 
 /** The markers of a point in the table, each one's link with it. */
 export function MarkerCell({
@@ -173,9 +157,6 @@ export function followOnlyLink(
   );
   return true;
 }
-
-/** When the line, which takes 900ms, is drawn past a share of the plot. */
-const arrival = (x: number): number => Math.round(100 + 700 * x ** 1.6);
 
 /**
  * The marks of the markers, under the lines. Over each span a quiet ground that thins out downwards.
@@ -356,10 +337,6 @@ function MarkOver({
   const joins = "transition-opacity spring-settle in-data-live:starting:opacity-0";
   const look = flagLook(markers);
   const paint = markerPaint(look.tone);
-  const faces = facesOf(markers);
-  const count = countOf(faces);
-  const linked = markers.length === 1 && markers[0]!.href ? markers[0]! : undefined;
-  const Chip = linked ? "a" : "span";
   const first = xs[days[0]!.index]!;
   const last = xs[days.at(-1)!.index]!;
   return (
@@ -451,36 +428,12 @@ function MarkOver({
             translate: `clamp(calc(100% - ${MARK.over}px - ${round(x * 100)}cqw), 50%, calc(${round((1 - x) * 100)}cqw + ${MARK.over}px))`,
           }}
         >
-          <Chip
-            href={linked?.href}
-            tabIndex={linked ? -1 : undefined}
-            onClick={linked && follow(linked, onMarkerClick)}
-            data-slot="time-series-chart-flag"
-            data-mark={days.map(({ index }) => index).join(" ")}
-            data-quiet={look.quiet || undefined}
-            data-lit={lit.length > 0 || undefined}
-            className={cn(
-              "pointer-events-auto relative flex h-6 min-w-6 items-center justify-center gap-1.5 rounded-full px-1.25 whitespace-nowrap",
-              // The light starts here: a glow that follows the chip's own round.
-              "before:absolute before:inset-0 before:rounded-full before:opacity-0 before:shadow-[0_3px_14px_1px_color-mix(in_oklab,var(--mark)_38%,transparent)] before:transition-opacity before:spring-settle data-lit:before:opacity-100 forced-colors:before:hidden",
-              "transition-[scale,color,box-shadow] spring-seat hover:spring-snap active:spring-snap motion-safe:active:scale-94",
-              look.quiet
-                ? "bg-surface-quiet text-fg-muted inset-ring inset-ring-hairline"
-                : "bg-raised depth-raised text-fg-body depth-tone-tile",
-              look.tone !== undefined && "text-(--mark)",
-              lit.length > 0 && "text-(--mark) spring-snap motion-safe:not-active:scale-106",
-              lit.length > 0 && !look.quiet && "depth-raised-hover",
-              linked && "touch-target",
-              forcedMark.chip,
-            )}
-          >
-            {faces.shown.map((marker) => (
-              <Icon key={marker.key} icon={marker.icon ?? NO_SYMBOL} size={MARK.symbol} />
-            ))}
-            {count !== undefined && (
-              <span className="text-xs leading-none font-medium tabular-nums">{count}</span>
-            )}
-          </Chip>
+          <MarkChip
+            days={days.map(({ index }) => index)}
+            markers={markers}
+            lit={lit.length > 0}
+            onMarkerClick={onMarkerClick}
+          />
         </span>
       </div>
     </div>

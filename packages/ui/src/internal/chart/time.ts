@@ -371,3 +371,55 @@ export function pointLabel(
       return written({ year: "numeric" });
   }
 }
+
+/**
+ * A point's moment as short as it can be written beside a mark on the axis, where its place says the
+ * rest: „30. Nov.“ for a day or a week, „Nov.“ for a month, „14:00“ within one day and else „30. Nov.,
+ * 14:00“ for an hour. `withYear` is for a list, which has no axis.
+ */
+export function shortLabel(
+  time: number,
+  interval: TimeInterval,
+  {
+    locale = "de-DE",
+    withDay = true,
+    withYear = false,
+    zone,
+  }: { locale?: Intl.LocalesArgument; withDay?: boolean; withYear?: boolean; zone?: string } = {},
+): string {
+  const written = (parts: Intl.DateTimeFormatOptions) =>
+    format(locale, { ...parts, timeZone: zone }).format(time);
+  const year = withYear ? ({ year: "numeric" } as const) : {};
+  const day = { day: "numeric", month: "short", ...year } as const;
+  if (interval === "year") return written({ year: "numeric" });
+  if (interval === "month") return written({ month: "short", ...year });
+  if (interval !== "hour") return written(day);
+  const hour = { hour: "2-digit", minute: "2-digit" } as const;
+  return written(withDay ? { ...day, ...hour } : hour);
+}
+
+/**
+ * From when to when something lasted, as `shortLabel` writes a moment: „5. Okt. – 1. Nov.“, „5.–9. Okt.“,
+ * „14:00–16:00 Uhr“, and with its day „5. Okt., 14:00–16:00 Uhr“. It breaks after the dash only.
+ */
+export function spanLabel(
+  from: number,
+  to: number,
+  interval: "day" | "hour",
+  {
+    locale = "de-DE",
+    withDay = true,
+    withYear = false,
+    zone,
+  }: { locale?: Intl.LocalesArgument; withDay?: boolean; withYear?: boolean; zone?: string } = {},
+): string {
+  const parts: Intl.DateTimeFormatOptions = {
+    ...(interval === "hour" ? { hour: "2-digit", minute: "2-digit" } : {}),
+    ...(interval === "day" || withDay ? { day: "numeric", month: "short" } : {}),
+    ...(withYear ? { year: "numeric" } : {}),
+  };
+  return format(locale, { ...parts, timeZone: zone })
+    .formatRange(from, to)
+    .replace(/\s/g, "\u00a0")
+    .replace("–\u00a0", "– ");
+}

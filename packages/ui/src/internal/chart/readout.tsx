@@ -17,6 +17,8 @@ import { cn } from "@/lib/cn";
 
 import type { ReadoutDetail, ReadoutWidest } from "./details";
 import { forcedBox, forcedEmpty, forcedKeyLine, forcedSpan, type MarkInk } from "./forced-colors";
+import { type MarkFigure, MarkValue } from "./mark-value";
+import { MarkWords } from "./mark-words";
 import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
 
 export type ReadoutRow = {
@@ -37,6 +39,10 @@ export type ReadoutRow = {
    * the name, in the plain weight, so no reader takes them for a measurement.
    */
   quiet?: boolean;
+  /** What is usual there, in words („üblich 148“), for what is written out: a table, the keys. */
+  usual?: string;
+  /** The value lies beyond what chance explains. */
+  beyond?: boolean;
   /**
    * The figure is masked: glyphs are drawn in its place, with this unit beside them, and `value`
    * holds the words assistive tech hears instead („Ausgeblendet“), never the figure.
@@ -59,18 +65,22 @@ function forcedMark(row: ReadoutRow): string | undefined {
 
 /**
  * Something noted where the reader is (a release, a campaign that runs), under the values: the
- * symbol of its mark, or a slice of its `ground`, and its words.
+ * symbol of its mark, or a slice of its `ground`, its words, and what it did (`value`).
  */
-export type ReadoutNote = {
+export type ReadoutNote = MarkFigure & {
   key: string;
   label: string;
   /** What kind of thing it is, written after the label, quieter. */
   kind?: string;
+  /** When it was, where that is not the readout's own day: „5. Okt. – 1. Nov.“. */
+  when?: string;
   icon: IconSvgElement;
   /** Its colour, as a CSS value; it resolves inside the readout, so on Ink. */
   color: string;
   /** Kept for the record, it explains nothing: its ground is fainter. */
   quiet?: boolean;
+  /** It counts for less: where not everything fits, what counts more stays. */
+  minor?: boolean;
   /** Its mark leads somewhere. */
   leads?: boolean;
   /**
@@ -104,7 +114,8 @@ function Body({
   notes = [],
   more,
   widest,
-}: ReadoutContent & { widest?: ReadoutWidest }) {
+  wraps = false,
+}: ReadoutContent & { widest?: ReadoutWidest; wraps?: boolean }) {
   // With lines of the caller's the readout has a widest size, so its words wrap.
   const words = widest ? "wrap-anywhere" : "whitespace-nowrap";
   const keyed = rows?.some((row) => row.mark !== "none") ?? false;
@@ -112,7 +123,13 @@ function Body({
   return (
     <div className="px-2.5 pt-1.5 pb-2">
       {title !== undefined && (
-        <p className={cn(alone ? "text-fg" : "text-xs text-fg-muted", rows && "mb-1", words)}>
+        <p
+          className={cn(
+            alone ? "text-fg" : "text-xs text-fg-muted",
+            rows && "mb-1",
+            wraps ? "wrap-break-word" : words,
+          )}
+        >
           {title}
         </p>
       )}
@@ -201,10 +218,7 @@ function Body({
                   />
                 )}
                 <span className="min-w-0 text-pretty">
-                  {note.label}
-                  {note.kind !== undefined && (
-                    <span className="whitespace-nowrap text-fg-muted"> · {note.kind}</span>
-                  )}
+                  <MarkWords label={note.label} also={[note.kind, note.when]} />
                   {note.leads && (
                     <Icon
                       icon={ArrowUpRight01Icon}
@@ -213,6 +227,8 @@ function Body({
                     />
                   )}
                 </span>
+                {/* At the sheet's edge: in the words a figure would read as part of them. */}
+                <MarkValue of={note} className="ml-auto pl-1" />
               </li>
             </Fragment>
           ))}
@@ -266,6 +282,7 @@ export function Readout({
   notes,
   more,
   widest,
+  wraps = false,
   plot,
   onFit,
   swap,
@@ -279,6 +296,11 @@ export function Readout({
    * 20rem or the chart (a size container, with `--readout-before` of room before it) end.
    */
   widest?: ReadoutWidest;
+  /**
+   * Whether a title, which may be a long name, wraps where 20rem or the chart (a size container) end.
+   * Its rows stay on one line each.
+   */
+  wraps?: boolean;
   /** The plot it stands in, for a chart that places it by its width: a new size of it counts too. */
   plot?: RefObject<HTMLElement | null>;
   /** Told how wide it is before it is painted, and again when it or its `plot` changes size. */
@@ -367,7 +389,7 @@ export function Readout({
           className={cn(
             "relative w-max",
             rows && "min-w-36",
-            widest && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
+            (widest || wraps) && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
           )}
         >
           {leaving && (
@@ -384,6 +406,7 @@ export function Readout({
                 notes={leaving.notes}
                 more={leaving.more}
                 widest={widest}
+                wraps={wraps}
               />
             </div>
           )}
@@ -404,6 +427,7 @@ export function Readout({
               notes={notes}
               more={more}
               widest={widest}
+              wraps={wraps}
             />
           </div>
         </div>
