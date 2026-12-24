@@ -80,9 +80,11 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   label: string;
   /**
    * What the line above says while no country is read: „Vier von fünf kommen aus dem Inland.“ It is
-   * one line, with room for about 40 letters on a phone; what is longer is cut there, and only
-   * assistive tech hears all of it. Left out, the country with the most („Am meisten: Deutschland ·
-   * 412 Besucher“), and nothing where no amount is above zero.
+   * one line, with room for about 40 letters on a narrow phone, and for hardly more in a card where
+   * the map is just over 512px wide (293px, about 45 letters), since the scale and the key stand
+   * beside it from there on. What is longer is cut, and only assistive tech hears all of it. Left
+   * out, the country with the most („Am meisten: Deutschland · 412 Besucher“), and nothing where no
+   * amount is above zero.
    */
   summary?: string;
   /** What is counted: `{ one: "Besucher", other: "Besucher" }`. */
@@ -117,7 +119,11 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
    * where the amounts come from far apart, as the map then shows the whole world anyway.
    */
   defaultWhole?: boolean | WorldMapWholeFrom;
-  /** The words at the two ends of the scale. */
+  /**
+   * The words at the two ends of the scale, „Weniger“ and „Mehr“ when left out. Where the map is
+   * between 32 and 42rem wide (512 to 671px) no words are shown there, also when they are the
+   * page's own: the line above needs their room. So nothing may be said by them alone.
+   */
   scaleLabels?: [less: string, more: string];
   /**
    * Whether the countries come in from west to east where the map first shows (the default, as
@@ -475,9 +481,9 @@ export function WorldMap({
   const read = active ?? named;
 
   /**
-   * What the line above says, in its parts. Where it is too short for all of them the unit goes
-   * first (the figure's title mostly says it too), then the second fact, and only then is the name
-   * cut, never the amount.
+   * What the line above says, in its parts. Where it is too short for all of them, also without the
+   * words of the scale beside it, the unit goes first (the figure's title mostly says it too), then
+   * the second fact, and only then is the name cut, never the amount.
    */
   const line = (code: string) => {
     const first = active === null && ranked.length > 1 ? `${words.most}: ` : "";
@@ -636,7 +642,7 @@ export function WorldMap({
         <div
           data-slot="world-map-head"
           // By width alone, never by whether there is a key, so nothing moves when amounts arrive.
-          className="flex flex-col gap-x-4 gap-y-1 @2xl:flex-row @2xl:items-center"
+          className="flex flex-col gap-x-4 gap-y-1 @lg:flex-row @lg:items-center"
         >
           <div className="@container min-w-0 flex-1">
             <p
@@ -657,16 +663,22 @@ export function WorldMap({
             </p>
           </div>
           {/* The scale takes no press, so the room for a finger under a name in the line above it is
-              the name's. */}
-          <div className="pointer-events-none flex min-h-5 flex-wrap items-center justify-between gap-x-3">
-            <HeatLegend className="shrink-0" labels={scaleLabels} tone={tone} />
+              the name's. In one row it stands at the end, after the key, and so keeps its place when
+              the key arrives with the amounts. */}
+          <div className="pointer-events-none flex min-h-5 flex-wrap items-center justify-between gap-x-3 @lg:flex-row-reverse @2xl:gap-x-5">
+            <HeatLegend
+              // In one row its words go before anything of the line does.
+              className="shrink-0 @lg/map:@max-2xl/map:*:data-[slot=heat-legend-label]:hidden"
+              labels={scaleLabels}
+              tone={tone}
+            />
             {frame && (
               <MapKey
                 whole={whole}
                 words={words}
                 // At the line's end also where it has to wrap (long words at the scale's ends). Its
                 // room for a finger lies over the map, which would take the lower part of it.
-                className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full [--touch-target-z:1]"
+                className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full [--touch-target-z:1] @lg:mx-0"
                 onPointerDown={() => {
                   onKey.current = true;
                 }}

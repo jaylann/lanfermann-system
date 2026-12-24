@@ -20,12 +20,13 @@ export function WorldMapSkeleton({ className, ...props }: WorldMapSkeletonProps)
       {...props}
     >
       {/* The two rows of the map's head, which are one from the same width on as in the map. */}
-      <div className="flex flex-col gap-x-4 gap-y-1 @2xl:flex-row @2xl:justify-between">
+      <div className="flex flex-col gap-x-4 gap-y-1 @lg:flex-row @lg:justify-between">
         <span className="flex h-5 items-center text-sm">
           <Skeleton className="w-52" />
         </span>
+        {/* The scale, which has no words where the row is short. */}
         <span className="flex h-5 items-center text-xs">
-          <Skeleton className="w-36" />
+          <Skeleton className="w-36 @lg:w-21 @2xl:w-36" />
         </span>
       </div>
       <Skeleton shape="block" className="aspect-[1000/442] w-full" />

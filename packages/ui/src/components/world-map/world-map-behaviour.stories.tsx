@@ -490,7 +490,7 @@ export const NarrowLine: Story = {
 };
 
 /** From the narrowest phone to a wide card, on both sides of every width where the head breaks. */
-const WIDTHS = [240, 264, 278, 280, 310, 360, 440, 514, 600, 671, 673, 816, 900];
+const WIDTHS = [240, 264, 278, 280, 310, 360, 440, 511, 512, 514, 600, 671, 673, 816, 900];
 
 /**
  * The skeleton, the map and a map without amounts are equally tall at every width, so nothing below

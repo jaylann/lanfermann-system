@@ -87,6 +87,36 @@ export const OpensWholeFromAWidth: Story = {
   ),
 };
 
+/** The head by the map's own width: two rows below 512px, then one, and the scale's words from 672px on. */
+export const HeadByWidth: Story = {
+  name: "Head by width",
+  parameters: { visual: { viewport: { width: 1290, height: 650 } } },
+  render: () => (
+    <div className="grid w-max grid-cols-[34rem_42rem] items-start gap-6">
+      {[511, 672, 512, 530].map((width) => (
+        <div key={width} style={{ width }}>
+          <Visitors data={visitorsWithShare} label={`Besucher nach Land bei ${width} px`} />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/** The same with hidden amounts: the head turns at the same widths, and the glyphs are never cut. */
+export const HeadByWidthMasked: Story = {
+  name: "Head by width, masked",
+  parameters: { visual: { viewport: { width: 1290, height: 650 } } },
+  render: () => (
+    <div className="grid w-max grid-cols-[34rem_42rem] items-start gap-6">
+      {[511, 672, 512, 530].map((width) => (
+        <div key={width} style={{ width }}>
+          <Visitors data={visitorsWithShare} label={`Besucher nach Land bei ${width} px`} masked />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
 /** Visitors from everywhere: no part of the world has most of them, so all of it is shown. */
 export const FarApart: Story = {
   name: "Far apart",
