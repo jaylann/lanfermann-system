@@ -1,0 +1,34 @@
+/*
+ * The dashed ring of a mark that is not final: a try that is still open (`TrackRecord`), a part still
+ * being counted (`OutlierPlot`). A good px strong, in the text colour of the mark, and with
+ * `--dashes` dashes: eight on 10 to 12px, more on a larger one, so that they stay as long.
+ *
+ * Drawn and not a dashed border, of which Safari leaves out a side at this size and Firefox half of
+ * the dashes. It is a layer of its own, since a mask would cut off the ring around a mark that is
+ * read, and what the mark is filled with.
+ */
+@utility dashed-ring {
+  &::before {
+    --dash: calc(360deg / var(--dashes, 8));
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: currentColor;
+    content: "";
+    mask:
+      radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px)),
+      repeating-conic-gradient(
+        from calc(var(--dash) / -3),
+        #000 0deg calc(var(--dash) * 0.6),
+        transparent calc(var(--dash) * 2 / 3) calc(var(--dash) * 14 / 15),
+        #000 var(--dash)
+      );
+    mask-composite: intersect;
+  }
+  @media (forced-colors: active) {
+    &::before {
+      background: CanvasText;
+    }
+  }
+}
