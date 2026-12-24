@@ -415,11 +415,12 @@ export function PromptInputActions({ className, ...props }: ComponentProps<"div"
  * model), whose words are cut last of all; the keys after it stay whole. A select in the row is
  * as wide as its words. On a phone the keys lose their chevrons and some padding first. (The
  * first key is asked for as button-group.css does: an open popup puts hidden siblings beside its
- * key, so `:first-child` would change with it.)
+ * key, so `:first-child` would change with it. A select's key is asked for by the value in it: a
+ * `TooltipTrigger` round the key writes its own `data-slot` over the select's.)
  */
 const rowFitting = [
   "*:data-[slot=button-group]:min-w-0 *:data-[slot=button-group]:shrink",
-  "**:data-[slot=select-trigger]:min-w-0",
+  "**:has-[>[data-slot=select-value]]:min-w-0",
   "[&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:min-w-0 [&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:shrink",
   "@max-[27rem]/prompt:**:data-group-key:px-2",
   "@max-[27rem]/prompt:**:data-[slot=select-icon]:hidden @max-[27rem]/prompt:**:data-[slot=prompt-input-chevron]:hidden",
