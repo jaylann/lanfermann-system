@@ -308,8 +308,8 @@
   --depth-star-lo: rgb(19 18 28 / 0.18);
   --depth-star-edge: rgb(8 7 12 / 0.6);
   --depth-star-contact: rgb(8 7 12 / 0.19);
-  --depth-star-socket: var(--lf-trough);
-  --depth-star-socket-shade: rgb(8 7 12 / 0.5);
+  --depth-star-socket: rgb(8 7 12 / 0.42);
+  --depth-star-socket-shade: rgb(8 7 12 / 0.4);
   --depth-star-rim: var(--lf-line);
 
   --depth-socket-rim: rgb(255 255 255 / 0.22);
