@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.34.0](https://github.com/jaylann/lanfermann-system/compare/v0.33.0...v0.34.0) (2026-12-24)
+
+
+### Features
+
+* **ui:** a compact WithinLimits, own formats and room for long words ([#680](https://github.com/jaylann/lanfermann-system/issues/680)) ([d21e83e](https://github.com/jaylann/lanfermann-system/commit/d21e83ea8863d5c9ff527cba1160f4cda24b39a8)), refs [#670](https://github.com/jaylann/lanfermann-system/issues/670)
+* **ui:** hold a rate against a counted usual, and counts that are no share ([#688](https://github.com/jaylann/lanfermann-system/issues/688)) ([41bee02](https://github.com/jaylann/lanfermann-system/commit/41bee02166844130af66e1ab429cdb8bd0a11250))
+* **ui:** keep an OutlierPlot true with few parts, and name all that differ ([#684](https://github.com/jaylann/lanfermann-system/issues/684)) ([eacffad](https://github.com/jaylann/lanfermann-system/commit/eacffadd3e4b06e19428bb6a051daf707b3691ad))
+* **ui:** let a prompt's row give way by the room there is ([#685](https://github.com/jaylann/lanfermann-system/issues/685)) ([a9b92ff](https://github.com/jaylann/lanfermann-system/commit/a9b92ff983b6fad1bf641d9c5f17746d11773fde))
+* **ui:** let a record say its number's band, and filter and group by it ([#681](https://github.com/jaylann/lanfermann-system/issues/681)) ([71e59d5](https://github.com/jaylann/lanfermann-system/commit/71e59d59f9e35df446a35a41e0a4c656bc531de6))
+* **ui:** let a ScoreRing say how it moved against an earlier score ([#682](https://github.com/jaylann/lanfermann-system/issues/682)) ([a0c0b40](https://github.com/jaylann/lanfermann-system/commit/a0c0b40f2ecf251a525d6d74d822e47050d37180)), refs [#677](https://github.com/jaylann/lanfermann-system/issues/677)
+* **ui:** let a SegmentedBar show ordered parts in one colour ([#698](https://github.com/jaylann/lanfermann-system/issues/698)) ([e7d0b19](https://github.com/jaylann/lanfermann-system/commit/e7d0b194fbecd58cb0d8eb10a178d9bf7394f68d))
+* **ui:** let a Select be searched in its sheet ([#683](https://github.com/jaylann/lanfermann-system/issues/683)) ([d8542d5](https://github.com/jaylann/lanfermann-system/commit/d8542d5acd312b5e8c99c95e28abc6c608da7a63))
+* **ui:** let a timeline's entry hold blocks and several names ([#690](https://github.com/jaylann/lanfermann-system/issues/690)) ([7837d6a](https://github.com/jaylann/lanfermann-system/commit/7837d6a5d46ad5e792e3e406b7b147a7e71820c7))
+* **ui:** open the reason of an unknown number by a tap ([#696](https://github.com/jaylann/lanfermann-system/issues/696)) ([372521b](https://github.com/jaylann/lanfermann-system/commit/372521b56a13d0da2e7df59c22284ab5b0830604))
+* **ui:** put each figure of StatTabs on a card of its own ([#699](https://github.com/jaylann/lanfermann-system/issues/699)) ([5022340](https://github.com/jaylann/lanfermann-system/commit/50223408cf1009c34376c2717a20b63f62be761a))
+
+
+### Bug Fixes
+
+* **ui:** copy a cut text once, and break an address between its parameters ([#697](https://github.com/jaylann/lanfermann-system/issues/697)) ([240ea12](https://github.com/jaylann/lanfermann-system/commit/240ea125c48981890c913a54f3b43aed1cb5fabd))
+* **ui:** list a month's marks by their day ([#689](https://github.com/jaylann/lanfermann-system/issues/689)) ([d90c62f](https://github.com/jaylann/lanfermann-system/commit/d90c62fb158b678ed849647d47e64fdd862f1fb0))
+* **ui:** mend the row of a prompt where it is tight or its sheet is open ([#679](https://github.com/jaylann/lanfermann-system/issues/679)) ([7fc13be](https://github.com/jaylann/lanfermann-system/commit/7fc13be695e4637ab7dc1b195727014a6c5e6a41))
+
 ## [0.33.0](https://github.com/jaylann/lanfermann-system/compare/v0.32.0...v0.33.0) (2026-12-24)
 
 
