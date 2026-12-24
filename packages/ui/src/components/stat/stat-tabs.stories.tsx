@@ -848,6 +848,45 @@ export const CardsNarrowest: Story = {
   },
 };
 
+/** The same with their unit written out or cut short, and in the words of an English page. */
+const WRITTEN_OUT = VITALS.map((each, index) => ({
+  ...each,
+  value: ["2,14 Sekunden", "0,24 Sekunden", "0,04", "1,23 Sekunden", "1,94 Sekunden"][index]!,
+}));
+const ABBREVIATED = WRITTEN_OUT.map((each) => ({
+  ...each,
+  value: each.value.replace("Sekunden", "Sek."),
+}));
+const ENGLISH = VITALS.map((each, index) => ({
+  ...each,
+  description: [
+    "Largest Contentful Paint",
+    "Interaction to Next Paint",
+    "Cumulative Layout Shift",
+    "First Contentful Paint",
+    "Time to First Byte",
+  ][index]!,
+  value: ["2.1 s", "240 ms", "0.04", "1.2 s", "1.9 s"][index]!,
+  badge: ["Good", "Needs work", "Good", "Good", "Slow"][index]!,
+}));
+
+/**
+ * Five cards on 992px, with a short unit and with a long one that lacks a few pixels: the cards
+ * come closer to what they hold before they give their row up.
+ */
+export const CardsCloser: Story = {
+  parameters: { visual: { viewport: { width: 1056, height: 420 } } },
+  render: () => (
+    <div className="mx-auto flex max-w-[62rem] flex-col gap-8">
+      {[VITALS, WRITTEN_OUT].map((figures, index) => (
+        <Tabs key={index} defaultValue="lcp">
+          <VitalCards name={["Kurze Einheit", "Lange Einheit"][index]} figures={figures} />
+        </Tabs>
+      ))}
+    </div>
+  ),
+};
+
 /** A figure that cannot be drawn right now: its card lies flat and takes no press. */
 export const CardsDisabled: Story = {
   parameters: { visual: { viewport: { width: 860, height: 200 } } },
@@ -1031,6 +1070,165 @@ export const CardsByWidth: Story = {
       box(60).dataset.slot = "app-shell-main";
       await expect(shadow()).not.toBe(lifted);
       delete box(60).dataset.slot;
+    });
+  },
+};
+
+/** What the first card of `list` keeps around what it holds, in px: at its side, and above. */
+function paddingOf(list: HTMLElement) {
+  const { paddingLeft, paddingTop } = getComputedStyle(find(list, '[data-slot="stat-tab"]'));
+  return [parseFloat(paddingLeft), parseFloat(paddingTop)];
+}
+
+/**
+ * As a test: a list that gets narrower keeps its cards at 20px, then brings them closer, to 16 and
+ * to 12px, and only then sets them one under the other, at 20px again. Nothing is cut on the way,
+ * and it comes back the same way.
+ */
+export const CardsCloserByWidth: Story = {
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {[VITALS, WRITTEN_OUT].map((figures, index) => (
+        <div key={index} data-card={index} className="@container" style={{ width: 1200 }}>
+          <Tabs defaultValue="cls">
+            <VitalCards name={`Liste ${index}`} figures={figures} layout="container" />
+          </Tabs>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const box = (name: number) => find(canvasElement, `[data-card="${name}"]`);
+    const list = (name: number) => find(box(name), '[data-slot="stat-tabs-list"]');
+    /** Both frames of a new width: the list measures in the first. */
+    const settle = () =>
+      new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+    await step("five cards with a long unit stand side by side on 992px", async () => {
+      for (const name of [0, 1]) {
+        box(name).style.width = "992px";
+        await settle();
+        await expect(rowsOf(list(name))).toBe(1);
+        await expect(cutIn(list(name))).toEqual([]);
+      }
+      await expect(paddingOf(list(0))).toEqual([20, 16]);
+      await expect(paddingOf(list(1))[0]).toBeLessThan(20);
+    });
+
+    await step("narrower they come closer, then stand one under the other, and back", async () => {
+      const widths = Array.from({ length: 36 }, (_, index) => 1100 - index * 10);
+      const seen: Record<number, string> = {};
+      for (const width of [...widths, ...widths.toReversed()]) {
+        box(1).style.width = `${width}px`;
+        await settle();
+        const now = `${rowsOf(list(1)) === 1 ? "row" : "stack"} ${paddingOf(list(1)).join(" ")}`;
+        await expect(cutIn(list(1))).toEqual([]);
+        await expect(outlineOff(list(1))).toBeLessThan(0.1);
+        // The way back finds at each width what the way there did.
+        await expect(seen[width] ?? now).toBe(now);
+        seen[width] = now;
+      }
+      const order = widths.map((width) => seen[width]!);
+      await expect(order.filter((each, index) => each !== order[index - 1])).toEqual([
+        "row 20 16",
+        "row 16 16",
+        "row 12 12",
+        "stack 20 12",
+      ]);
+    });
+  },
+};
+
+/** Five figures known by their name alone, one of them a long one. */
+const NAMED = VITALS.map((each, index) => ({
+  ...each,
+  label: ["Besuche", "Impressionen", "Klickrate", "Durchschnittliche Position", "Anfragen"][index]!,
+}));
+/** One second line that never has room, beside four short ones. */
+const ONE_LONG = VITALS.map((each, index) => ({
+  ...each,
+  description: [
+    "Bis das größte Element der Seite zu sehen ist",
+    "Eingabe",
+    "Sprung",
+    "Beginn",
+    "Server",
+  ][index]!,
+}));
+
+/** How many lines the longest of the second lines of `list` takes. */
+const linesOf = (list: HTMLElement) =>
+  Math.max(
+    ...[...list.querySelectorAll('[data-slot="stat-tab-description"]')].map((part) =>
+      Math.round(
+        part.getBoundingClientRect().height / parseFloat(getComputedStyle(part).lineHeight),
+      ),
+    ),
+  );
+
+/**
+ * As a test, in the cards of a phone (358px): where a name would wrap, the word that judges the
+ * figure goes under the figure and the name keeps its line. Where the names have room beside both,
+ * or none of them would get a line back, the word stays beside the figure.
+ */
+export const CardsKeepNames: Story = {
+  parameters: { visual: { viewport: { width: 700, height: 900 } } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {Object.entries({
+        deutsch: { figures: VITALS, width: 358 },
+        english: { figures: ENGLISH, width: 358 },
+        lang: { figures: ABBREVIATED, width: 358 },
+        wide: { figures: VITALS, width: 500 },
+        short: { figures: VITALS, width: 358, described: false },
+        named: { figures: NAMED, width: 358, described: false },
+        resized: { figures: ONE_LONG, width: 500 },
+      }).map(([name, { width, ...props }]) => (
+        <div key={name} data-card={name} className="@container max-w-full" style={{ width }}>
+          <Tabs defaultValue="lcp">
+            <VitalCards name={name} layout="container" {...props} />
+          </Tabs>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const list = (name: string) =>
+      find(canvasElement, `[data-card="${name}"] [data-slot="stat-tabs-list"]`);
+    for (const name of ["deutsch", "english", "lang"]) {
+      await step(`${name}: each name on one line, the word under the figure`, async () => {
+        await waitFor(() => expect(list(name)).toHaveAttribute("data-tight"));
+        await expect(linesOf(list(name))).toBe(1);
+        await expect(cutIn(list(name))).toEqual([]);
+        const figures = boxesOf(list(name), "stat-tab-value");
+        for (const [index, word] of boxesOf(list(name), "stat-tab-change").entries()) {
+          await expect(word.top).toBeGreaterThanOrEqual(figures[index]!.bottom - 0.5);
+        }
+      });
+    }
+    for (const name of ["wide", "short"]) {
+      await step(`${name}: nothing to win, so the word stays beside the figure`, async () => {
+        await expect(list(name)).not.toHaveAttribute("data-tight");
+        await expect(cutIn(list(name))).toEqual([]);
+      });
+    }
+    await step("one long name does not cost every card a line", async () => {
+      await expect(list("named")).not.toHaveAttribute("data-tight");
+      await expect(cutIn(list("named"))).toEqual([]);
+      // Five compact rows, the long name on two lines: under the figures they were 100px higher.
+      await expect(list("named").getBoundingClientRect().height).toBeLessThan(340);
+    });
+    await step("a list that gets narrower changes its form once, not back and forth", async () => {
+      const box = find(canvasElement, '[data-card="resized"]');
+      const forms: string[] = [];
+      for (let width = 500; width >= 280; width -= 10) {
+        box.style.width = `${width}px`;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const { tight, narrow } = list("resized").dataset;
+        const form = narrow === "" ? "narrow" : tight === "" ? "under" : "beside";
+        if (form !== forms.at(-1)) forms.push(form);
+      }
+      await expect(forms).toEqual(["beside", "under"]);
     });
   },
 };

@@ -11,9 +11,11 @@
  *
  * With `variant="cards"` a card's words are measured too, since they are never cut: a row has no
  * room either where the longest word of a label or of its second line is wider than its card.
+ * Before the cards give their row up they come closer to what they hold (`data-closer`).
  * What stands one under the other then is measured once more, for `data-tight`: whether words,
- * figure and change have room beside each other, or the change goes under the figure; and if a
- * word has no room even then, for `data-narrow`: the words on the card's whole width.
+ * figure and change have room beside each other, or the change goes under the figure, which it also
+ * does where the names win at least what the list grows by; and if a word has no room even then,
+ * for `data-narrow`: the words on the card's whole width.
  */
 
 /** One tab as it would stand in the row: the width of its column, of its figure, of its change. */
@@ -83,6 +85,48 @@ function measureRooms(list: HTMLElement): TabRoom[] {
       word: cards ? wordOf(tab) : undefined,
     })),
   );
+}
+
+/**
+ * How close the cards of a row come to what they hold, step by step, before they give the row up:
+ * from the 20px they keep at their sides to 16, then to 12.
+ */
+const CLOSER = ["some", "most"] as const;
+
+/** Whether the row has no room for its figures; cards first come as close as that takes. */
+function squeezedRow(list: HTMLElement): boolean {
+  if (!overflows(measureRooms(list))) return false;
+  if (isCards(list)) {
+    for (const step of CLOSER) {
+      list.dataset.closer = step;
+      if (!overflows(measureRooms(list))) return false;
+    }
+    delete list.dataset.closer;
+  }
+  return true;
+}
+
+/** How high all cards of a list are together, and the names on them, in px. */
+export type Heights = { cards: number; names: number };
+
+/**
+ * Whether a change goes under its figure where it has room beside it too: the names have to win
+ * lines by it, and the list may not grow by more than they win. So one long name does not make
+ * every card higher.
+ */
+export function winsLines(beside: Heights, under: Heights): boolean {
+  const won = beside.names - under.names;
+  return won > SLACK && under.cards - beside.cards <= won + SLACK;
+}
+
+function heightsOf(list: HTMLElement): Heights {
+  const heights = { cards: 0, names: 0 };
+  for (const tab of tabsOf(list)) {
+    heights.cards += tab.getBoundingClientRect().height;
+    heights.names +=
+      tab.querySelector('[data-slot="stat-tab-words"]')?.getBoundingClientRect().height ?? 0;
+  }
+  return heights;
 }
 
 /**
@@ -171,26 +215,32 @@ export function seatStatTabs(list: HTMLElement): void {
 
 /**
  * Measures `list` in the layout its classes give it and sets `data-squeezed` where a figure or a
- * change would not fit, and on cards that stand one under the other `data-tight` or `data-narrow`. The attributes
- * are written straight on the element, never rendered, so a resize does not render the list; the
+ * change would not fit; on cards `data-closer` where closer ones still fit in the row, and where
+ * they stand one under the other `data-tight` or `data-narrow`. The attributes are written straight
+ * on the element, never rendered, so a resize does not render the list; the
  * layouts in between are never painted, as nothing is drawn before the function returns. Where
  * the list goes two abreast or back, the highlight goes with the chosen tab in the same frame.
  */
 export function fitStatTabs(list: HTMLElement): void {
-  const layout = () => `${list.dataset.squeezed} ${list.dataset.tight} ${list.dataset.narrow}`;
+  const layout = () => {
+    const { squeezed, closer, tight, narrow } = list.dataset;
+    return `${squeezed} ${closer} ${tight} ${narrow}`;
+  };
   const was = layout();
-  delete list.dataset.tight;
-  delete list.dataset.narrow;
-  const rooms = measureRooms(list);
+  for (const each of ["squeezed", "closer", "tight", "narrow"]) delete list.dataset[each];
   // Cards one under the other share a row with nobody. One row is a grid that flows in columns,
   // whichever of the classes made it one.
   const stacked = () => isCards(list) && !getComputedStyle(list).gridAutoFlow.startsWith("column");
-  if (!stacked() && overflows(rooms)) list.dataset.squeezed = "";
-  if (stacked() && tightRows(list)) {
+  if (!stacked() && squeezedRow(list)) list.dataset.squeezed = "";
+  if (stacked()) {
+    const isTight = tightRows(list);
+    const beside = heightsOf(list);
     list.dataset.tight = "";
     if (tightRows(list)) {
       delete list.dataset.tight;
-      list.dataset.narrow = "";
+      if (isTight) list.dataset.narrow = "";
+    } else if (!isTight && !winsLines(beside, heightsOf(list))) {
+      delete list.dataset.tight;
     }
   }
   if (layout() !== was) seatStatTabs(list);
