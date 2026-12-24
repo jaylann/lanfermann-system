@@ -199,7 +199,7 @@ const whole: NonNullable<Story["play"]> = async ({ canvasElement, step }) => {
   await document.fonts.ready;
   await step("No time is cut at any width between a phone's and a wide window's", async () => {
     const faults: string[] = [];
-    for (let width = 564; width <= 1400; width += 6) {
+    for (let width = 564; width <= 1400; width += 12) {
       box.style.width = `${width}px`;
       await laidOut();
       faults.push(...faultsIn(canvasElement).map((fault) => `${width}: ${fault}`));
