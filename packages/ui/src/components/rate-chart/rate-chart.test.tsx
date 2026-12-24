@@ -6,7 +6,7 @@ import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { RateChart, type RateChartProps } from "./rate-chart";
-import { events, holes, months, repairs, shop, sparse } from "./story-data";
+import { events, holes, months, parcels, parcelsBefore, repairs, shop, sparse } from "./story-data";
 
 const draw = (props: Partial<RateChartProps> = {}, wrap = (node: ReactNode) => node) =>
   renderToStaticMarkup(
@@ -187,6 +187,18 @@ describe("a masked rate", () => {
       ]);
       expect(count(html, "mark")).toBe(count(draw(), "mark"));
     }
+  });
+
+  it("gives a row of glyphs the room it takes, which is more than a figure's", () => {
+    const figures = (masked: boolean) =>
+      [
+        ...draw({ data: parcels, usual: parcelsBefore, masked }).matchAll(
+          /data-slot="rate-chart-figure" class="([^"]*)"/g,
+        ),
+      ].map(([, classes]) => /@min-\[\d+px\]/.exec(classes!)?.[0]);
+    // The two lowest weeks are two apart: on a phone there is room for both, or for one hidden.
+    expect(figures(false)).toEqual([undefined, undefined]);
+    expect(figures(true)).toEqual([undefined, "@min-[288px]"]);
   });
 });
 

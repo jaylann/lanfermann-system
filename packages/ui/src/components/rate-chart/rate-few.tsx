@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 
-/** The highest the plot is where a sentence stands in it, in px: room for a readout beside it. */
+/** How high the plot is where a sentence of a line stands in it, in px: room for a readout too. */
 export const FEW = 96;
 
 /**
@@ -22,13 +22,13 @@ export function RateFew({
     <div
       data-slot="rate-chart-few"
       className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-6 text-center text-sm text-fg-muted transition-opacity",
+        "flex min-h-(--chart-height) flex-col items-center justify-center gap-0.5 px-6 text-center text-sm text-fg-muted transition-opacity",
         hushed ? "opacity-0 spring-snap" : "spring-leave",
       )}
     >
-      <p className="text-fg-body">{sentence}</p>
+      <p className="max-w-full wrap-break-word text-fg-body">{sentence}</p>
       {counted.map((line) => (
-        <p key={line} className="tabular-nums">
+        <p key={line} className="max-w-full wrap-break-word tabular-nums">
           {line}
         </p>
       ))}

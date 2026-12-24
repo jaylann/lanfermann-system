@@ -135,13 +135,13 @@ export function RateAnswer({
       {items
         .filter(({ figure }) => figure !== 0)
         .map(({ key, glyph, figure, label }) => (
-          <li key={key} className="flex items-start gap-1.5">
+          <li key={key} className="flex min-w-0 items-start gap-1.5">
             {glyph && (
               <span aria-hidden className="grid h-5 w-4 shrink-0 place-items-center">
                 {glyph}
               </span>
             )}
-            <span>
+            <span className="min-w-0 wrap-break-word">
               <span className="font-medium text-fg tabular-nums">{figure} </span>
               {label}
             </span>

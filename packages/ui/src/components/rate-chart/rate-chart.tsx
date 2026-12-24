@@ -15,7 +15,7 @@ import {
 
 import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
-import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
 import { ChartSheet, type Saying } from "@/components/time-series-chart/chart-sheet";
 import {
   followOnlyLink,
@@ -182,7 +182,7 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   interval?: TimeInterval;
   /**
    * The height of the plot in px; the answer over it and the dates under it come on top. Where no
-   * stretch holds enough to say anything it is 96 at the most, as a sentence stands there.
+   * stretch holds enough to say anything it is 96 at the most, or as high as the sentence there.
    */
   height?: number;
   /**
@@ -618,9 +618,12 @@ export function RateChart({
   const wide = useMemo(
     () =>
       figureWidth(
-        masked ? [] : stretches.flatMap((one) => (directionOf(one) ? [write(one.share!)] : [])),
+        // A row of glyphs is as wide as so many digits, whatever it hides.
+        unit
+          ? [`${unit.before}${"0".repeat(MASK_LENGTH)}${unit.after}`]
+          : stretches.flatMap((one) => (directionOf(one) ? [write(one.share!)] : [])),
       ),
-    [masked, stretches, write],
+    [unit, stretches, write],
   );
   const level = isLevel(target?.value, course) ? target.value : undefined;
   const scaled = useMemo(() => reaching(course, level), [course, level]);
@@ -697,7 +700,9 @@ export function RateChart({
                 onKeyDown={onKeyDown}
                 onBlur={hide}
                 className={cn(
-                  "@container relative h-(--chart-height) touch-pan-y transition-opacity spring-settle select-none",
+                  "@container relative touch-pan-y transition-opacity spring-settle select-none",
+                  // As high as its sentence, where that is long.
+                  few ? "min-h-(--chart-height)" : "h-(--chart-height)",
                   pending && "opacity-45",
                   onPointClick && "cursor-pointer",
                   // The readout may be taller than the plot: over the dates, under a page's bar.
