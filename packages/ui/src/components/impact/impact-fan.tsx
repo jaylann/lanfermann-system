@@ -58,7 +58,7 @@ import { eventsOf, useReading } from "./impact-reading";
 export type ImpactFanProps = ImpactProps;
 
 /** From one row to the next and from the drawing to them, in px, beside words and without. */
-const WIDE = { row: 34, tie: 28 } as const;
+const WIDE = { row: 34, roomy: 42, tie: 28 } as const;
 const NARROW = { row: 27, tie: 20, high: 260 } as const;
 /** How much of a row its name may take, in px. */
 const NAME = { most: 280, least: 168 } as const;
@@ -97,10 +97,15 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
     };
   }, [impact]);
   const still = moved.length === 0;
-  const wide = placed(rows, fanHeight(moved.length), WIDE.row);
   const narrow = placed(rows, still ? STILL : NARROW.high, NARROW.row);
   const named = rows.flatMap(({ kind, events }) => (kind === "event" ? events : []));
   const columns = columnsOf(view, named);
+  // Two names of two lines each, one under the other, are told apart by the room between them.
+  const long = rows.map(
+    ({ kind, events }) => kind === "event" && linesOf(view, events[0]!, columns.name) > 1,
+  );
+  const roomy = long.some((own, at) => own && long[at + 1]);
+  const wide = placed(rows, fanHeight(moved.length), roomy ? WIDE.roomy : WIDE.row);
   // On a phone the usual has its name in the drawing, where a line leaves it the room.
   const word = !still && chance.length === 0 ? besideUsual(fan, moved, NARROW.high) : null;
   const wordEnd = word === "under" ? fan.at(0) * NARROW.high + 18 - NARROW.high : 0;
@@ -413,6 +418,10 @@ function columnsOf(view: View, named: readonly PlacedEvent[]) {
 const nameAndDay = (view: View, event: PlacedEvent) =>
   `${view.shortOf(event)} ${view.dayOf(event)}`;
 
+/** How many lines its name and its day would take in a room, in px. */
+const linesOf = (view: View, event: PlacedEvent, room: number) =>
+  wrapped(nameAndDay(view, event), 14, room)?.length ?? Infinity;
+
 const withinOf = ({ words, impact }: View, { sums }: PlacedEvent) =>
   words.within[impact.clock.interval](sums.length - 1);
 
@@ -431,8 +440,8 @@ function EventRow({
   /** It is read: what its row leaves out is said over it. */
   shown: boolean;
 } & ReturnType<ReturnType<typeof lightOf>>) {
-  // Two lines are as high as a row.
-  const cut = (wrapped(nameAndDay(view, event), 14, room)?.length ?? 3) > 2;
+  // It has two lines at most.
+  const cut = linesOf(view, event, room) > 2;
   return (
     <>
       <Chip view={view} event={event} {...light} />

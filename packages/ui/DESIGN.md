@@ -1054,8 +1054,12 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   A stair that falls hangs from the line of the usual, and what moved nothing stands on it.
   The ground of an `ImpactFan` is the narrowest that holds every line said to be chance, growing with
   the root of its days as a random walk strays: it can't say another thing than the verdicts do.
-  Nine lines carry a name, the rest share one („15 weitere, bis +272 €“), and every count opens what
-  it counts.
+  Nine lines carry a name, the rest share one („15 weitere, bis +272 €“; only their number where
+  rises and falls are among them), and every count opens what it counts. A name takes two lines at
+  most and is whole where it is read. On a phone the chips stand alone: the list has their words.
+  Both are read alike: by the pointer, by the arrows as one stop of the keyboard, and by a finger,
+  whose first press reads and whose second follows. The event that is open elsewhere (`active`) is
+  Indigo, as a `TrackRecord`'s is; one without a chip of its own is drawn once more over the rest.
 - `BarList` ranks things by an amount along one baseline, one colour for every bar (their
   length says how much). Its rows are links where they lead somewhere. A list of what rose or of
   what fell takes the success or the danger tone on its bars and arrows, and weighs its rows by how

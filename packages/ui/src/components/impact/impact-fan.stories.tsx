@@ -48,7 +48,7 @@ export const Default: Story = {
       target: `${rowOf("Regionalfernsehen")} [data-mark]`,
       motion: [
         { name: "read", hover: rowOf("Regionalfernsehen") },
-        { name: "chance", click: '[data-slot="impact-count"]' },
+        { name: "chance", click: '[data-slot="impact-row"] [data-slot="impact-count"]' },
       ],
     },
   },
@@ -114,9 +114,9 @@ export const Active: Story = {
   args: { active: String(placeOf("Regionalfernsehen")) },
 };
 
-/** Presses the first count, as a reader does. */
+/** Presses the first count beside the drawing, as a reader does. */
 const pressFirst = (box: HTMLDivElement | null) =>
-  box?.querySelector<HTMLElement>('[data-slot="impact-count"]')?.click();
+  box?.querySelector<HTMLElement>('[data-slot="impact-row"] [data-slot="impact-count"]')?.click();
 
 /** The others that moved it, open: each with its amount. */
 export const Open: Story = {
@@ -328,7 +328,8 @@ export const LongNames: Story = {
       label:
         event.short === "Regionalfernsehen"
           ? "Kaffeeröstereibesichtigungsterminvereinbarung".repeat(2)
-          : `${event.label}, und was die Kundinnen und Kunden im Laden und im Netz danach davon erzählt haben`,
+          : event.label &&
+            `${event.label}, und was die Kundinnen und Kunden im Laden und im Netz danach davon erzählt haben`,
     })),
   },
   play: async ({ canvasElement }) => {
@@ -339,7 +340,7 @@ export const LongNames: Story = {
       .querySelector('[data-slot="impact-fan"]')!
       .getBoundingClientRect();
     for (const [at, row] of rows.entries()) {
-      if (at > 0) await expect(row.top).toBeGreaterThanOrEqual(rows[at - 1]!.bottom - 3);
+      if (at > 0) await expect(row.top).toBeGreaterThanOrEqual(rows[at - 1]!.bottom + 3);
       await expect(row.right).toBeLessThanOrEqual(right + 0.5);
     }
     for (const name of canvasElement.querySelectorAll('[data-slot="impact-row"] .line-clamp-2'))
