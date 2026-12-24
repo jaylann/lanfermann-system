@@ -39,6 +39,7 @@
 @import "./styles/motion.generated.css";
 @import "./styles/motion.css";
 @import "./styles/marks.css";
+@import "./styles/dashed-ring.css";
 @import "./styles/checker.css";
 @import "./styles/picture.css";
 @import "./styles/opening-card.css";

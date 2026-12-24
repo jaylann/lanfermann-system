@@ -17,13 +17,13 @@ import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
 import { listNotes } from "@/components/time-series-chart/marker-layer";
 import { overAYear } from "@/internal/chart/frame";
 import { MarkChip, NO_SYMBOL } from "@/internal/chart/mark-chip";
-import { textWidth } from "@/internal/chart/mark-names";
 import { Readout } from "@/internal/chart/readout";
 import { signedFormat } from "@/internal/chart/steps";
 import { daysText } from "@/internal/chart/stretches";
 import { type TimeInterval, unitStart } from "@/internal/chart/time";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
 import { plainPress } from "@/internal/link-click";
+import { textWidth } from "@/internal/text-width";
 import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -209,11 +209,14 @@ export function Amount({
 export const SoFar = ({ view, event }: { view: View; event: PlacedEvent }) =>
   event.own.incomplete ? <span className="text-fg-muted">{view.openOf(event)}</span> : null;
 
+/** The font size of the words, in px: `text-sm`. */
+export const TEXT = 13.5;
+
 /** About how wide an `Amount` is, in px. Of one that is hidden it says nothing. */
 export function amountWidth({ masked, unit, write }: View, amount: number): number {
-  const text = masked ? `+${unit.before}${"0".repeat(MASK_LENGTH)}${unit.after}` : write(amount);
-  // It is a little heavier than the text around it.
-  return textWidth(text) * 1.04;
+  // A glyph is as wide as an N.
+  const text = masked ? `+${unit.before}${"N".repeat(MASK_LENGTH)}${unit.after}` : write(amount);
+  return textWidth(text, TEXT);
 }
 
 /** What a click on a link of an event does besides following it. */
@@ -303,7 +306,7 @@ const LINE = 440;
 /** The whole name of an event that has a shorter one beside its mark, on Ink. */
 export function WholeName({ view, event }: { view: View; event: PlacedEvent }) {
   const label = view.nameOf(event);
-  return textWidth(label) <= LINE ? (
+  return textWidth(label, TEXT) <= LINE ? (
     <Readout title={label} />
   ) : (
     <Readout

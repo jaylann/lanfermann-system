@@ -66,7 +66,7 @@ export const looks: Record<Exclude<Outcome, "unknown">, string> = {
     "size-(--disc) border-[2.5px] border-(--worse) bg-(--track-core,var(--worse)) forced-colors:border-[CanvasText] forced-colors:bg-transparent",
   chance: cn("size-1.5 bg-fg-muted", forcedBox.text),
   few: "size-2 border-[1.5px] border-fg-muted",
-  open: "size-2.5 track-open",
+  open: "size-2.5 dashed-ring text-fg-muted",
 };
 
 export type Vars = CSSProperties & Record<`--${string}`, string | number | undefined>;

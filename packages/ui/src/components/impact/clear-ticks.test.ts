@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { textWidth } from "@/internal/chart/mark-names";
 import { tickLabel, timeTicks } from "@/internal/chart/time";
+import { tabular, textWidth } from "@/internal/text-width";
 
 import { clearTicks, SHOWN_FROM } from "./clear-ticks";
 
@@ -25,7 +25,7 @@ describe("clearTicks", () => {
           const shown = SHOWN_FROM.findLastIndex((least) => least <= width);
           let before = -Infinity;
           for (const tick of ticks.filter(({ level }) => level <= shown)) {
-            const wide = (textWidth(write(tick)) * 12) / 14;
+            const wide = textWidth(tabular(write(tick)), 12);
             const middle = Math.min(width - wide / 2, Math.max(wide / 2, at(tick.time) * width));
             if (middle - wide / 2 < before + 5) met.push(`${days} from ${from} at ${width}`);
             before = middle + wide / 2;

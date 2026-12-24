@@ -22,7 +22,6 @@ import {
 import { pointerFade } from "@/internal/chart/group";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { arrival } from "@/internal/chart/mark-chip";
-import { textWidth } from "@/internal/chart/mark-names";
 import { layNotches, type Notch } from "@/internal/chart/mark-notches";
 import { SIZE } from "@/internal/chart/path";
 import { pct } from "@/internal/chart/row-axis";
@@ -32,6 +31,7 @@ import { useLeaving } from "@/internal/chart/use-leaving";
 import { usualPaint } from "@/internal/chart/usual";
 import { dotted } from "@/internal/chart/usual-marks";
 import { clickWithKeys } from "@/internal/link-click";
+import { textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 
 import { clearTicks } from "./clear-ticks";
@@ -47,6 +47,7 @@ import {
   Sheet,
   SoFar,
   Summary,
+  TEXT,
   Total,
   useImpact,
   type View,
@@ -403,11 +404,11 @@ const line = {
 function widthOf(view: View, event: PlacedEvent): number {
   return Math.ceil(
     Math.max(
-      textWidth(view.shortOf(event)),
-      textWidth(view.openOf(event)) +
+      textWidth(view.shortOf(event), TEXT),
+      textWidth(view.openOf(event), TEXT) +
         amountWidth(view, event.amount) +
         8 +
-        textWidth(view.daysOf(event)),
+        textWidth(view.daysOf(event), TEXT),
     ) + 2,
   );
 }

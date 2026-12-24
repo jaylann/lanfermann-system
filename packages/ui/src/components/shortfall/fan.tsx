@@ -6,7 +6,7 @@ import type { ComponentProps, CSSProperties } from "react";
 import { fixed } from "@/internal/chart/fixed";
 import type { PlotScale } from "@/internal/chart/plot-aside";
 import { swatchShape } from "@/internal/chart/swatch";
-import { textLines, textWidth } from "@/internal/chart/text-width";
+import { lineCount, tabular, textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 
 import {
@@ -63,6 +63,7 @@ import {
   slimWidth,
   spoken,
   travels,
+  TYPE,
   useEntrance,
   useReading,
   useReadsFocus,
@@ -94,7 +95,7 @@ function chipWidth(view: View, least: number): number {
     ...(steps.length > 2 ? [moreOf(view, steps.length - 1)] : []),
     ...steps.map(({ value }) => (value === null ? words.unknown : write(value))),
   ];
-  return Math.max(least, Math.ceil(Math.max(...texts.map((text) => textWidth(text)))) + 20);
+  return Math.max(least, 20 + Math.max(...texts.map((text) => textWidth(tabular(text), TYPE.xs))));
 }
 
 /** The chip that marks a day on a time chart, as a key: raised, and lit while it is picked. */
@@ -522,7 +523,7 @@ function ChipName({ view, branch, near }: { view: View; branch: Branch; near: bo
         {named[0]!.name}
       </span>
     );
-  if (named.length === 2 && named.every(({ name }) => textWidth(name) <= NAMES - 8))
+  if (named.length === 2 && named.every(({ name }) => textWidth(name, TYPE.xs) <= NAMES - 8))
     return named.map(({ key, name }) => (
       <span key={key} className="block truncate">
         {name}
@@ -579,7 +580,7 @@ export function StandingFan({
     const goal = said.goal !== undefined && says("goal") && !fan.named ? said.goal : undefined;
     const text = goal ? `${goal} ${write(gap.to)}` : said[narrow ? "brief" : "under"];
     const room = (narrow ? width : LEAST_WIDE) - left;
-    return { fan, left, goal, needs: textLines(text, room, narrow ? 12 : 14) };
+    return { fan, left, goal, needs: lineCount(text, narrow ? TYPE.xs : TYPE.sm, room) };
   };
   // Where they stand says how much room the words have, and how many lines they take where they stand.
   const first = lay(1);

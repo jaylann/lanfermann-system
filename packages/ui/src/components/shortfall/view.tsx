@@ -15,12 +15,15 @@ import {
 
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { fixed } from "@/internal/chart/fixed";
-import { textWidth } from "@/internal/chart/text-width";
+import { tabular, textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 import type { Messages } from "@/locale/messages";
 
 import { amountOf, BAR, type Gap, type Step, sumOf } from "./gap";
 import { css, px, stretch } from "./shapes";
+
+/** The font sizes its words stand in, in px: `text-xs`, `text-sm` and, the figure of a line, `text-lg`. */
+export const TYPE = { xs: 12, sm: 13.5, lg: 20 } as const;
 
 /** The words a `Shortfall` says on its own (`words`). */
 export type ShortfallWords = Messages["shortfall"];
@@ -244,9 +247,12 @@ export type RestLine = {
 export const saysMissing = ({ gap, says }: View) =>
   gap.state === "open" && gap.total > 0 && says("missing");
 
+/** About how wide the figure is in a line or in a slim column. */
+export const figureWidth = ({ text }: Said) => textWidth(tabular(text), TYPE.lg);
+
 /** About how wide „4.020 € bis zum Ziel“ is. */
 export const missingWidth = ({ gap, words, write }: View) =>
-  textWidth(`${write(gap.missing)} ${words.toGoal}`, 14);
+  textWidth(`${write(gap.missing)} ${words.toGoal}`, TYPE.sm);
 
 /**
  * That line, for so much room; with `all`, what is missing in all is said as well. Its words are never
@@ -256,9 +262,9 @@ export function restLine(view: View, room: number, all: boolean): RestLine | und
   const { said } = view;
   const missing = all && saysMissing(view);
   if (!view.says("rest")) return missing ? { missing, wide: missingWidth(view) } : undefined;
-  const words = said.before ? textWidth(said.before, 14) + 6 : 0;
-  const figure = textWidth(said.text, 18) + (said.behind ? 6 + textWidth(said.behind, 14) : 0);
-  const tail = missing ? 6 + textWidth(`${view.words.of} `, 14) + missingWidth(view) : 0;
+  const words = said.before ? textWidth(said.before, TYPE.sm) + 6 : 0;
+  const figure = figureWidth(said) + (said.behind ? 6 + textWidth(said.behind, TYPE.sm) : 0);
+  const tail = missing ? 6 + textWidth(`${view.words.of} `, TYPE.sm) + missingWidth(view) : 0;
   const wide = words + figure + tail;
   if (wide <= room) return { missing, wide };
   if (words + figure > room && words > 0) return { missing, split: "figure", wide: words };
@@ -350,9 +356,7 @@ export function Figure({
 
 /** What a slim column needs for the figure and the goal's name, beside its bar. */
 export const slimWidth = ({ gap, said, words, write }: View) =>
-  BAR.up +
-  12 +
-  Math.ceil(Math.max(textWidth(said.text, 20), textWidth(`${words.goal} ${write(gap.to)}`, 12.5)));
+  BAR.up + 12 + Math.max(figureWidth(said), textWidth(`${words.goal} ${write(gap.to)}`, TYPE.xs));
 
 /** The goal by its name: „Ziel 8.400 €“. */
 export const GoalName = ({ view }: { view: View }) => (

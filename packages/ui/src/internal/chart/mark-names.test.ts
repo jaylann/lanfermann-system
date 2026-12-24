@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { markWidth } from "./mark-layout";
-import { layNames, MOST_NAMED, NAME, NAME_TIERS, nameOf, textWidth } from "./mark-names";
+import { layNames, MOST_NAMED, NAME, NAME_TIERS, nameOf, nameWidth } from "./mark-names";
 import type { ChartMarker, MarkerFlag } from "./markers";
 
 type Listed = ChartMarker & { key: number; masked?: boolean };
@@ -111,7 +111,7 @@ describe("the names of marks", () => {
         .filter(({ before }) => before)
         .map(({ x, marker, markers }) => {
           const chip = x * 1400 - markWidth(markers) / 2 - NAME.gap;
-          return chip - textWidth(nameOf(marker)) - NAME.part - textWidth(DATE);
+          return chip - nameWidth(nameOf(marker), DATE);
         });
     for (const start of starts(at())) expect(start).toBeGreaterThanOrEqual(-NAME.over.start);
     for (const start of starts(at(0))) expect(start).toBeGreaterThanOrEqual(0);
@@ -188,7 +188,7 @@ describe("names in a crowd", () => {
     width: number,
   ) => {
     const half = markWidth(markers) / 2;
-    const long = textWidth(nameOf(marker)) + NAME.part + textWidth(DATE);
+    const long = nameWidth(nameOf(marker), DATE);
     // A chip that steps aside for a line takes its name along.
     const at = x * width + aside;
     return before

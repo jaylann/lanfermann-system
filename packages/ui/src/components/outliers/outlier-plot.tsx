@@ -581,6 +581,9 @@ function Plot({
   );
 }
 
+/** The dashes on the edge of a disc so wide (`dashed-ring`), each a good 4px with its gap. */
+const dashesOf = (size: number) => Math.round(0.7 * size);
+
 /**
  * A part in the plot: a dot on the ground of chance, or a disc outside of it. A link for the pointer
  * alone, since its name and its row are the links the keyboard and assistive tech get. Only the two
@@ -617,7 +620,7 @@ const Mark = memo(function Mark({
         ? cn("bg-fg-muted data-lit:scale-[1.7] data-lit:bg-fg", forcedBox.quiet)
         : "data-lit:scale-110",
       // Dashed and open: not final.
-      open ? "border-[1.5px] border-dashed bg-(--surface-below)" : ink && forcedBox.text,
+      open ? "dashed-ring bg-(--surface-below)" : ink && forcedBox.text,
       meets && "ring-[1.5px] ring-(--surface-below)",
       keyed && "outline-2 outline-offset-2 outline-accent",
       drawIn && "outlier-grow",
@@ -627,7 +630,7 @@ const Mark = memo(function Mark({
       top: rem(y),
       width: rem(size),
       height: rem(size),
-      ...(ink && { [open ? "borderColor" : "backgroundColor"]: ink }),
+      ...(open ? { color: ink, "--dashes": dashesOf(size) } : ink && { backgroundColor: ink }),
       ...(drawIn && arrival(y, layout)),
     } as CSSProperties,
     // The others' line where the disc covers it.
@@ -923,11 +926,9 @@ function DiscList({
               aria-hidden
               className={cn(
                 "justify-self-start rounded-full",
-                held.part.incomplete
-                  ? "size-3 border-[1.5px] border-dashed"
-                  : cn("ml-0.5 size-2", forcedBox.text),
+                held.part.incomplete ? "dashed-ring size-3" : cn("ml-0.5 size-2", forcedBox.text),
               )}
-              style={{ [held.part.incomplete ? "borderColor" : "backgroundColor"]: ink(held) }}
+              style={{ [held.part.incomplete ? "color" : "backgroundColor"]: ink(held) }}
             />
             <span className={cn("min-w-0 text-fg-body", LONG)}>{held.part.name}</span>
             <Said>{words.worth}</Said>
