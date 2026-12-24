@@ -375,6 +375,46 @@ const german = {
     /** After a distance between two percentages: „+10 Pkt.“. */
     points: "Pkt.",
   },
+  /** What several kinds of tries brought (`TrackRecord`). */
+  trackRecord: {
+    /** Over the counts, and before one in words: „Gewirkt 11 von 13“. */
+    worked: "Gewirkt",
+    of: (judged: string) => `von ${judged}`,
+    /** The nought of the scale, and the ground around it. */
+    usual: "Üblich",
+    chance: "Im Rahmen des Zufalls",
+    /** What did the contrary, in the key. */
+    worse: "Geschadet",
+    /** A try that was judged by another range than the others, in the key and in its readout. */
+    ownRange: "Mit eigenem Rahmen",
+    range: (low: string, high: string) => `${low} bis ${high}`,
+    wouldBeChance: "wäre Zufall",
+    /** Over the kinds that were tried too rarely, and in a count's place where nothing was. */
+    unjudged: "Noch kein Urteil",
+    never: "noch nicht versucht",
+    /** What came of one try. */
+    outcomes: {
+      worked: "gewirkt",
+      chance: "kann Zufall sein",
+      worse: "geschadet",
+      few: "zu wenig Daten",
+      open: "noch offen",
+      unknown: "nicht bekannt",
+    },
+    /** Under a kind's name: how many tries there are where a word stands in the count's place. */
+    tries: (count: string) => `${count} Versuche`,
+    /** Under it too: what its count leaves out. */
+    openCount: (count: string) => `${count} noch offen`,
+    fewCount: (count: string) => `${count} mit zu wenig Daten`,
+    unknownCount: (count: string) => `${count} nicht bekannt`,
+    /** The heads of the table behind it. */
+    tried: "Versuch",
+    date: "Tag",
+    value: "Gegenüber üblich",
+    outcome: "Ergebnis",
+    hint: "Mit den Pfeiltasten durch die Versuche gehen.",
+    hintOpen: "Mit den Pfeiltasten durch die Versuche gehen, mit der Eingabetaste einen öffnen.",
+  },
   sources: {
     title: "Quellen",
     newTab: "öffnet in einem neuen Tab",
@@ -1409,6 +1449,36 @@ export const en: Messages = {
     all: (count) => `Show all ${count}`,
     fewer: "Show fewer",
     points: "pts",
+  },
+  trackRecord: {
+    worked: "Worked",
+    of: (judged) => `of ${judged}`,
+    usual: "Usual",
+    chance: "Within chance",
+    worse: "Backfired",
+    ownRange: "With a range of its own",
+    range: (low, high) => `${low} to ${high}`,
+    wouldBeChance: "would be chance",
+    unjudged: "No verdict yet",
+    never: "not tried yet",
+    outcomes: {
+      worked: "worked",
+      chance: "could be chance",
+      worse: "backfired",
+      few: "too little data",
+      open: "still counting",
+      unknown: "not known",
+    },
+    tries: (count) => `${count} tries`,
+    openCount: (count) => `${count} still counting`,
+    fewCount: (count) => `${count} with too little data`,
+    unknownCount: (count) => `${count} not known`,
+    tried: "Try",
+    date: "Day",
+    value: "Against the usual",
+    outcome: "Result",
+    hint: "Use the arrow keys to move through the tries.",
+    hintOpen: "Use the arrow keys to move through the tries, Enter to open one.",
   },
   sources: {
     title: "Sources",

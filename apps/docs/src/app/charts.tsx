@@ -17,6 +17,7 @@ import {
   Sparkline,
   TimeSeriesChart,
   Tracker,
+  TrackRecord,
   Waterfall,
   weekByHour,
   WithinLimits,
@@ -225,6 +226,31 @@ export function Charts({ ground }: { ground: string }) {
             limits: { good: { from: 0.94 }, fair: { from: 0.88 } },
             max: 1,
             format: { style: "percent", maximumFractionDigits: 1 },
+          },
+        ]}
+      />
+      <TrackRecord
+        label={`Was zusätzliche Gäste brachte (${ground})`}
+        chance={[-12, 12]}
+        unit={{ one: "Gast", other: "Gäste" }}
+        data={[
+          {
+            name: "Aushang am Bahnhof",
+            tries: [
+              { name: "Aushang im März", value: 31 },
+              { name: "Aushang im Juni", value: 24 },
+              { name: "Aushang im August", value: 7 },
+              { name: "Aushang im Oktober", value: 38 },
+            ],
+          },
+          {
+            name: "Anzeige im Gemeindeblatt",
+            tries: [
+              { name: "Ausgabe Mai", value: -4 },
+              { name: "Ausgabe Juli", value: 9 },
+              { name: "Ausgabe September", value: -15 },
+              { name: "Ausgabe November", value: 18, incomplete: true },
+            ],
           },
         ]}
       />

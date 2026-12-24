@@ -170,10 +170,17 @@ function Body({
               </span>
             ) : (
               <>
-                <span className="text-right font-medium whitespace-nowrap tabular-nums">
+                <span
+                  className={cn(
+                    "text-right font-medium tabular-nums",
+                    wraps ? "wrap-break-word" : "whitespace-nowrap",
+                  )}
+                >
                   {row.masked ? <MaskedValue unit={row.masked} /> : row.value}
                 </span>
-                <span className={cn("text-fg-muted", words)}>{row.label}</span>
+                <span className={cn("text-fg-muted", wraps ? "wrap-break-word" : words)}>
+                  {row.label}
+                </span>
               </>
             )}
           </li>
@@ -297,8 +304,8 @@ export function Readout({
    */
   widest?: ReadoutWidest;
   /**
-   * Whether a title, which may be a long name, wraps where 20rem or the chart (a size container) end.
-   * Its rows stay on one line each.
+   * Whether a title, which may be a long name, wraps where 20rem or the chart (a size container) end,
+   * and so does a row that needs more than that: a figure with a long unit.
    */
   wraps?: boolean;
   /** The plot it stands in, for a chart that places it by its width: a new size of it counts too. */
