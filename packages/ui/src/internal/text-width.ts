@@ -61,7 +61,7 @@ const ADVANCE = new Map(ADVANCES.flatMap(([width, chars]) => [...chars].map((c) 
 export function textWidth(text: string, size: number): number {
   let sum = 0;
   // A letter it does not know is taken as a wide one: of a font for another script, or a sign.
-  for (const char of text) sum += ADVANCE.get(char) ?? 100;
+  for (const char of text) sum += ADVANCE.get(char) ?? (widthAtMost(char) === 0 ? 0 : 100);
   return Math.ceil((sum * size) / 100);
 }
 
@@ -83,6 +83,10 @@ export function wrapped(text: string, size: number, room: number): string[] | nu
  * the face it falls back to. The first that holds a letter counts; a figure is a tabular one.
  */
 const AT_MOST: readonly [letters: RegExp, width: number][] = [
+  // The sign that makes an emoji of the one before it, which alone counts as less.
+  [/\ufe0f/u, 0.6],
+  // A mark on the letter before it, and what is not seen in the middle of a line.
+  [/[\p{Mn}\u00ad\u200b-\u200f]/u, 0],
   [/[mw]/u, 0.86],
   [/[ijlIJ.,:;!|'’‘·\s]/u, 0.29],
   [/[frt()[\]/„“”"\-‐]/u, 0.4],

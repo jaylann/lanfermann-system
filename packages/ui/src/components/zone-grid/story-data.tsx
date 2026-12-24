@@ -248,3 +248,86 @@ export const suppliers: ZoneGridRow[] = [
     cells: { sued: { zone: "good", value: 1.2, href: "#garne-sued" } },
   },
 ];
+
+/**
+ * All a head can have to say at once: six rows, eight places, every zone and what nobody knows, and
+ * somewhere the longest names of all meet the longest zone.
+ */
+export const approvals: ZoneGridZone[] = [
+  { key: "good", label: "Sehr gut" },
+  { key: "fair", label: "Ausreichend" },
+  { key: "limited", label: "Nur mit Auflagen" },
+  { key: "barred", label: "Nicht zugelassen", none: true },
+];
+export const eightPlants: ZoneGridColumn[] = [
+  { key: "HB", label: "HB", name: "Bremen" },
+  { key: "KL", label: "KL", name: "Kaiserslautern" },
+  { key: "L", label: "L", name: "Leipzig" },
+  { key: "MS", label: "MS", name: "Münster" },
+  { key: "KS", label: "KS", name: "Kassel" },
+  { key: "WÜ", label: "WÜ", name: "Würzburg" },
+  { key: "CB", label: "CB", name: "Cottbus" },
+  { key: "HRO", label: "HRO", name: "Rostock" },
+];
+/** A cell by its grade: `null` is not approved, `undefined` nobody knows. */
+const graded = (grade: number | null | undefined, step?: ZoneGridStep): ZoneGridCell => ({
+  zone:
+    grade === undefined
+      ? null
+      : grade === null
+        ? "barred"
+        : grade < 2
+          ? "good"
+          : grade < 3.5
+            ? "fair"
+            : "limited",
+  value: grade ?? undefined,
+  step,
+});
+const samples: ZoneGridStep = { label: "Muster anfordern", href: "#muster" };
+const audit: ZoneGridStep = { label: "Prüfung ansetzen", href: "#pruefung" };
+export const deliveries: ZoneGridRow[] = [
+  {
+    key: "reissverschluesse",
+    label: "Reißverschlüsse Kern",
+    detail: "31.900 €",
+    cells: {
+      HB: graded(1.7),
+      KL: graded(null, samples),
+      L: graded(2.6),
+      MS: graded(3.9),
+      WÜ: graded(undefined),
+      HRO: graded(null),
+    },
+  },
+  {
+    key: "stoffe",
+    label: "Stoffe Hallmann",
+    detail: "26.400 €",
+    cells: { HB: graded(1.2), KL: graded(1.4), L: graded(1.9), MS: graded(2.3), KS: graded(1.1) },
+  },
+  {
+    key: "gurte",
+    label: "Gurtbänder Ohlendorf",
+    detail: "9.050 €",
+    cells: { KL: graded(3.7, audit), KS: graded(4.2), CB: graded(null) },
+  },
+  {
+    key: "schnallen",
+    label: "Schnallen Voss",
+    detail: "4.700 €",
+    cells: { L: graded(2.9), WÜ: graded(2.1), CB: graded(undefined), HRO: graded(3.6, audit) },
+  },
+  {
+    key: "garne",
+    label: "Garne Lindqvist",
+    detail: "2.300 €",
+    cells: { HB: graded(1.5), MS: graded(null, samples) },
+  },
+  {
+    key: "etiketten",
+    label: "Etiketten Brandt",
+    detail: "850 €",
+    cells: { KS: graded(undefined), CB: graded(4.4), HRO: graded(2.7) },
+  },
+];

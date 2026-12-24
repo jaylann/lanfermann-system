@@ -97,6 +97,7 @@ describe("textWidthAtMost", () => {
   it("knows letters it has no width for", () => {
     expect(textWidthAtMost("東京", 10)).toBeGreaterThanOrEqual(20);
     expect(textWidthAtMost("Ж", 10)).toBeGreaterThan(5);
+    expect(textWidthAtMost("⚠\ufe0f", 10)).toBeGreaterThanOrEqual(11);
     expect(textWidthAtMost("", 10)).toBe(0);
   });
 
@@ -109,6 +110,16 @@ describe("textWidthAtMost", () => {
       expect(textWidthAtMost(text, 1000)).toBeGreaterThan(textWidth(text, 1000));
     }
   });
+});
+
+describe("an accent written apart and a hyphen that is not seen", () => {
+  it.each([["textWidth", textWidth] as const, ["textWidthAtMost", textWidthAtMost] as const])(
+    "take no room in %s",
+    (_, width) => {
+      expect(width("Gu\u0308rtel", 100)).toBe(width("Gurtel", 100));
+      expect(width("Gurt\u00adband", 100)).toBe(width("Gurtband", 100));
+    },
+  );
 });
 
 describe("linesIn", () => {
