@@ -6,7 +6,7 @@ import { Button } from "@/components/button/button";
 
 import { Visitors } from "./story-card";
 import { visitorsWithShare } from "./story-data";
-import { lineOf, nextFrame, part, settled } from "./story-hands";
+import { lineOf, nextFrame, part, pointAt, pointOn, settled, tapOn } from "./story-hands";
 import { FromTheServer, WAKE } from "./story-server";
 import { WorldMap } from "./world-map";
 
@@ -28,7 +28,9 @@ const zoomNow = (root: ParentNode) => {
   const layer = part(root, "map").querySelector("svg > g");
   return layer ? new DOMMatrix(getComputedStyle(layer).transform).a : Number.NaN;
 };
-const keyOf = (root: ParentNode) => part(root, "head").parentElement!.querySelector("button")!;
+/** The map's key; the country the line names is a button as well where a press on it is told. */
+const keyOf = (root: ParentNode) =>
+  [...part(root, "head").querySelectorAll("button")].find((key) => !lineOf(root).contains(key))!;
 /** The word of the key that can be seen, wherever it stands in the markup. */
 const wordOf = (root: ParentNode) => keyOf(root).innerText.trim();
 const placeOf = (root: HTMLElement) => {
@@ -185,39 +187,181 @@ export const AmountsArrive: Story = {
   },
 };
 
+/** The countries without a link of their own, so a press on one is told. */
+const pressedOnes = visitorsWithShare.map((row) => ({
+  ...row,
+  href: undefined,
+  render: undefined,
+}));
+
+/** A map in a page that opens a pane beside it, and so makes it narrower, once a country is pressed. */
+function BesideAPane() {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div
+      className="flex w-150 gap-5"
+      onTransitionRun={(event) => moved(event.nativeEvent.propertyName)}
+    >
+      <div className="min-w-0 flex-1" data-box="">
+        <Visitors
+          data={pressedOnes}
+          defaultWhole="@lg"
+          onCountryPress={(country) => setOpen(country.code)}
+        />
+      </div>
+      {open !== null && (
+        <aside aria-label="Land" className="w-50 shrink-0">
+          <p>{open}</p>
+          <Button size="sm" onClick={() => setOpen(null)}>
+            Schließen
+          </Button>
+        </aside>
+      )}
+    </div>
+  );
+}
+
 /**
- * The arrows change the view only where a country is cut by the frame. On the whole world nothing
- * is, so a map that goes by its width still does when its card gets narrow afterwards.
+ * Once a country is pressed on the whole world, or read there with the arrows, the map keeps showing
+ * it: the view stays when a pane beside it makes it narrower. What only passes over it changes
+ * nothing, so a map nobody has touched still goes by its width.
+ */
+export const KeepsWhatWasPressed: Story = {
+  name: "Keeps what was pressed",
+  render: () => <BesideAPane />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    const box = canvasElement.querySelector<HTMLElement>("[data-box]")!;
+    const goTo = async (width: number) => {
+      box.parentElement!.style.width = `${width}px`;
+      await nextFrame();
+      await settled(box);
+    };
+    const usa = () => canvasElement.querySelector<HTMLElement>("aside");
+    await step("a pointer that only reads leaves the view to the width", async () => {
+      await pointAt(pointOn(box, "US"));
+      await waitFor(() => expect(lineOf(box)).toHaveTextContent(/USA/));
+      await goTo(380);
+      await expect(zoomNow(box)).toBeGreaterThan(2);
+      await goTo(600);
+      await expect(zoomNow(box)).toBe(1);
+    });
+    await step("so does a press on the sea", async () => {
+      const map = part(box, "map").getBoundingClientRect();
+      const sea = { clientX: map.left + map.width * 0.42, clientY: map.top + map.height * 0.6 };
+      await userEvent.pointer([
+        {
+          target: document.elementFromPoint(sea.clientX, sea.clientY)!,
+          coords: sea,
+          keys: "[MouseLeft]",
+        },
+      ]);
+      await goTo(380);
+      await expect(zoomNow(box)).toBeGreaterThan(2);
+      await goTo(600);
+    });
+    await step("a press opens the pane, and the map stays on the whole world", async () => {
+      moved.mockClear();
+      const at = pointOn(box, "US");
+      await userEvent.pointer([
+        {
+          target: document.elementFromPoint(at.clientX, at.clientY)!,
+          coords: at,
+          keys: "[MouseLeft]",
+        },
+      ]);
+      await waitFor(() => expect(usa()).toHaveTextContent("US"));
+      await expect(box.offsetWidth).toBeLessThan(FROM);
+      await nextFrame();
+      await settled(box);
+      await expect(zoomNow(box)).toBe(1);
+      await expect(wordOf(box)).toBe("Vergrößern");
+      // Not away and back either.
+      await expect(moved.mock.calls.flat()).not.toContain("transform");
+      await expect(moved.mock.calls.flat()).not.toContain("--map-zoom");
+    });
+    await step("the key still goes close up, and that stays as well", async () => {
+      await userEvent.click(keyOf(box));
+      await settled(box);
+      await expect(zoomNow(box)).toBeGreaterThan(2);
+      await userEvent.click(canvas.getByRole("button", { name: "Schließen" }));
+      await settled(box);
+      await expect(zoomNow(box)).toBeGreaterThan(2);
+    });
+  },
+};
+
+/** The same by a finger: the tap reads the country, and its name in the line leads on. */
+export const KeepsWhatWasTapped: Story = {
+  name: "Keeps what was tapped",
+  render: () => <BesideAPane />,
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>("[data-box]")!;
+    await tapOn(pointOn(box, "US"));
+    await waitFor(() => expect(lineOf(box)).toHaveTextContent(/USA/));
+    box.parentElement!.style.width = "380px";
+    await nextFrame();
+    await settled(box);
+    await expect(zoomNow(box)).toBe(1);
+    await expect(lineOf(box)).toHaveTextContent(/USA/);
+  },
+};
+
+/**
+ * What the arrows have read on the whole world stays in sight as well. In the frame they change the
+ * view only where a country is cut by it.
  */
 export const ArrowsOnTheWholeWorld: Story = {
   name: "Arrows on the whole world",
   render: () => (
-    <div className="w-150" data-box="">
-      <Visitors data={visitorsWithShare} defaultWhole="@lg" />
+    <div className="flex w-150 flex-col gap-4">
+      {["wide", "narrow"].map((box) => (
+        <div key={box} data-box={box} style={{ width: box === "wide" ? 600 : 380 }}>
+          <Visitors
+            data={visitorsWithShare}
+            label={`Besucher nach Land, ${box}`}
+            defaultWhole="@lg"
+          />
+        </div>
+      ))}
     </div>
   ),
-  play: async ({ canvasElement, userEvent }) => {
-    const box = canvasElement.querySelector<HTMLElement>("[data-box]")!;
-    const toTheUSA = async () => {
+  play: async ({ canvasElement, step, userEvent }) => {
+    const [wide, narrow] = ["wide", "narrow"].map((name) =>
+      canvasElement.querySelector<HTMLElement>(`[data-box="${name}"]`)!,
+    ) as [HTMLElement, HTMLElement];
+    const toTheUSA = async (box: HTMLElement) => {
       part(box, "map").focus();
       await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
       await waitFor(() => expect(lineOf(box)).toHaveTextContent(/USA/));
     };
-    const goTo = async (width: number) => {
+    const goTo = async (box: HTMLElement, width: number) => {
       box.style.width = `${width}px`;
       await nextFrame();
       await settled(box);
     };
-    await toTheUSA();
-    await expect(zoomNow(box)).toBe(1);
-    await goTo(380);
-    await expect(zoomNow(box)).toBeGreaterThan(2);
-    // There the frame cuts the USA: the arrows show the whole world, and it stays.
-    await toTheUSA();
-    await settled(box);
-    await expect(zoomNow(box)).toBe(1);
-    await goTo(600);
-    await goTo(380);
-    await expect(zoomNow(box)).toBe(1);
+    await step("read on the whole world, it stays when the card gets narrow", async () => {
+      await toTheUSA(wide);
+      await expect(zoomNow(wide)).toBe(1);
+      await goTo(wide, 380);
+      await expect(zoomNow(wide)).toBe(1);
+    });
+    await step("one that stands in the frame leaves the view to the width", async () => {
+      part(narrow, "map").focus();
+      await userEvent.keyboard("{Home}");
+      await settled(narrow);
+      await expect(zoomNow(narrow)).toBeGreaterThan(2);
+      await goTo(narrow, 600);
+      await expect(zoomNow(narrow)).toBe(1);
+      await goTo(narrow, 380);
+      await expect(zoomNow(narrow)).toBeGreaterThan(2);
+    });
+    await step("one the frame cuts shows the whole world, and it stays", async () => {
+      await toTheUSA(narrow);
+      await settled(narrow);
+      await expect(zoomNow(narrow)).toBe(1);
+      await goTo(narrow, 600);
+      await goTo(narrow, 380);
+      await expect(zoomNow(narrow)).toBe(1);
+    });
   },
 };

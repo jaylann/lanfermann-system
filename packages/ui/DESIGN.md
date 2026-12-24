@@ -1210,7 +1210,10 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     world at a glance. The default stays the frame at every width, since on the whole world Germany
     is 7px wide on a phone and 13px on a card of 530px. It is the view before anyone touches the
     map, as every `default…` is: with a width the view follows the map's width until the key or the
-    arrows change it, and the key says „Vergrößern“ from the start. CSS decides by the container
+    arrows change it, or a country is pressed or read with the arrows on the whole world. That one
+    stays in sight when a page opens a pane beside the map and makes it narrower (#669). Not taken:
+    a frame that takes the country in, as the map would zoom at the press. The key says
+    „Vergrößern“ from the start. CSS decides by the container
     alone, so the server's page is right at any width and nothing zooms on load, nor on the whole
     world when the amounts arrive. (picked overnight 2026-12-24, Justin to confirm; #600)
   - **Nothing is no secret.** While the amounts are hidden, a country without one still says so

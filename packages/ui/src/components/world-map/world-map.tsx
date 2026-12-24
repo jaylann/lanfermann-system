@@ -114,11 +114,12 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
    * Whether the map opens on the whole world, and not on the countries that bring most of the
    * amount: always, or from a width of its own on (`WorldMapWholeFrom`). `"@lg"` shows the world at
    * a glance on a wide card, and a phone, where Germany would be 7px wide, still opens close up.
-   * With a width the view follows the map's width until the key or the arrow keys change it; from
-   * then on it stays as the reader left it. It is right in the server's page, so nothing zooms on
-   * load, nor on the whole world when the amounts arrive. The key says the way back from the start.
-   * Without effect where the amounts come from far apart, as the map then shows the whole world
-   * anyway.
+   * With a width the view follows the map's width until the key or the arrow keys change it, or a
+   * country is pressed or read with the arrows on the whole world; from then on it stays, also where
+   * a page opens a pane beside the map and makes it narrower. It is right in the server's page, so
+   * nothing zooms on load, nor on the whole world when the amounts arrive. The key says the way back
+   * from the start. Without effect where the amounts come from far apart, as the map then shows the
+   * whole world anyway.
    */
   defaultWhole?: boolean | WorldMapWholeFrom;
   /**
@@ -234,7 +235,10 @@ export function WorldMap({
   const [pointed, setPointed] = useState<string | null>(null);
   const [keyed, setKeyed] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  /** The view the key or the arrows went to; until then the map stands as `defaultWhole` says. */
+  /**
+   * The view the key or the arrows went to, or the whole world a country was pressed on; until then
+   * the map stands as `defaultWhole` says.
+   */
   const [chosen, setChosen] = useState<boolean>();
   /** Whether the countries have come in: what is drawn anew from then on stands there at once. */
   const [arrived, setArrived] = useState(false);
@@ -369,6 +373,13 @@ export function WorldMap({
     onKey.current = false;
     setChosen(!showsWhole());
   };
+  /**
+   * Keeps the whole world where a country of it was pressed or read with the keys: the page may open
+   * a pane beside the map then, and in the narrower one that country could lie outside the frame.
+   */
+  const keepWhole = () => {
+    if (byWidth && showsWhole()) setChosen(true);
+  };
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
     const drawn = placeOf(event)?.drawn ?? null;
@@ -390,6 +401,7 @@ export function WorldMap({
     meant.current = null;
     const top = codeOn(event.target);
     const covered = pressed !== null && top !== null && top !== pressed;
+    if (!onKey.current && (finger.current ? pointed : (pressed ?? top)) !== null) keepWhole();
     if (!finger.current && !onKey.current && !covered) return;
     event.preventDefault();
     event.stopPropagation();
@@ -466,9 +478,9 @@ export function WorldMap({
     setPointed(null);
     setKeyed(code);
     // The keys go to every country, so the map shows the whole world once one is cut by its frame.
-    // Where it does already, nothing is chosen, and the view still follows the width.
     const place = PLACES.get(code);
     if (frame && place && !standsIn(place, frame) && !showsWhole()) setChosen(true);
+    else keepWhole();
   };
 
   // --- drawing in ---------------------------------------------------------------------------------
