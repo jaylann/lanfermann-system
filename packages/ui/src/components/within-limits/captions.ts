@@ -1,9 +1,8 @@
+import { textWidth } from "@/internal/text-width";
 import type { Messages } from "@/locale/messages";
 
+import type { Writes } from "./amounts";
 import { type Columns, endsOn, isRange, type Limits, type Side } from "./limits";
-
-/** An amount as its figure is written, then without its unit, then short as well: „2,4 Mio.“. */
-type Writes = Record<"full" | "bare" | "short", (amount: number) => string>;
 
 /**
  * What a `WithinLimits` says about the limits of a row, in words. Pure: the words and the way an
@@ -36,6 +35,15 @@ export function widthOf(text: string): number {
   return width;
 }
 
+/** What a letter takes more, on average, in a browser that sets letters on whole px. */
+const ROUNDED = 0.12;
+
+/**
+ * The same by the kit's one table, which is a few px truer for most words: for what would change
+ * from one px of the plot to the next. The rest keeps the words it was looked at with.
+ */
+const trueWidthOf = (text: string): number => textWidth(text, 12) + text.length * ROUNDED;
+
 /**
  * The first form that has room for all it says (`[its words, their room]`), else the narrowest: said
  * short, an amount that isn't round is longer than its digits („12,345678 Mio.“).
@@ -43,10 +51,11 @@ export function widthOf(text: string): number {
 function firstWithRoom<Form>(
   forms: readonly Form[],
   said: (form: Form) => readonly (readonly [words: string, room: number])[],
+  width: (words: string) => number = widthOf,
 ): Form {
-  const widthIn = (form: Form) => said(form).reduce((sum, [words]) => sum + widthOf(words), 0);
+  const widthIn = (form: Form) => said(form).reduce((sum, [words]) => sum + width(words), 0);
   return (
-    forms.find((form) => said(form).every(([words, room]) => widthOf(words) <= room)) ??
+    forms.find((form) => said(form).every(([words, room]) => width(words) <= room)) ??
     forms.reduce((best, form) => (widthIn(form) < widthIn(best) ? form : best))
   );
 }
@@ -71,10 +80,15 @@ export const INSET = 6;
 const NEXT = 4;
 /** Most of the 20px between the plot and the columns beside it. */
 const GAP = 14;
-/** How wide the plot is on a phone of 390px, in a card: what its words are chosen for. */
+/** How wide the plot is on a phone of 390px, in a card: what the words of a range are chosen for. */
 const PHONE = 318;
 /** The least it is drawn at: words that would meet there, and not only give way, are chosen for it. */
 const NARROWEST = 280;
+/**
+ * The widths of a narrow plot, in px, from each of which on its words may be longer. Up to the next
+ * one a row says what has room at this one, so no word begins before the tick it belongs to.
+ */
+export const STEPS = [240, 260, 280, 300, PHONE, 330, 342, 354, 372] as const;
 
 export type Caption = {
   /** The line it stands at, as a share of the plot. */
@@ -155,6 +169,33 @@ function goodPhrase(
     : `${say.good} ${say.from} ${write(from!)}`;
 }
 
+/** The most an amount takes under a name, in px, which on a small phone has little more. */
+const UNDER_NAME = 60;
+
+/**
+ * The same under the name of a row, a long amount said short. It may break, but never inside an
+ * amount or after „gut“, which alone under a name would be a verdict.
+ */
+export function goodUnderName(limits: Limits, say: Say): string {
+  const { from, to } = limits.good;
+  const amounts = [from, to].filter((amount) => amount !== undefined);
+  const forms = [
+    { last: say.full, first: say.bare },
+    { last: say.short, first: say.short },
+    { last: say.bare, first: say.bare },
+  ];
+  const { last, first } = firstWithRoom(
+    forms,
+    (form) => amounts.map((amount) => [form.last(amount), UNDER_NAME]),
+    trueWidthOf,
+  );
+  const whole = (write: Say["full"]) => (amount: number) => write(amount).replaceAll(" ", "\u00a0");
+  return goodPhrase(limits, say, whole(last), whole(first)).replace(
+    `${say.good} `,
+    `${say.good}\u00a0`,
+  );
+}
+
 /** Where poor begins, in words: „schlecht über 16 Std.“; null where it begins where good ends. */
 function poorPhrase(limits: Limits, side: Side, sided: boolean, say: Say): string | null {
   const [, end] = endsOn(limits, side);
@@ -162,10 +203,10 @@ function poorPhrase(limits: Limits, side: Side, sided: boolean, say: Say): strin
   return `${sided ? say[side] : say.poor} ${wordOf(side, say)} ${say.full(end)}`;
 }
 
-/** How far the words at a tick may begin before it, to end with the plot. */
-const SHIFT = 18;
+/** What the estimate of a width may be off by, which nobody sees. */
+const SLACK = 1.5;
 
-/** From this width on, `@[18.75rem]`, the bound at a tick also has its verdict: „zu warm über 26“. */
+/** From this width on the bound at a tick of a range also has its verdict: „zu warm über 26“. */
 const WITH_VERDICT = 300;
 
 /** What a row says under its plot on a phone. */
@@ -180,26 +221,53 @@ export type NarrowPhrases = {
   outer: readonly { share: number; verdict?: string; words: string }[];
 };
 
-/** The limits of a row on a phone, all of them in the first form that has the room. */
-export function narrowPhrases(limits: Limits, columns: Columns, say: Say): NarrowPhrases {
+/**
+ * The limits of a row on a plot `width` px wide, in the first form that has the room: first the
+ * units go, then long amounts are said short, then a tick keeps its bound alone.
+ */
+export function narrowPhrases(
+  limits: Limits,
+  columns: Columns,
+  say: Say,
+  width: number = PHONE,
+): NarrowPhrases {
   const { sided, hasFair, poorTo, goodFrom, goodTo, fairTo } = columns;
-  const band = (goodTo - goodFrom) * PHONE;
-  const outside = (1 - fairTo) * PHONE;
   const isOpenAbove = limits.good.to === undefined;
 
   if (!sided) {
     const side = isOpenAbove ? "under" : "over";
     const [goodEnd, fairEnd] = endsOn(limits, side);
-    const forms = [say.full, say.bare, say.short].map((write) => ({
-      good: goodPhrase(limits, say, write),
-      poor: `${say.poor} ${wordOf(side, say)} ${write((fairEnd ?? goodEnd)!)}`,
-    }));
-    const said = firstWithRoom(forms, ({ good, poor }) => [
-      [good, band],
-      ...(hasFair ? [[poor, outside + SHIFT] as const] : []),
-    ]);
     // The rows around it have a stretch after the band that is fair; this one says it has none.
     const isPoorAtOnce = hasFair && fairEnd === undefined;
+    // Beside the band there is always as much room as there is at a tick on the widest plot.
+    const poorRoom = (onPlot: number) =>
+      (1 - fairTo) * (isPoorAtOnce ? STEPS.at(-1)! : onPlot) + SLACK;
+    const goodRoom = (goodTo - goodFrom) * Math.min(width, PHONE);
+    const poor = (write: Say["full"], verdict = `${say.poor} `) =>
+      `${verdict}${wordOf(side, say)} ${write((fairEnd ?? goodEnd)!)}`;
+    const full = goodPhrase(limits, say);
+    // What a wide phone says in full keeps its unit here at good: only the words that lack the
+    // room are shorter.
+    const keepsUnit =
+      trueWidthOf(full) <= goodRoom &&
+      (!hasFair || trueWidthOf(poor(say.full)) <= poorRoom(STEPS.at(-1)!));
+    const good = (write: Say["full"]) => (keepsUnit ? full : goodPhrase(limits, say, write));
+    const said = firstWithRoom(
+      [
+        { good: full, poor: poor(say.full) },
+        { good: good(say.bare), poor: poor(say.bare) },
+        { good: good(say.short), poor: poor(say.short) },
+        // „55,555555 Mio.“ is no shorter than its digits.
+        ...[say.short, say.bare]
+          .map((write) => ({ good: good(write), poor: poor(write, "") }))
+          .sort((a, b) => trueWidthOf(a.poor) - trueWidthOf(b.poor)),
+      ],
+      (form) => [
+        [form.good, goodRoom],
+        ...(hasFair ? [[form.poor, poorRoom(width)] as const] : []),
+      ],
+      trueWidthOf,
+    );
     return {
       good: { words: said.good, share: goodTo, align: "end" },
       poor: fairEnd === undefined ? null : said.poor,
@@ -208,6 +276,8 @@ export function narrowPhrases(limits: Limits, columns: Columns, say: Say): Narro
     };
   }
 
+  const band = (goodTo - goodFrom) * PHONE;
+  const outside = (1 - fairTo) * PHONE;
   const isBetween = isRange(limits);
   // A range stands under the middle of its band and may reach past it, up to what is at the ticks.
   const goodRoom = isBetween ? (fairTo - poorTo) * PHONE - (hasFair ? outside : 0) : band;
@@ -234,10 +304,21 @@ export function narrowPhrases(limits: Limits, columns: Columns, say: Say): Narro
   const write = firstWithRoom(formsOf(say).slice(1), (form) =>
     ends.map(({ side, limit }) => [form(side, limit), roomIn(NARROWEST)]),
   );
-  const hasVerdict = ends.every(
-    ({ side, limit }) => widthOf(`${say[side]} ${write(side, limit)}`) <= roomIn(WITH_VERDICT),
-  );
-  const isRoomBeside = !isBetween && widthOf(good) <= (goodTo - goodFrom) * NARROWEST;
+  const hasVerdict =
+    width >= WITH_VERDICT &&
+    ends.every(
+      ({ side, limit }) => widthOf(`${say[side]} ${write(side, limit)}`) <= roomIn(WITH_VERDICT),
+    );
+  // Long ones would touch what good says: „1,6 Mio.“ and „gut 1,9 Mio. bis 2,6 Mio.“ on the
+  // smallest phone, what a function writes, which nobody can shorten, on others too.
+  const hasOuter =
+    !isBetween ||
+    ends.every(
+      ({ side, limit }) =>
+        (trueWidthOf(write(side, limit)) + trueWidthOf(good)) / 2 + SLACK <= (0.5 - poorTo) * width,
+    );
+  const isRoomBeside =
+    !isBetween && width >= NARROWEST && widthOf(good) <= (goodTo - goodFrom) * NARROWEST;
   return {
     good: isBetween
       ? { words: good, share: 0.5, align: "middle" }
@@ -250,7 +331,7 @@ export function narrowPhrases(limits: Limits, columns: Columns, say: Say): Narro
     beside: isRoomBeside
       ? { share: isOpenAbove ? goodTo : goodFrom, isBefore: !isOpenAbove, words: say.noLimit }
       : null,
-    outer: ends.map(({ side, limit }) => ({
+    outer: (hasOuter ? ends : []).map(({ side, limit }) => ({
       share: side === "under" ? poorTo : fairTo,
       verdict: hasVerdict ? say[side] : undefined,
       words: write(side, limit),

@@ -205,3 +205,36 @@ export const hard: WithinLimitsItem[] = [
     limits: { good: { to: 48 }, fair: { to: 72 } },
   },
 ];
+
+/** How long each step of a call takes, from seconds to hours, one a hair past its limit. */
+export const calls: WithinLimitsItem[] = [
+  {
+    name: "Ansage vor dem Klingeln",
+    other: 6.8,
+    value: 7.53,
+    limits: { good: { to: 7.5 }, fair: { to: 12 } },
+  },
+  {
+    name: "Bis jemand abhebt",
+    other: 47,
+    value: 24,
+    limits: { good: { to: 30 }, fair: { to: 60 } },
+  },
+  { name: "Gespräch", other: 205, value: 260, limits: { good: { to: 300 }, fair: { to: 480 } } },
+  {
+    name: "Rückruf des Arztes",
+    other: 9000,
+    value: 16_200,
+    limits: { good: { to: 7200 }, fair: { to: 14_400 } },
+  },
+];
+
+/** Parts held against their drawing: written to a tenth, two of them are only just past a limit. */
+export const parts: WithinLimitsItem[] = [
+  { name: "Welle", other: 25.04, value: 25.104, limits: { good: { from: 24.9, to: 25.1 } } },
+  { name: "Nut", other: 4.02, value: 4.1, limits: { good: { from: 3.9, to: 4.1 } } },
+  { name: "Platte", other: 7.896, value: 7.93, limits: { good: { from: 7.9, to: 8.1 } } },
+  { name: "Bohrung", other: 14.3, value: 14.21, limits: { good: { from: 13.9, to: 14.1 } } },
+];
+
+export const millimetres = { style: "unit", unit: "millimeter", maximumFractionDigits: 1 } as const;
