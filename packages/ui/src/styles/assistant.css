@@ -2,6 +2,70 @@
  * The assistant's parts where CSS says more than a class list could: the key „Neueste“, the
  * layout of a prompt, and its send key that becomes stop.
  */
+
+/*
+ * What has given way in a prompt's row, for the class lists of its parts: `prompt-names:sr-only`.
+ * The row is measured (fit-row.ts) and says so in `data-gone`, in the order these stand in. Where
+ * nothing has measured it (the server's page under a policy that blocks its script), it goes by the
+ * prompt's own width in a few steps, until React is there: a floor, not the same row.
+ */
+@custom-variant prompt-label {
+  :where([data-gone~="label"]) & {
+    @slot;
+  }
+  @container prompt (max-width: 40rem) {
+    :where([data-slot="prompt-input-actions"]:not([data-gone])) & {
+      @slot;
+    }
+  }
+}
+@custom-variant prompt-names {
+  :where([data-gone~="names"]) & {
+    @slot;
+  }
+  @container prompt (max-width: 40rem) {
+    :where([data-slot="prompt-input-actions"]:not([data-gone])) & {
+      @slot;
+    }
+  }
+}
+@custom-variant prompt-tight {
+  :where([data-gone~="tight"]) & {
+    @slot;
+  }
+  @container prompt (max-width: 40rem) {
+    :where([data-slot="prompt-input-actions"]:not([data-gone])) & {
+      @slot;
+    }
+  }
+}
+@custom-variant prompt-chips {
+  :where([data-gone~="chips"]) & {
+    @slot;
+  }
+  @container prompt (max-width: 32rem) {
+    :where([data-slot="prompt-input-actions"]:not([data-gone])) & {
+      @slot;
+    }
+  }
+}
+/* The outline before the settings: gone, until it stands for their words. */
+@custom-variant prompt-picture {
+  :where([data-gone~="picture"]:not([data-gone~="part-1"])) & {
+    @slot;
+  }
+  @container prompt (max-width: 32rem) {
+    :where([data-slot="prompt-input-actions"]:not([data-gone])) & {
+      @slot;
+    }
+  }
+}
+/* No word of the settings is left. */
+@custom-variant prompt-wordless (:where([data-gone~="part-1"]) &);
+@custom-variant prompt-least (:where([data-gone~="least"]) &);
+/* While the row is being measured. */
+@custom-variant prompt-fitting (:where([data-fitting]) &);
+
 @layer components {
   /*
    * A prompt is a grid inside its field: the files, the text, and a row of keys with send at
@@ -26,50 +90,59 @@
   }
 
   /*
-   * The note before send is one line tall and shows its last line. Its words and its figure stand
-   * side by side where both fit; where they do not, the figure wraps under the words and the words
-   * are out of sight, whole, never cut in two.
-   *
-   * What gives way first shrinks by so much more than what comes after it (the note, then the chips
-   * by `shrink-[100000]`, then the model's name by 1) that the rest does not lose the fraction of a
-   * pixel that already costs a name its last letters.
+   * What has given way in the row (the variants above), beside what the parts say in their own
+   * class lists. Whatever is not seen is still read, except the chips: the + key counts them and
+   * its menu lists them.
    */
   [data-slot="prompt-input-note"] {
     display: flex;
-    flex: 0 1000000000 auto;
-    flex-wrap: wrap;
-    align-content: flex-end;
+    flex: none;
     align-items: baseline;
-    justify-content: flex-end;
     column-gap: 0.25rem;
-    height: 1lh;
-    min-width: min-content;
     margin-inline-start: auto;
     padding-inline: 0.25rem;
-    overflow: clip;
-  }
-  /* On a phone every pixel goes to the model's name. */
-  @container prompt (max-width: 27rem) {
-    [data-slot="prompt-input-actions"] {
-      gap: 0.25rem;
-    }
-  }
-  /* Out of sight the words may break anywhere, so they hold no room; in sight they are one line. */
-  [data-slot="prompt-input-note-label"] {
-    white-space: normal;
-    word-break: break-all;
-  }
-  /* The figure is never cut: its own width is the least the note can have. */
-  [data-slot="prompt-input-note-figure"] {
-    flex: none;
-    width: max-content;
   }
   [data-slot="prompt-input-note"] ~ [data-slot="prompt-input-submit"] {
     margin-inline-start: 0;
   }
-  /* In a narrow prompt the words are only read: they would hold the note as wide as they are. */
+  [data-gone~="part-1"] [data-part="1"],
+  [data-gone~="part-2"] [data-part="2"],
+  [data-gone~="part-3"] [data-part="3"],
+  [data-gone~="part-4"] [data-part="4"],
+  [data-gone~="part-5"] [data-part="5"],
+  [data-gone~="part-6"] [data-part="6"],
+  [data-gone~="name"] [data-slot="select-value-pictures"] + * {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-gone~="tight"] {
+    gap: 0.25rem;
+  }
+  [data-gone~="least"] {
+    gap: 0.125rem;
+  }
+  [data-gone~="least"] [data-slot="prompt-input-note"] {
+    padding-inline: 0.125rem;
+  }
+  /* While it is measured the row is as wide as what is in it, and the model's name counts as its
+     picture and a few letters. */
+  [data-slot="prompt-input-actions"][data-fitting] {
+    width: max-content;
+  }
+  [data-fitting][data-gone~="cut"] [data-slot="select-value"] {
+    max-width: 4.5rem;
+  }
+  /* The parts and the gap where no script has measured the row, as the variants say. */
   @container prompt (max-width: 40rem) {
-    [data-slot="prompt-input-note-label"] {
+    [data-slot="prompt-input-actions"]:not([data-gone]) {
+      gap: 0.25rem;
+    }
+  }
+  @container prompt (max-width: 24rem) {
+    [data-slot="prompt-input-actions"]:not([data-gone]) [data-part]:not([data-part="1"]) {
       position: absolute;
       width: 1px;
       height: 1px;
