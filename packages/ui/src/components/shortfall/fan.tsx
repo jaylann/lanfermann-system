@@ -1,7 +1,8 @@
 "use client";
 
+import { mergeProps } from "@base-ui/react/merge-props";
 import { Toggle } from "@base-ui/react/toggle";
-import type { ComponentProps, CSSProperties } from "react";
+import { type ComponentProps, type CSSProperties, useMemo } from "react";
 
 import { fixed } from "@/internal/chart/fixed";
 import type { PlotScale } from "@/internal/chart/plot-aside";
@@ -13,6 +14,7 @@ import {
   APART,
   BAR,
   type Branch,
+  byTier,
   CHIP,
   CUT,
   isAhead,
@@ -27,27 +29,19 @@ import {
   type Step,
   TIERS,
 } from "./gap";
-import {
-  band,
-  bends,
-  bentOf,
-  beside,
-  css,
-  type Edge,
-  loose,
-  type Place,
-  px,
-  stretch,
-  type Way,
-} from "./shapes";
+import { useKey } from "./keys";
+import { bends, bentOf, loose, type Place, px, stretch, type Way } from "./shapes";
 import { StepList } from "./step-list";
+import { type Look, type Shared, shared, spanOf, tiered, variants } from "./tiers";
 import {
   Amount,
+  boundOf,
   Brings,
   Ends,
   Figure,
   GoalMark,
   GoalName,
+  idOf,
   isDrawn,
   levelAt,
   litPaint,
@@ -58,6 +52,7 @@ import {
   moreOf,
   moves,
   quietPaint,
+  ReadsWithin,
   restLine,
   RestText,
   saysMissing,
@@ -87,7 +82,7 @@ const REACH = { wide: 40, narrow: 18, along: 32 } as const;
 const THREAD = 1.5;
 /** The least of a band that is lit where picked steps are a small part of those behind its chip. */
 const SEEN = 2;
-/** How far a band runs on under its chip, whose round would else leave its corners open. */
+/** How far a band runs on under its chip, whose round would else leave its corners open (`shortfall.css`). */
 const PAST = 12;
 
 /** How wide the chips are: as the longest text among them needs. */
@@ -127,25 +122,7 @@ function BranchChip({ view, branch }: { view: View; branch: Branch }) {
   const over = { ...useReadsOver(branch), ...useReadsFocus(branch) };
   useReadToTheEnd(branch.key);
   const lit = picked.length > 0;
-  const only = steps[0]!;
-  if (kind === "one") {
-    return (
-      <Toggle
-        data-slot="shortfall-chip"
-        pressed={lit}
-        onPressedChange={() => view.toggle(only.key)}
-        aria-label={`${only.name}, ${spoken(view, steps)}`}
-        render={<Chip lit={lit} />}
-        {...over}
-      >
-        {only.value === null ? (
-          <i className="font-normal">{words.unknown}</i>
-        ) : (
-          <Amount view={view} value={only.value} far />
-        )}
-      </Toggle>
-    );
-  }
+  if (kind === "one") return <StepChip view={view} step={steps[0]!} lit={lit} over={over} />;
   return (
     <StepList
       view={view}
@@ -175,24 +152,81 @@ function BranchChip({ view, branch }: { view: View; branch: Branch }) {
   );
 }
 
-/** A branch as it is drawn: its stretch of the bar, and its band. */
+/** The chip of a single step. Its name is its content: a label could not say what language a step is in. */
+function StepChip({
+  view,
+  step,
+  lit,
+  over,
+}: {
+  view: View;
+  step: Step;
+  lit: boolean;
+  /** What reads it. */
+  over: ReturnType<typeof useReadsOver> & ReturnType<typeof useReadsFocus>;
+}) {
+  const steps = useMemo(() => [step], [step]);
+  const { ref, ...keepsFocus } = useKey(steps);
+  return (
+    <Toggle
+      ref={ref}
+      data-slot="shortfall-chip"
+      pressed={lit}
+      onPressedChange={() => view.toggle(step.key)}
+      render={<Chip lit={lit} />}
+      {...mergeProps<typeof Toggle>(over, keepsFocus)}
+    >
+      <span className="sr-only">
+        <span lang={step.lang}>{step.name}</span>
+        {`, ${view.masked ? "" : boundOf(view, steps)}`}
+      </span>
+      {step.value === null ? (
+        <i className="font-normal">{view.words.unknown}</i>
+      ) : (
+        <Amount view={view} value={step.value} far />
+      )}
+    </Toggle>
+  );
+}
+
+/** A stretch of the bar, or a band: all of it, and the part that is lit where only some of its steps are. */
+type Parts = { whole: Look; lit: Look };
+
+/** A branch as it is drawn in one layout: its stretch of the bar, and its band. */
 type Drawn = {
   branch: Branch;
-  from: Place;
-  to: Place;
-  /** How far its lit part reaches, from its start. */
-  lit: Place;
-  /** The least it is wide, so what brings anything is seen. */
-  least: number;
-  /**
-   * The edges of its band, and of the part of it that is lit where only some of its steps are. A branch
-   * nobody can size has no band, but a line (`thread`).
-   */
-  edges: readonly [Edge, Edge];
-  litEdges: readonly [Edge, Edge];
+  /** Cut out by `shortfall-stretch`. */
+  piece: Parts;
+  /** Cut out by `shortfall-band`; a branch nobody can size has none, but a line (`thread`). */
+  band: Parts;
   /** Where the line of a branch nobody can size runs: from the bar to its chip, and how late it bends. */
   thread: { bar: Place; chip: number; late: number };
 };
+
+/** The edges of a band at its chip, and how much later than halfway each of them bends. */
+const toChip = (near: string, far: string, late: number, later: number): Look => ({
+  "--near": near,
+  "--far": far,
+  "--late": `${fixed(late)}px`,
+  "--later": `${fixed(later)}px`,
+});
+
+/**
+ * The branches of the layouts there are, each once, whatever steps it has in them. They stand in the
+ * page as in every layout: the steps in their order, those that share a chip, and those nobody can size.
+ * So none changes its place there when the data does: one that did would jump, and not move on.
+ */
+const inLayouts = <Item extends { branch: Branch }>(layouts: readonly (readonly Item[])[]) =>
+  [
+    (branch: Branch) => isSized(branch) && branch.kind === "one",
+    (branch: Branch) => isSized(branch) && branch.kind !== "one",
+    (branch: Branch) => !isSized(branch),
+  ].flatMap((keep) =>
+    shared(
+      layouts.map((layout) => layout.filter(({ branch }) => keep(branch))),
+      ({ branch: { key } }) => ({ id: key, name: key }),
+    ),
+  );
 
 /**
  * How much of a branch is lit: all of a picked step, and in the rest what its picked ones bring, but
@@ -203,26 +237,44 @@ function partOf({ kind, from, to, lit, picked }: Branch, width: number): number 
   return lit > 0 ? Math.min(1, Math.max(lit / (to - from), SEEN / width)) : 0;
 }
 
+/** Whether some of the steps behind one chip are picked, and bring something. */
+const isPartLit = ({ kind, lit }: Branch) => kind === "rest" && lit > 0;
+
 const layer = "pointer-events-none absolute inset-0";
 
 type BandsProps = {
   view: View;
-  drawn: readonly Drawn[];
+  /** What is drawn in each layout. */
+  layouts: readonly (readonly Drawn[])[];
   /** How far the bands run, in px. */
   reach: number;
   way: Way;
 };
 
+type BandProps = Omit<BandsProps, "layouts"> & { drawn: Omit<Shared<Drawn>, "key"> };
+
 /** The bands, in a box from under the bar's edge to under the chips. */
-function Bands({ drawn, ...props }: BandsProps) {
-  return drawn.map((one) => {
-    const { branch, thread } = one;
-    if (isDrawn(branch.steps)) return <Band key={branch.key} drawn={one} {...props} />;
-    if (isSized(branch)) return null;
-    // It cannot be moved to another place, so a new line comes in where it has to be.
-    const place = `${branch.key} ${thread.bar.share} ${thread.bar.px} ${thread.chip}`;
-    return <Thread key={place} drawn={one} {...props} />;
-  });
+function Bands({ layouts, ...props }: BandsProps) {
+  const only = (keep: (branch: Branch) => boolean) =>
+    layouts.map((drawn) => drawn.filter(({ branch }) => keep(branch)));
+  const threads = shared(
+    only((branch) => !isSized(branch)),
+    ({ branch, thread: { bar, chip, late } }) => {
+      // It cannot be moved to another place, so a new line comes in where it has to be.
+      const place = `${branch.key} ${bar.share} ${bar.px} ${chip}`;
+      return { id: `${place} ${Math.round(late)}`, name: place };
+    },
+  );
+  return (
+    <>
+      {inLayouts(only(({ steps }) => isDrawn(steps))).map(({ key, ...band }) => (
+        <Band key={key} drawn={band} {...props} />
+      ))}
+      {threads.map(({ key, ...thread }) => (
+        <Thread key={key} drawn={thread} {...props} />
+      ))}
+    </>
+  );
 }
 
 /** How far a line runs on under its chip, so that no dash ends beside it. */
@@ -233,16 +285,13 @@ const UNDER_CHIP = 4;
  * its place on the bar to its chip, which only CSS knows; so it is drawn to both sides, and the one
  * that would run the other way has no width.
  */
-function Thread({
-  view,
-  drawn: {
-    branch,
-    thread: { bar, chip, late },
-  },
-  reach,
-  way,
-}: Omit<BandsProps, "drawn"> & { drawn: Drawn }) {
-  const entrance = useEntrance(view);
+function Thread({ view, drawn, reach, way }: BandProps) {
+  const { branch, thread } = drawn.item;
+  const { bar, chip } = thread;
+  // To the pixel, so that the widths it bends the same at share it.
+  const late = Math.round(thread.late);
+  const place = tiered(drawn.at.map((at) => at && {}));
+  const entrance = useEntrance(view, place["data-tiers"]);
   const on = branch.picked.length > 0;
   const read = useReading(view)?.key === branch.key;
   const [out, back] = [fixed(reach * 0.55 + late), fixed(reach * 0.45 + late)];
@@ -295,10 +344,10 @@ function Thread({
     </span>
   );
   return (
-    <>
+    <span className="shortfall-tiered contents" {...place}>
       {draw(0, 100, loose(bar), `${fixed(chip)}px - ${loose(bar)}`)}
       {draw(100, 0, `${fixed(chip)}px`, `${loose(bar)} - ${fixed(chip)}px`)}
-    </>
+    </span>
   );
 }
 
@@ -314,41 +363,36 @@ const bandPaint = (lit: boolean, read: boolean) =>
  * From a stretch of the bar to its chip. The steps behind one chip have one band, of which only the part
  * of the picked ones is lit, along the edge where their stretch begins.
  */
-function Band({
-  view,
-  drawn: { branch, edges, litEdges },
-  reach,
-  way,
-}: Omit<BandsProps, "drawn"> & { drawn: Drawn }) {
-  const entrance = useEntrance(view);
-  const shape = ([first, second]: readonly [Edge, Edge]) => {
-    const { bent, straight } = band(first, second, { reach: reach + 1, past: PAST, way });
-    return { "--bent": bent, "--straight": straight } as CSSProperties;
-  };
-  const on = branch.picked.length > 0;
+function Band({ view, drawn: { item, at }, way }: BandProps) {
+  const { branch } = item;
+  const look = tiered(at.map((drawn) => drawn?.band.whole));
+  const entrance = useEntrance(view, look["data-tiers"]);
+  const cut = cn(
+    layer,
+    "shortfall-tiered shortfall-band",
+    way === "along" ? "shortfall-band-along" : "shortfall-band-up",
+    moves,
+  );
   const read = useReading(view)?.key === branch.key;
-  const whole = branch.kind === "one" && on;
+  const whole = branch.kind === "one" && branch.picked.length > 0;
+  const lit = at.map((drawn) => (drawn && isPartLit(drawn.branch) ? drawn.band.lit : undefined));
   return (
     <>
       <span
         data-slot="shortfall-band"
         data-lit={whole || undefined}
-        className={cn(
-          layer,
-          "pointer-events-auto shortfall-band",
-          moves,
-          entrance,
-          bandPaint(whole, read),
-        )}
-        style={shape(edges)}
+        className={cn(cut, "pointer-events-auto", entrance, bandPaint(whole, read))}
+        {...look}
         {...useReadsOver(branch)}
-      />
-      {branch.kind === "rest" && on && branch.lit > 0 && (
+      >
+        <ReadsWithin at={at.map((drawn) => drawn?.branch)} />
+      </span>
+      {lit.some(Boolean) && (
         <span
           data-slot="shortfall-band"
           data-lit=""
-          className={cn(layer, "shortfall-band", moves, bandPaint(true, read))}
-          style={shape(litEdges)}
+          className={cn(cut, bandPaint(true, read))}
+          {...tiered(lit)}
         />
       )}
     </>
@@ -361,31 +405,43 @@ function Band({
  */
 function PlacedChip({
   view,
-  branch,
+  chip: { at },
   width,
-  at: [x, y],
+  top,
 }: {
   view: View;
-  branch: Branch;
+  /** Its branch in each layout, and how far from the left it stands, in px. */
+  chip: Omit<Shared<{ branch: Branch; x: number }>, "key">;
   width: number;
-  /** Its upper left corner, in px. */
-  at: readonly [x: number, y: number];
+  top: number;
 }) {
+  // Behind „3 weitere“ and „7 weitere“ are others, so these are two keys at one place.
+  const behind = variants(at, ({ branch }) => idOf(branch.steps));
+  const { style, ...tiers } = tiered(at.map((place) => place && { "--x": `${place.x}px` }));
   return (
     <span
       className={cn(
-        "group/chip pointer-events-auto absolute top-0 left-0",
+        "group/chip pointer-events-auto absolute top-0 left-0 shortfall-tiered",
         travels,
-        useEntrance(view),
+        useEntrance(view, tiers["data-tiers"]),
       )}
-      style={{ width, translate: `${x}px ${y}px` }}
+      {...tiers}
+      style={{ ...style, width, translate: `var(--x) ${top}px` }}
     >
       <span
         aria-hidden
         // It gives way with the chip when that is pressed, or the band would end beside it.
         className="absolute -inset-px rounded-full bg-(--surface-below) transition-[scale] spring-seat motion-safe:group-active/chip:scale-94 motion-safe:group-active/chip:spring-snap forced-colors:hidden"
       />
-      <BranchChip view={view} branch={branch} />
+      {behind.map(({ key, item: { branch }, at: where }) => (
+        <span
+          key={key}
+          className="shortfall-tiered contents"
+          {...tiered(where.map((place) => place && {}))}
+        >
+          <BranchChip view={view} branch={branch} />
+        </span>
+      ))}
     </span>
   );
 }
@@ -394,71 +450,103 @@ function PlacedChip({
  * The pieces of the bar, each cut out of a box as large as all of it, over the open stretch. What
  * parts one from the next is a cut of the ground at its end, so while pieces move there is no hole.
  *
- * What is kept when the data changes is the places, not the steps, and one more place without a size
- * closes the pile (`end`): a piece that is new grows out of the pile's end, and one that is gone
- * closes there, instead of standing apart from the others while these move.
+ * What is kept when the data changes, and from width to width, is the places, not the steps, and one
+ * more place without a size closes the pile (`end`): a piece that is new grows out of the pile's end,
+ * and one that is gone closes there, instead of standing apart from the others while these move.
  */
 function Pieces({
   view,
-  drawn,
-  end,
+  layouts,
+  ends,
   way,
 }: {
   view: View;
-  drawn: readonly Drawn[];
-  end: Place;
+  layouts: readonly (readonly Drawn[])[];
+  /** Where the pile ends in each layout. */
+  ends: readonly Place[];
   way: Way;
 }) {
-  const places = drawn.filter(({ branch }) => isDrawn(branch.steps));
-  const last = { branch: nothing, from: end, to: end, lit: end, least: 0 };
-  return [...places, last].map((place, index) => (
-    <Piece key={index} view={view} place={place} way={way} />
+  const places = layouts.map((drawn, tier) => {
+    const end = spanOf(ends[tier]!, ends[tier]!);
+    return [
+      ...drawn.filter(({ branch }) => isDrawn(branch.steps)),
+      { branch: nothing, piece: { whole: end, lit: end } },
+    ];
+  });
+  return Array.from({ length: Math.max(...places.map(({ length }) => length)) }, (_, place) => (
+    <Piece key={place} view={view} at={places.map((layout) => layout[place])} way={way} />
   ));
 }
 
 /** What stands at the pile's end: a place without a step. */
 const nothing: Branch = { key: "", kind: "one", steps: [], picked: [], from: 0, to: 0, lit: 0 };
 
-function Piece({
+type PieceAt = Pick<Drawn, "branch" | "piece">;
+
+/** A place on the bar: its outline is one, and in it lies the paint of the steps it stands for. */
+function Piece({ view, at, way }: { view: View; at: readonly (PieceAt | undefined)[]; way: Way }) {
+  const cut = way === "along" ? "shortfall-stretch-along" : "shortfall-stretch-up";
+  const paints = variants(
+    at.map((drawn) => (drawn?.branch === nothing ? undefined : drawn)),
+    ({ branch }) => `${branch.kind} ${idOf(branch.steps)}`,
+  );
+  return (
+    <span
+      className="shortfall-tiered contents"
+      {...tiered(
+        at.map(
+          (drawn) =>
+            drawn && {
+              ...drawn.piece.whole,
+              "--cut": `${drawn.branch === nothing ? 0 : CUT[way]}px`,
+            },
+        ),
+      )}
+    >
+      <span className={cn(layer, cut, moves, "bg-(--surface-below) forced-colors:bg-[Canvas]")} />
+      <span className={cn(layer, cut, moves, "[--cut:0px]")}>
+        {paints.map(({ key, ...paint }) => (
+          <Paint key={key} view={view} paint={paint} cut={cut} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/** The paint of a piece: lit where its step is picked, and in the rest the part of its picked ones. */
+function Paint({
   view,
-  place: { branch, from, to, lit, least },
-  way,
+  paint: { item, at },
+  cut,
 }: {
   view: View;
-  place: Pick<Drawn, "branch" | "from" | "to" | "lit" | "least">;
-  way: Way;
+  paint: Omit<Shared<PieceAt>, "key">;
+  cut: string;
 }) {
-  const on = branch.picked.length > 0;
-  const whole = branch.kind === "one" && on;
+  const { branch } = item;
+  const whole = branch.kind === "one" && branch.picked.length > 0;
   const read = useReading(view)?.key === branch.key;
-  const some = branch !== nothing;
-  const cut = some ? CUT[way] : 0;
   return (
     <>
       <span
-        className={cn(layer, moves, "bg-(--surface-below) forced-colors:bg-[Canvas]")}
-        style={{
-          clipPath: stretch(from, { ...to, px: to.px + cut }, way, { least: least + cut }),
-        }}
-      />
-      <span
-        data-slot={some ? "shortfall-piece" : undefined}
+        data-slot="shortfall-piece"
         data-lit={whole || undefined}
         className={cn(
           layer,
-          "pointer-events-auto",
+          "pointer-events-auto shortfall-tiered",
           moves,
           whole ? litPaint : quietPaint(read, "bg-line"),
         )}
-        style={{ clipPath: stretch(from, to, way, { least }) }}
+        {...tiered(at.map((drawn) => drawn && {}))}
         {...useReadsOver(branch)}
       />
-      {branch.kind === "rest" && on && branch.lit > 0 && (
+      {isPartLit(branch) && (
         <span
           data-slot="shortfall-piece"
           data-lit=""
-          className={cn(layer, moves, litPaint)}
-          style={{ clipPath: stretch(from, lit, way, { least: SEEN }) }}
+          className={cn(layer, "shortfall-tiered", cut, moves, litPaint)}
+          // Whatever cut the place has: it ends in the middle of a piece.
+          {...tiered(at.map((drawn) => drawn && { ...drawn.piece.lit, "--cut": "0px" }))}
         />
       )}
     </>
@@ -521,13 +609,16 @@ function ChipName({ view, branch, near }: { view: View; branch: Branch; near: bo
     );
   if (named.length === 1)
     return (
-      <span className={cn("text-pretty", near ? "line-clamp-2" : "line-clamp-3")}>
+      <span
+        lang={named[0]!.lang}
+        className={cn("text-pretty", near ? "line-clamp-2" : "line-clamp-3")}
+      >
         {named[0]!.name}
       </span>
     );
   if (named.length === 2 && named.every(({ name }) => textWidth(name, TYPE.xs) <= NAMES - 8))
-    return named.map(({ key, name }) => (
-      <span key={key} className="block truncate">
+    return named.map(({ key, name, lang }) => (
+      <span key={key} lang={lang} className="block truncate">
         {name}
       </span>
     ));
@@ -607,23 +698,19 @@ export function StandingFan({
     const part = partOf(branch, foot - top);
     const bent = bentOf(part, foot - top);
     const litTop = foot - part * (foot - top);
-    const edge = (at: number, chipAt: number, lateness: number): Edge => ({
-      bar: css(px(at)),
-      chip: loose(px(chipAt)),
-      late: lateness,
-    });
-    const lower = edge(foot, meets + half, end);
+    const [near, far] = [loose(px(meets - half)), loose(px(meets + half))];
+    const lit = loose(px(meets + half - Math.max(SEEN, part * 2 * half)));
     return {
       branch,
-      from: up(foot),
-      to: up(top),
-      lit: up(litTop),
-      least: 0,
-      edges: [edge(top, meets - half, start), lower],
-      litEdges: [
-        edge(litTop, meets + half - Math.max(SEEN, part * 2 * half), end + bent * (start - end)),
-        lower,
-      ],
+      piece: { whole: spanOf(up(foot), up(top)), lit: spanOf(up(foot), up(litTop), SEEN) },
+      // Its upper edge first: a lit part lies at the lower one, where the stretch begins.
+      band: {
+        whole: { ...spanOf(px(top), px(foot)), ...toChip(near, far, start, end) },
+        lit: {
+          ...spanOf(px(litTop), px(foot)),
+          ...toChip(lit, far, end + bent * (start - end), end),
+        },
+      },
       thread: { bar: px(rim - THREAD / 2), chip: meets, late: (start + end) / 2 },
     };
   });
@@ -633,9 +720,15 @@ export function StandingFan({
       <div
         aria-hidden
         className="absolute inset-y-0"
-        style={{ left: BAR.up - 1, width: reach + 1 + PAST }}
+        style={
+          {
+            left: BAR.up - 1,
+            width: reach + 1 + PAST,
+            "--reach": `${reach + 1}px`,
+          } as CSSProperties
+        }
       >
-        <Bands view={view} drawn={drawn} reach={reach} way="up" />
+        <Bands view={view} layouts={[drawn]} reach={reach} way="up" />
       </div>
       <div
         aria-hidden
@@ -659,7 +752,7 @@ export function StandingFan({
           className="absolute inset-x-0 hidden h-px bg-[GrayText] forced-colors:block"
           style={{ bottom: height - fan.foot }}
         />
-        <Pieces view={view} drawn={drawn} end={up(rim)} way="up" />
+        <Pieces view={view} layouts={[drawn]} ends={[up(rim)]} way="up" />
       </div>
       <GoalMark y={fan.goal} width={BAR.up + 6} />
       {says("rest") && (
@@ -694,15 +787,18 @@ export function StandingFan({
           { "--touch-target-size": `${narrow ? 44 : 2 * PITCH.wide - CHIP}px` } as CSSProperties
         }
       >
-        {fan.placed.map((branch) => (
-          <PlacedChip
-            key={branch.key}
-            view={view}
-            branch={branch}
-            width={chip}
-            at={[chips, branch.centre - CHIP / 2]}
-          />
-        ))}
+        {fan.placed.map((branch) => {
+          const place = { branch, x: chips };
+          return (
+            <PlacedChip
+              key={branch.key}
+              view={view}
+              chip={{ item: place, at: [place] }}
+              width={chip}
+              top={branch.centre - CHIP / 2}
+            />
+          );
+        })}
       </div>
       {!narrow && (
         <>
@@ -765,7 +861,9 @@ function Named({ view, sum, className }: { view: View; sum: boolean; className?:
       {shown.map((step) => (
         <span key={step.key} className="flex items-baseline gap-2">
           <Swatch steps={[step]} own={own} />
-          <span className="min-w-0 text-pretty">{step.name}</span>
+          <span lang={step.lang} className="min-w-0 text-pretty">
+            {step.name}
+          </span>
         </span>
       ))}
       {counted && (
@@ -808,8 +906,7 @@ export function LyingFan({ view }: { view: View }) {
   const { gap, steps, picked } = view;
   const chip = chipWidth(view, 72);
   const missing = 20 + missingWidth(view);
-  // One layout for every width step: they differ anyway, and so none changes its place with new data.
-  return TIERS.map((width, tier) => {
+  const rows = TIERS.map((width) => {
     // All that is missing stands under the goal's mark, after the chips, where that costs them little:
     // no step loses its own chip for it while all have one.
     const most = lyingFan(gap, steps, picked, width, chip);
@@ -819,29 +916,25 @@ export function LyingFan({ view }: { view: View }) {
       fewer.length * (chip + APART) - APART + missing <= width &&
       (fewer.length === most.length ||
         (fewer.length >= CHIPS_BESIDE && most.some(({ kind }) => kind === "rest")));
+    return { goal, branches: goal ? fewer : most };
+  });
+  const words = byTier((width, tier) => {
     // The figure beside the names, so it keeps its place whatever is picked, or else on its own line.
     const room = width - 20 - NAMES_BESIDE;
-    const first = restLine(view, room, !goal);
+    const all = !rows[tier]!.goal;
+    const first = restLine(view, room, all);
     const beside = first !== undefined && first.split === undefined && first.wide <= room;
-    const line = beside ? first : restLine(view, width, !goal);
-    return (
-      <div
-        key={width}
-        data-slot="shortfall-fan"
-        data-tiers={tier}
-        className="shortfall-tiers flex-col gap-2.5"
-      >
-        <LyingBar
-          view={view}
-          branches={goal ? fewer : most}
-          chip={chip}
-          width={middleOf(tier)}
-          narrowest={width}
-          goal={goal}
-        />
+    return { beside, line: beside ? first : restLine(view, width, all) };
+  });
+  return (
+    <div data-slot="shortfall-fan" className="flex flex-col gap-2.5">
+      <LyingBar view={view} rows={rows} chip={chip} />
+      {words.map(({ tiers, layout: { beside, line } }, index) => (
         <div
+          key={index}
+          data-tiers={tiers}
           className={cn(
-            "flex items-baseline justify-end gap-x-5 gap-y-1 text-sm",
+            "shortfall-tiered flex items-baseline justify-end gap-x-5 gap-y-1 text-sm",
             !beside && "flex-wrap",
           )}
         >
@@ -852,38 +945,94 @@ export function LyingFan({ view }: { view: View }) {
             </div>
           )}
         </div>
-      </div>
-    );
-  });
+      ))}
+    </div>
+  );
 }
 
-function LyingBar({
-  view,
-  branches,
-  chip,
-  width,
-  narrowest,
-  goal,
-}: {
-  view: View;
-  branches: readonly Branch[];
-  chip: number;
-  /** About how wide the bar is, for the bends of the bands and for the least of the open rest. */
-  width: number;
-  /** How wide it is at least, for what must not be covered. */
-  narrowest: number;
-  /** Whether all that is missing stands under the goal's mark. */
-  goal: boolean;
-}) {
+/** What the chips of a layout stand for, and whether all that is missing stands under the goal's mark. */
+type Row = { branches: readonly Branch[]; goal: boolean };
+
+function LyingBar({ view, rows, chip }: { view: View; rows: readonly Row[]; chip: number }) {
   const { gap } = view;
   const whole = Math.max(gap.missing, gap.total) || 1;
   const pitch = chip + APART;
-  const wide = (amount: number) => (amount / whole) * width;
+  const layouts = rows.map(({ branches }, tier) =>
+    drawLying(view, branches, { tier, whole, chip }),
+  );
+  const chips = inLayouts(
+    rows.map(({ branches }) => branches.map((branch, index) => ({ branch, x: index * pitch }))),
+  );
+  return (
+    <div
+      className="relative"
+      style={{ height: chips.length > 0 ? BAR.along + REACH.along + CHIP : BAR.along }}
+    >
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0"
+        style={{ top: BAR.along - 1, "--reach": `${REACH.along + 1}px` } as CSSProperties}
+      >
+        <Bands
+          view={view}
+          layouts={layouts.map(({ drawn }) => drawn)}
+          reach={REACH.along}
+          way="along"
+        />
+      </div>
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 overflow-hidden rounded-[2px]"
+        style={{ height: BAR.along }}
+      >
+        {(gap.state === "open" || gap.total === 0) && <span className={cn(layer, moves, trough)} />}
+        <Pieces
+          view={view}
+          layouts={layouts.map(({ drawn }) => drawn)}
+          ends={layouts.map(({ end }) => end)}
+          way="along"
+        />
+      </div>
+      {/* A goal that lies before the end is not on this bar. */}
+      {isAhead(gap) && <LyingGoalMark at={gap.missing / whole} className="-top-1 h-4" />}
+      {rows.some(({ goal }) => goal) && (
+        <div
+          // On the ground itself, whatever box of a band lies under it.
+          className="absolute right-0 bottom-0 shortfall-tiered flex items-center bg-(--surface-below) text-sm text-fg-muted"
+          {...tiered(rows.map(({ goal }) => (goal ? {} : undefined)))}
+          style={{ height: CHIP }}
+        >
+          <Missing view={view} />
+        </div>
+      )}
+      {chips.map(({ key, ...placed }) => (
+        <PlacedChip
+          key={key}
+          view={view}
+          chip={placed}
+          width={chip}
+          top={BAR.along + REACH.along}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Bar and bands of a lying fan in the boxes of one width step, and where its pile of pieces ends. */
+function drawLying(
+  { gap }: View,
+  branches: readonly Branch[],
+  { tier, whole, chip }: { tier: number; whole: number; chip: number },
+): { drawn: Drawn[]; end: Place } {
+  const pitch = chip + APART;
+  // About how wide the bar is, for the bends of the bands and for the least of the open rest.
+  const wide = (amount: number) => (amount / whole) * middleOf(tier);
   // The last piece leaves the open rest its least width.
   const last = branches.findLast((branch) => isDrawn(branch.steps));
   const taken = gap.state === "open" ? Math.max(0, OPEN.along - wide(gap.rest)) : 0;
   const least = 2;
-  const starts = pushed(branches, (amount) => (amount / whole) * narrowest, {
+  // How wide it is at least, for what must not be covered.
+  const starts = pushed(branches, (amount) => (amount / whole) * TIERS[tier]!, {
     cut: CUT.along,
     least,
   });
@@ -904,29 +1053,25 @@ function LyingBar({
     const half = `clamp(0.75px, ${fixed(((branch.to - branch.from) / whole) * 50)}%, ${chip / 2 - 12}px)`;
     const [start, end] = late[index]!;
     const part = partOf(branch, wide(branch.to - branch.from));
-    const first: Edge = { bar: css(from), chip: `calc(${centre}px - ${half})`, late: start };
+    const near = `calc(${centre}px - ${half})`;
     return {
       branch,
-      from,
-      to,
-      lit,
-      least,
-      edges: [
-        first,
-        {
-          bar: `max(${css(to)}, ${beside(from, `${least}px`)})`,
-          chip: `calc(${centre}px + ${half})`,
-          late: end,
+      piece: { whole: spanOf(from, to, least), lit: spanOf(from, lit, SEEN) },
+      band: {
+        whole: {
+          ...spanOf(from, to, least),
+          ...toChip(near, `calc(${centre}px + ${half})`, start, end),
         },
-      ],
-      litEdges: [
-        first,
-        {
-          bar: `max(${css(lit)}, ${beside(from, `${SEEN}px`)})`,
-          chip: `calc(${centre}px - ${half} + max(${SEEN}px, ${fixed(2 * part)} * ${half}))`,
-          late: start + bentOf(part, wide(branch.to - branch.from)) * (end - start),
+        lit: {
+          ...spanOf(from, lit, SEEN),
+          ...toChip(
+            near,
+            `calc(${centre}px - ${half} + max(${SEEN}px, ${fixed(2 * part)} * ${half}))`,
+            start,
+            start + bentOf(part, wide(branch.to - branch.from)) * (end - start),
+          ),
         },
-      ],
+      },
       thread: {
         bar: { ...to, px: THREAD / 2 },
         chip: index * pitch + chip / 2,
@@ -934,47 +1079,5 @@ function LyingBar({
       },
     };
   });
-  return (
-    <div
-      className="relative"
-      style={{ height: branches.length > 0 ? BAR.along + REACH.along + CHIP : BAR.along }}
-    >
-      <div aria-hidden className="absolute inset-x-0 bottom-0" style={{ top: BAR.along - 1 }}>
-        <Bands view={view} drawn={drawn} reach={REACH.along} way="along" />
-      </div>
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 overflow-hidden rounded-[2px]"
-        style={{ height: BAR.along }}
-      >
-        {(gap.state === "open" || gap.total === 0) && <span className={cn(layer, moves, trough)} />}
-        <Pieces
-          view={view}
-          drawn={drawn}
-          end={{ share: (last?.to ?? 0) / whole, px: last ? -taken : 0 }}
-          way="along"
-        />
-      </div>
-      {/* A goal that lies before the end is not on this bar. */}
-      {isAhead(gap) && <LyingGoalMark at={gap.missing / whole} className="-top-1 h-4" />}
-      {goal && (
-        <div
-          // On the ground itself, whatever box of a band lies under it.
-          className="absolute right-0 bottom-0 flex items-center bg-(--surface-below) text-sm text-fg-muted"
-          style={{ height: CHIP }}
-        >
-          <Missing view={view} />
-        </div>
-      )}
-      {branches.map((branch, index) => (
-        <PlacedChip
-          key={branch.key}
-          view={view}
-          branch={branch}
-          width={chip}
-          at={[index * pitch, BAR.along + REACH.along]}
-        />
-      ))}
-    </div>
-  );
+  return { drawn, end: { share: (last?.to ?? 0) / whole, px: last ? -taken : 0 } };
 }

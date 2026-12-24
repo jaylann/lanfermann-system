@@ -10,6 +10,7 @@ import {
   CHIP,
   endWith,
   gapOf,
+  isAbout,
   isAhead,
   LINE,
   lyingFan,
@@ -31,6 +32,14 @@ const none = new Set<string>();
 const studio = usual.map((step) => ({ ...step, key: step.key! }));
 
 describe("how steps and gap compare", () => {
+  it("is an estimate where a step that brings anything is one", () => {
+    const [first, second, third] = steps(40, 20, null) as [Step, Step, Step];
+    expect(isAbout([first, second])).toBe(false);
+    expect(isAbout([first, { ...second, kind: "about" }])).toBe(true);
+    expect(isAbout([first, { ...second, value: 0, kind: "about" }])).toBe(false);
+    expect(isAbout([first, { ...third, kind: "about" }])).toBe(false);
+  });
+
   it("is open, exact, over or reached", () => {
     expect(gapOf(4380, 8400, studio)).toMatchObject({
       missing: 4020,
@@ -304,9 +313,12 @@ describe("a standing measure", () => {
 describe("the width steps of a lying part", () => {
   it("are those of the stylesheet, each shown by one container query", () => {
     const css = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
-    const found = [...css.matchAll(/@container \(([^)]*)\) \{\s*&\[data-tiers~="(\d)"\]/g)].map(
-      ([, query, tier]) => [query, Number(tier)],
-    );
+    const steps = [
+      ...css.matchAll(
+        /@container \(([^)]*)\) \{([^{}]*)&\[data-tiers\]:not\(\[data-tiers~="(\d)"\]/g,
+      ),
+    ];
+    const found = steps.map(([, query, , tier]) => [query, Number(tier)]);
     const last = TIERS.length - 1;
     expect(found).toEqual(
       TIERS.map((width, tier) => [
@@ -318,6 +330,26 @@ describe("the width steps of a lying part", () => {
         tier,
       ]),
     );
+  });
+
+  it("each take their own numbers of every property a part may have", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
+    const own = [...css.matchAll(/(--[a-z]+): var\(\1-(\d)\);/g)].map(([, name, tier]) => [
+      name,
+      tier,
+    ]);
+    const names = [...new Set(own.map(([name]) => name))];
+    expect(names).toEqual([
+      "--from",
+      "--to",
+      "--cut",
+      "--near",
+      "--far",
+      "--late",
+      "--later",
+      "--x",
+    ]);
+    expect(own).toEqual(TIERS.flatMap((_, tier) => names.map((name) => [name, String(tier)])));
   });
 
   it("are each drawn once, equal ones together", () => {

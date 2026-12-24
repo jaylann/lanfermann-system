@@ -21,6 +21,24 @@ const textOf = (node: ReactNode) =>
     .replace(/<[^>]*>/g, "")
     .replace(/[\u00a0\u202f]/g, " ");
 
+/** The part at one width: without what `shortfall-tiered` takes out there. */
+function atWidth(html: string, tier: number): string {
+  let kept = "";
+  /** Of each element that is open, whether what stands in it is out. */
+  const open: boolean[] = [];
+  for (const [part, end, attributes] of html.matchAll(/<(\/?)[a-z][^\s>]*([^>]*)>|[^<]+/gi)) {
+    if (end) {
+      if (!open.pop()) kept += part;
+      continue;
+    }
+    const tiers = /data-tiers="([^"]*)"/.exec(attributes ?? "")?.[1];
+    const out = open.at(-1) === true || (tiers !== undefined && !tiers.includes(String(tier)));
+    if (!out) kept += part;
+    if (end !== undefined && !/^<(?:path|input|br)|\/>$/.test(part)) open.push(out);
+  }
+  return kept;
+}
+
 const drawings = (["fan", "measure"] as const).flatMap((variant) =>
   (["horizontal", "vertical"] as const).map((orientation) => ({ variant, orientation })),
 );
@@ -46,12 +64,67 @@ describe("a Shortfall without a browser", () => {
 
   it("names the goal at every width, and says that it is the least that stays missing", () => {
     const html = renderToStaticMarkup(<Shortfall {...month} format={euro} />);
-    const layouts = html.split('data-slot="shortfall-fan"').slice(1);
-    expect(layouts).toHaveLength(TIERS.length);
-    layouts.forEach((layout, tier) => {
-      expect(layout.match(/bis zum Ziel/g), `tier ${tier}`).toHaveLength(1);
-      if (TIERS[tier]! >= 264) expect(layout, `tier ${tier}`).toContain("fehlen mindestens");
+    TIERS.forEach((width, tier) => {
+      const layout = atWidth(html, tier);
+      expect(layout.match(/bis zum Ziel/g), `at ${width}px`).toHaveLength(1);
+      if (width >= 264) expect(layout, `at ${width}px`).toContain("fehlen mindestens");
     });
+  });
+
+  it("has every step on one chip at every width, and one drawing for all of them", () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      name: `Schritt ${index}`,
+      value: 300,
+    }));
+    const html = renderToStaticMarkup(<Shortfall {...month} steps={many} format={euro} />);
+    TIERS.forEach((width, tier) => {
+      const layout = atWidth(html, tier);
+      const chips = layout.match(/data-slot="shortfall-chip"/g)?.length ?? 0;
+      const behind = /aria-label="(\d+) weitere/.exec(layout)?.[1];
+      expect(chips + Number(behind), `at ${width}px`).toBe(12);
+      expect(layout.match(/data-slot="shortfall-more"/g), `at ${width}px`).toHaveLength(1);
+    });
+    // Ten whole drawings were 186 KB.
+    expect(html.length).toBeLessThan(60_000);
+  });
+
+  it.each(drawings)(
+    "says of an estimate about how much it is, $variant $orientation",
+    (drawing) => {
+      const [first, second, third] = steps;
+      const some = [first!, { ...second!, kind: "about" as const }, third!];
+      const said = (picked: string) =>
+        textOf(
+          <Shortfall {...month} {...drawing} steps={some} format={euro} defaultPicked={[picked]} />,
+        );
+      expect(said(second!.name)).toContain("etwa 96 €");
+      expect(said(second!.name)).not.toMatch(/bis (?:zu )?96 €/);
+      expect(said(first!.name)).toContain("bis 148 €");
+      // A sum with an estimate in it is one, and what stays missing no longer the least of it.
+      expect(said(first!.name)).toMatch(/fehlen etwa/);
+      expect(said(first!.name)).not.toContain("mindestens");
+      expect(
+        textOf(
+          <LocaleProvider locale="en">
+            <Shortfall {...month} {...drawing} steps={some} format={euro} />
+          </LocaleProvider>,
+        ),
+      ).not.toMatch(/etwa|or more|at least/);
+    },
+  );
+
+  it.each(drawings)("says what language a step's name is in, $variant $orientation", (drawing) => {
+    const [first, ...others] = steps;
+    const some = [{ ...first!, name: "Open rehearsal", lang: "en" }, ...others];
+    const html = (picked: string[]) =>
+      renderToStaticMarkup(
+        <Shortfall {...month} {...drawing} steps={some} defaultPicked={picked} format={euro} />,
+      );
+    expect(html(["Open rehearsal"])).toMatch(/<span[^>]*lang="en"[^>]*>Open rehearsal<\/span>/);
+    // Nowhere without it, not in a name that is only heard either.
+    const all = html(some.map(({ name }) => name));
+    const told = all.match(/lang="en"[^>]*>Open rehearsal/g) ?? [];
+    expect(all.match(/Open rehearsal/g)).toHaveLength(told.length);
   });
 
   it("takes its own words, one by one", () => {

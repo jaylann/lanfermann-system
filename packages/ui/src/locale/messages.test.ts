@@ -13,7 +13,7 @@ function leaves(table: object, prefix = ""): Entry[] {
 }
 
 /** Words that are made from others: these take a text and give it back changed. */
-const changesWords = /\.onePlace$/;
+const changesWords = /\.(?:onePlace|roughly)$/;
 
 /** What a leaf says: the string itself, or what its function returns for sample arguments. */
 function said({ path, value }: Entry): unknown {

@@ -435,6 +435,8 @@ const german = {
     goal: "Ziel",
     /** Before what a step brings at most: „bis 148 €“. */
     upTo: "bis",
+    /** The same before an estimate, and before a sum with one in it: „etwa 40 €“. */
+    about: "etwa",
     /** In the place of a value nobody knows, and after how many of them there are. */
     unknown: "unbekannt",
     /** Between what the known steps bring and how many are unknown: „bis 288 € und 2 unbekannt“. */
@@ -471,6 +473,8 @@ const german = {
     ofPlaces: (count: number): string => (count === 1 ? "Platz" : "Plätzen"),
     /** Words around what stays missing (`missingAll` and its kin) where that is one place: „1 Platz fehlt“. */
     onePlace: (words: string): string => words.replace("fehlen", "fehlt"),
+    /** The same words where a step brings about its amount: what stays missing is then no least. */
+    roughly: (words: string): string => words.replace("mindestens", "etwa"),
     /**
      * Around what stays missing with every step: under the figure, the same in a narrow column, and
      * before it in a line, in full, and in two shorter forms for a line that is as long as the gap. A
@@ -1750,6 +1754,7 @@ export const en: Messages = {
   shortfall: {
     goal: "Goal",
     upTo: "up to",
+    about: "about",
     unknown: "unknown",
     and: "and",
     step: "step",
@@ -1771,6 +1776,7 @@ export const en: Messages = {
     places: (count) => (count === 1 ? "place" : "places"),
     ofPlaces: (count) => (count === 1 ? "place" : "places"),
     onePlace: (words) => words,
+    roughly: (words) => words.replace("or more", "or so").replace("at least", "about"),
     missingAll: {
       under: "or more missing, even with every step",
       brief: "missing with every step",

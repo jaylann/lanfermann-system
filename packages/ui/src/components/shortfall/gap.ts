@@ -11,12 +11,20 @@ import { share } from "@/internal/chart/scale";
 export type Step = {
   key: string;
   name: string;
-  /** What it brings at most; `null` where nobody knows. */
+  /** What it brings; `null` where nobody knows. */
   value: number | null;
+  /** Whether it brings that at most, as is taken for granted, or about that much. */
+  kind?: "most" | "about";
+  /** The language its name is in, where that is not the page's. */
+  lang?: string;
 };
 
 /** What a step fills: nothing where its value is not known, is nought or is below it. */
 export const amountOf = ({ value }: Step): number => (value === null ? 0 : Math.max(0, value));
+
+/** Whether what steps bring together is an estimate, as at least one of them is said to be. */
+export const isAbout = (steps: readonly Step[]): boolean =>
+  steps.some((step) => step.kind === "about" && amountOf(step) > 0);
 
 export const sumOf = (steps: readonly Step[]): number =>
   steps.reduce((sum, step) => sum + amountOf(step), 0);
@@ -95,6 +103,9 @@ function sorted(steps: readonly Step[], least: number): { large: Step[]; small: 
   return { large, small };
 }
 
+/** The key of the piece the small steps share that are not picked. */
+export const SMALL = "small";
+
 /**
  * The steps on top of each other from 0, the picked ones first, so what they bring reads against the
  * whole. Those smaller than `least` share one piece, the picked ones as well as the others: as slivers
@@ -110,7 +121,7 @@ export function pile(steps: readonly Step[], picked: ReadonlySet<string>, least 
     ...first.large.map((step) => ({ steps: [step], lit: true })),
     { steps: first.small, lit: true },
     ...then.large.map((step) => ({ steps: [step], lit: false })),
-    { key: "small", steps: then.small, lit: false },
+    { key: SMALL, steps: then.small, lit: false },
   ];
   let top = 0;
   return groups
@@ -493,8 +504,9 @@ export function standingMeasure(
 
 /**
  * The narrowest box of each width step a lying part is laid out for, in px. How many chips fit depends
- * on a width a server does not know, so every different layout is drawn and a container query shows the
- * one for the box (`shortfall-tiers` in `shortfall.css`, with the same steps; a test compares the two).
+ * on a width a server does not know, so all layouts are worked out and drawn as one (`tiers.ts`), of
+ * which a container query shows what is in the one for the box (`shortfall-tiered` in `shortfall.css`,
+ * with the same steps; a test compares the two).
  * Each is worked out for the narrowest box of its step, so what fits there always fits.
  */
 export const TIERS = [152, 208, 264, 320, 392, 472, 552, 680, 860, 1080] as const;
@@ -505,11 +517,11 @@ export const middleOf = (tier: number): number =>
 
 /** The layouts of all steps; steps that lead to the same one share it (`tiers`, for `data-tiers`). */
 export function byTier<Layout>(
-  layoutAt: (width: number) => Layout,
+  layoutAt: (width: number, tier: number) => Layout,
 ): { tiers: string; layout: Layout }[] {
   const found: { tiers: number[]; layout: Layout; key: string }[] = [];
   TIERS.forEach((width, tier) => {
-    const layout = layoutAt(width);
+    const layout = layoutAt(width, tier);
     const key = JSON.stringify(layout);
     const last = found.at(-1);
     if (last?.key === key) last.tiers.push(tier);

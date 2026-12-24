@@ -18,12 +18,14 @@ import {
   type Piece,
   pile,
   pushed,
+  SMALL,
   standingMeasure,
   sumOf,
   TIERS,
 } from "./gap";
 import { css, type Place, px, stretch, type Way } from "./shapes";
 import { StepList } from "./step-list";
+import { type Shared, shared, spanOf, tiered } from "./tiers";
 import {
   Amount,
   Brings,
@@ -42,6 +44,7 @@ import {
   namesOf,
   pickedOf,
   quietPaint,
+  ReadsWithin,
   restLine,
   RestText,
   saysMissing,
@@ -69,50 +72,71 @@ const PIECE_CUT = 2;
 const piecePaint = (lit: boolean, read: boolean) =>
   lit ? litPaint : quietPaint(read, "bg-series-muted");
 
-function Pieces({
-  view,
-  pieces,
-  way,
-  at,
-  wide,
-}: {
-  view: View;
-  pieces: readonly Piece[];
-  way: Way;
-  at: (value: number) => Place;
-  /** How long an amount is at least, in px. */
-  wide: (amount: number) => number;
-}) {
+/** A piece as it is drawn in one layout: where on the bar it begins, clear of the one before it, and ends. */
+type Drawn = { piece: Piece; from: Place; to: Place };
+
+/** The pieces of one layout; `wide` says how long an amount is at least, in px. */
+function drawPieces(
+  pieces: readonly Piece[],
+  at: (value: number) => Place,
+  wide: (amount: number) => number,
+): Drawn[] {
   const starts = pushed(pieces, wide, { cut: PIECE_CUT, least: 2 });
   return pieces.map((piece, index) => {
     const from = at(piece.from);
-    const start = { ...from, px: from.px + starts[index]! };
-    return (
-      <OnePiece
-        key={piece.key}
-        view={view}
-        piece={piece}
-        outline={stretch(start, at(piece.to), way, { least: 2 })}
-      />
-    );
+    return { piece, from: { ...from, px: from.px + starts[index]! }, to: at(piece.to) };
   });
 }
 
-function OnePiece({ view, piece, outline }: { view: View; piece: Piece; outline: string }) {
+/**
+ * The pieces of the layouts there are. Which steps are too small for one of their own differs, but
+ * theirs is one piece all the same, so it moves on with the others when the data changes. They stand in
+ * the page in the order of the steps, whatever is picked: an element that changes its place there jumps.
+ */
+function Pieces({
+  view,
+  layouts,
+  way,
+}: {
+  view: View;
+  layouts: readonly (readonly Drawn[])[];
+  way: Way;
+}) {
+  const place = ({ item: { piece } }: Shared<Drawn>) =>
+    piece.key === SMALL ? view.steps.length : view.steps.indexOf(piece.steps[0]!);
+  return shared(layouts, ({ piece: { key } }) => ({ id: key, name: key }))
+    .sort((one, other) => place(one) - place(other))
+    .map(({ key, ...drawn }) => <OnePiece key={key} view={view} drawn={drawn} way={way} />);
+}
+
+function OnePiece({
+  view,
+  drawn: { item, at },
+  way,
+}: {
+  view: View;
+  drawn: Omit<Shared<Drawn>, "key">;
+  way: Way;
+}) {
+  const { piece } = item;
   useReadToTheEnd(piece.key);
+  const look = tiered(at.map((drawn) => drawn && spanOf(drawn.from, drawn.to, 2)));
   return (
     <span
       data-slot="shortfall-piece"
       data-lit={piece.lit || undefined}
       className={cn(
-        "absolute inset-0",
+        "absolute inset-0 shortfall-tiered",
+        way === "along" ? "shortfall-stretch-along" : "shortfall-stretch-up",
         moves,
-        useEntrance(view),
+        useEntrance(view, look["data-tiers"]),
         piecePaint(piece.lit, useReading(view)?.key === piece.key),
       )}
-      style={{ clipPath: outline }}
+      {...look}
       {...useReadsOver(piece)}
-    />
+    >
+      <ReadsWithin at={at.map((drawn) => drawn?.piece)} />
+    </span>
   );
 }
 
@@ -307,10 +331,8 @@ export function StandingMeasure({
         <div className="absolute inset-0" style={{ clipPath: rounded(foot, head, height) }}>
           <Pieces
             view={view}
-            pieces={pieces}
+            layouts={[drawPieces(pieces, at, (amount) => (amount / span) * height)]}
             way="up"
-            at={at}
-            wide={(amount) => (amount / span) * height}
           />
         </div>
       </div>
@@ -411,7 +433,7 @@ export function LyingMeasure({ view }: { view: View }) {
     );
     return (
       // New data may share out the widths in another way: that must not close an open list.
-      <div key={index} data-tiers={tiers} className="shortfall-tiers flex-col gap-3">
+      <div key={index} data-tiers={tiers} className="shortfall-tiered flex flex-col gap-3">
         <div className="pointer-events-none relative h-6 overflow-x-clip">
           {inline !== undefined && (
             <div
@@ -457,18 +479,17 @@ export function LyingMeasure({ view }: { view: View }) {
             <span className="absolute top-[1.5px] left-0 h-[9px] w-px bg-line forced-colors:bg-[CanvasText]" />
           )}
           <div className="absolute inset-0 overflow-hidden rounded-[2px]">
-            {TIERS.map((width, tier) => (
-              // Which steps are too small for a piece of their own depends on the width.
-              <div key={width} data-tiers={tier} className="absolute inset-0 shortfall-tiers">
-                <Pieces
-                  view={view}
-                  pieces={pile(steps, picked, (LEAST / width) * whole)}
-                  way="along"
-                  at={at}
-                  wide={(amount) => (amount / whole) * width}
-                />
-              </div>
-            ))}
+            <Pieces
+              view={view}
+              layouts={TIERS.map((width) =>
+                drawPieces(
+                  pile(steps, picked, (LEAST / width) * whole),
+                  at,
+                  (amount) => (amount / whole) * width,
+                ),
+              )}
+              way="along"
+            />
           </div>
         </div>
         {isAhead(gap) && <LyingGoalMark at={gap.missing / whole} className="inset-y-0" />}

@@ -6,25 +6,15 @@ import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@/components/m
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 
 import type { Step } from "./gap";
+import { isSeen, useKey, useSeenKey } from "./keys";
 import { Brings, type View } from "./view";
-
-const isSeen = (element: Element) => element.getClientRects().length > 0;
-
-/** The key to a list that is shown in place of one that is hidden now. */
-const seenKey = (key: Element | null) =>
-  key && !isSeen(key)
-    ? [
-        ...(key
-          .closest("[data-slot=shortfall]")
-          ?.querySelectorAll<HTMLElement>("[data-slot=shortfall-more]") ?? []),
-      ].find(isSeen)
-    : undefined;
 
 /**
  * The list behind a key that stands for several steps: each by its name with what it brings, to be
  * picked there. The same behind „7 weitere“ of the fan and „10 Schritte“ of the measure. It stays open
  * while steps are picked; where they are many it scrolls, and fades where more wait. It closes when
- * its box takes another width and so another layout with a key of its own, which has the focus then.
+ * its box takes another width and so another layout with a key of its own. The focus is then on the key
+ * that has the step picked last.
  */
 export function StepList({
   view,
@@ -37,7 +27,9 @@ export function StepList({
   trigger: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
-  const key = useRef<HTMLButtonElement>(null);
+  const { ref: key, ...keepsFocus } = useKey(steps);
+  const seenKey = useSeenKey();
+  const last = useRef<string>(undefined);
   useEffect(() => {
     const element = key.current;
     if (!open || !element) return;
@@ -46,13 +38,25 @@ export function StepList({
     });
     watch.observe(element);
     return () => watch.disconnect();
-  }, [open]);
+  }, [open, key]);
+  const next = () => {
+    if (!key.current || isSeen(key.current)) return true;
+    const all = steps.map((step) => step.key);
+    return (last.current && seenKey([last.current])) || seenKey(all) || true;
+  };
   return (
-    <Menu modal={false} open={open} onOpenChange={setOpen}>
-      <MenuTrigger ref={key} render={trigger} />
+    <Menu
+      modal={false}
+      open={open}
+      onOpenChange={(opens) => {
+        if (opens) last.current = undefined;
+        setOpen(opens);
+      }}
+    >
+      <MenuTrigger ref={key} {...keepsFocus} render={trigger} />
       <MenuContent
         data-slot="shortfall-list"
-        finalFocus={() => seenKey(key.current) ?? true}
+        finalFocus={next}
         align="start"
         // As far from the window's edge as a page's own content: on a phone it spans that.
         collisionPadding={16}
@@ -65,10 +69,15 @@ export function StepList({
             <MenuCheckboxItem
               key={step.key}
               checked={view.picked.has(step.key)}
-              onCheckedChange={() => view.toggle(step.key)}
+              onCheckedChange={() => {
+                last.current = step.key;
+                view.toggle(step.key);
+              }}
               detail={<Brings view={view} steps={[step]} />}
             >
-              <span className="min-w-0 text-pretty whitespace-normal">{step.name}</span>
+              <span lang={step.lang} className="min-w-0 text-pretty whitespace-normal">
+                {step.name}
+              </span>
             </MenuCheckboxItem>
           ))}
         </ScrollFade>
