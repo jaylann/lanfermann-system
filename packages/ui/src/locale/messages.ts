@@ -141,7 +141,10 @@ const german = {
     markersCount: (count: number) => `${count} Ereignisse`,
     /** The column of a chart's table for the lines a caller adds to its readout. */
     details: "Weitere Angaben",
-    /** In the place of a value at a moment a time chart knows and has no value for. */
+    /**
+     * In the place of a value at a moment a time chart knows and has no value for, and of one nobody
+     * counted in a bar chart.
+     */
     quiet: "Kein Wert",
     /** For a chart of a group at a moment only the others have. */
     missing: "Keine Daten",

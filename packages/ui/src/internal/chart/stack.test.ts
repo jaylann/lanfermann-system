@@ -55,12 +55,12 @@ describe("the readout of a stack", () => {
     const reading = read({ claude: 0.004, cloudfront: 0.004, s3: 0, gemini: 1 });
     expect(reading.parts).toEqual(["gemini"]);
     expect(reading.summed).toBe(false);
-    expect(dollars(reading.total)).toBe(dollars(1.01));
+    expect(dollars(reading.total!)).toBe(dollars(1.01));
 
     const none = read({ claude: 0.004, cloudfront: 0.004, s3: 0.004, gemini: 0 });
     expect(none.parts).toEqual([]);
     expect(none.summed).toBe(true);
-    expect(dollars(none.total)).toBe(dollars(0.01));
+    expect(dollars(none.total!)).toBe(dollars(0.01));
   });
 
   it("goes by the chart's own format, whatever its unit", () => {
@@ -77,6 +77,23 @@ describe("the readout of a stack", () => {
     const reading = read({ claude: -1.5, cloudfront: 0, s3: 0, gemini: 0 });
     expect(reading.parts).toEqual(["claude"]);
     expect(reading.total).toBe(-1.5);
+  });
+
+  it("names a part nobody counted, and then no sum, which nobody knows", () => {
+    const amounts = { claude: 2, cloudfront: 0, s3: null, gemini: 5 };
+    expect(stackReading(services, (service) => amounts[service], dollars)).toEqual({
+      parts: ["claude", "s3", "gemini"],
+      total: 7,
+      summed: false,
+    });
+  });
+
+  it("is the sum alone, without a figure, where nobody counted any part", () => {
+    expect(stackReading(services, () => null, dollars)).toEqual({
+      parts: [],
+      total: null,
+      summed: true,
+    });
   });
 
   it("reads a stack of no parts as a sum of nought", () => {

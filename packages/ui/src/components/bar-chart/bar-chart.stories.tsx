@@ -1052,3 +1052,188 @@ export const DetailsMaskedLater: Story = {
     await waitFor(() => expect(said).toHaveTextContent(/Gesendet Ausgeblendet/));
   },
 };
+
+type Week = { woche: string; neu: number | null; wieder: number | null };
+
+// Eight weeks of enquiries: one with none at all, two in a row nobody counted (the form was not
+// connected), and one in which only the new ones were counted.
+const enquiryWeeks: readonly Week[] = [
+  { woche: "2026-10-12", neu: 12, wieder: 6 },
+  { woche: "2026-10-19", neu: 18, wieder: 0 },
+  { woche: "2026-10-26", neu: 0, wieder: 0 },
+  { woche: "2026-11-02", neu: null, wieder: null },
+  { woche: "2026-11-09", neu: null, wieder: null },
+  { woche: "2026-11-16", neu: 0, wieder: 8 },
+  { woche: "2026-11-23", neu: 14, wieder: null },
+  { woche: "2026-11-30", neu: 21, wieder: 9 },
+];
+
+const enquirySeries = [
+  { key: "neu", label: "Neu" },
+  { key: "wieder", label: "Kommt wieder" },
+] as const;
+
+const EnquiryChart = (props: Partial<BarChartProps<Week>>) => (
+  <BarChart
+    label="Anfragen pro Woche"
+    height={160}
+    data={enquiryWeeks}
+    x="woche"
+    categoryLabel={(row) => dayName.format(toTime(row.woche))}
+    series={enquirySeries}
+    integer
+    {...props}
+  />
+);
+
+const inPanes = {
+  visual: { viewport: { width: 1180, height: 260 }, target: plotOf, motion: [] },
+};
+
+const ThreeLayouts = (props: Partial<BarChartProps<Week>>) => (
+  <div className="flex flex-wrap items-end gap-8">
+    <EnquiryChart
+      className="w-[21.25rem]"
+      label="Neue Anfragen pro Woche"
+      series={[{ key: "neu", label: "Neu" }]}
+      {...props}
+    />
+    <EnquiryChart
+      className="w-[21.25rem]"
+      label="Anfragen pro Woche, gestapelt"
+      layout="stacked"
+      {...props}
+    />
+    <EnquiryChart className="w-[21.25rem]" label="Anfragen pro Woche, nebeneinander" {...props} />
+  </div>
+);
+
+/**
+ * Weeks nobody counted (`null`) beside one with 0: the line at the foot breaks into dots there and
+ * runs on under the 0. Over a stack the dots say that a part is missing; side by side they stand in
+ * the place of the one column.
+ */
+export const NoValue: Story = {
+  name: "No value",
+  parameters: inPanes,
+  render: () => <ThreeLayouts />,
+};
+
+/** Hidden amounts: a week nobody counted is no figure, so its dots and its words stay. */
+export const NoValueMasked: Story = {
+  name: "No value, masked",
+  parameters: inPanes,
+  render: () => <ThreeLayouts masked />,
+};
+
+/** Four weeks before anything was counted, and a loss: the dots lie on the line of zero. */
+export const NoValueYet: Story = {
+  name: "No value yet",
+  parameters: { visual: { viewport: { width: 420, height: 260 }, motion: [] } },
+  render: () => (
+    <BarChart
+      className="w-[21.25rem]"
+      label="Ergebnis pro Woche"
+      height={160}
+      data={enquiryWeeks.map((row, index) => ({
+        woche: row.woche,
+        ergebnis: index < 4 ? null : [840, -310, 1_260, 90][index - 4]!,
+      }))}
+      x="woche"
+      categoryLabel={(row) => dayName.format(toTime(row.woche))}
+      series={[{ key: "ergebnis", label: "Ergebnis" }]}
+      format={euro}
+    />
+  ),
+};
+
+/**
+ * As a test: a week nobody counted is said in words and a 0 as a 0, a stack with a part nobody
+ * counted has no sum, and one without any says so once.
+ */
+export const NoValueKeyboard: Story = {
+  name: "No value: keyboard",
+  render: () => <EnquiryChart className="w-[21.25rem]" layout="stacked" />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    canvas.getByRole("group", { name: /Anfragen pro Woche/ }).focus();
+
+    await step("A week with none is a sum of 0", async () => {
+      await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^26\. Okt\.: Summe 0$/));
+    });
+    await step("A week nobody counted says so in one line", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^2\. Nov\.: Summe Kein Wert$/));
+      await waitFor(() => expect(readout()).toHaveTextContent(/^2\. Nov\.SummeKein Wert$/));
+    });
+    await step("With one part missing the other is named, and no sum", async () => {
+      await userEvent.keyboard("{End}{ArrowLeft}");
+      await waitFor(() =>
+        expect(said()).toHaveTextContent(/^23\. Nov\.: Neu 14, Kommt wieder Kein Wert$/),
+      );
+      await waitFor(() =>
+        expect(readout()).toHaveTextContent(/^23\. Nov\.14NeuKommt wiederKein Wert$/),
+      );
+    });
+    await step("The table behind the chart tells the two apart", async () => {
+      const cells = [...canvasElement.querySelectorAll("tbody tr")].map((row) =>
+        [...row.querySelectorAll("td")].map((cell) => cell.textContent),
+      );
+      await expect(cells[2]).toEqual(["0", "0"]);
+      await expect(cells[3]).toEqual(["Kein Wert", "Kein Wert"]);
+      await expect(cells[6]).toEqual(["14", "Kein Wert"]);
+    });
+  },
+};
+
+// Parts that come and go: only the lower one, only the upper one, and one too thin to be seen.
+const partWeeks = [
+  { woche: "2026-10-12", neu: 120, wieder: 60 },
+  { woche: "2026-10-19", neu: 180, wieder: 0 },
+  { woche: "2026-10-26", neu: 90, wieder: 0 },
+  { woche: "2026-11-02", neu: 0, wieder: 80 },
+  { woche: "2026-11-09", neu: 0, wieder: 130 },
+  { woche: "2026-11-16", neu: 140, wieder: 10 },
+  { woche: "2026-11-23", neu: 160, wieder: 2 },
+  { woche: "2026-11-30", neu: 210, wieder: 90 },
+];
+
+/**
+ * A stack ends round, whichever part is on top, and a part of nought leaves neither a gap in the
+ * column nor one in the line at the foot.
+ */
+export const StackedTops: Story = {
+  name: "Stacked, tops",
+  parameters: { visual: { viewport: { width: 420, height: 260 }, motion: [] } },
+  render: () => <EnquiryChart className="w-[21.25rem]" layout="stacked" data={partWeeks} />,
+};
+
+const sumOf = (key: "neu" | "wieder") => partWeeks.reduce((sum, week) => sum + week[key], 0);
+
+/**
+ * Without the legend (`legend={false}`), where the page names both series right over the chart, in
+ * their colours and with their sums.
+ */
+export const WithoutLegend: Story = {
+  name: "Without the legend",
+  parameters: { visual: { viewport: { width: 420, height: 340 }, motion: [] } },
+  render: () => (
+    <Card className="w-[23rem] max-w-full">
+      <div className="flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap gap-x-8 gap-y-2">
+          {enquirySeries.map(({ key, label }, index) => (
+            <Stat key={key}>
+              <StatLabel mark={<SeriesSwatch color={index === 0 ? 1 : 2} />}>{label}</StatLabel>
+              <StatValue>
+                <RollingNumber value={sumOf(key)} />
+              </StatValue>
+            </Stat>
+          ))}
+        </div>
+        <EnquiryChart layout="stacked" data={partWeeks} legend={false} />
+      </div>
+    </Card>
+  ),
+};
