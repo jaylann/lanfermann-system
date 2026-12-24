@@ -5,6 +5,7 @@ import {
   nextRolls,
   numberFormat,
   type Place,
+  type ShownPlace,
   textPlaces,
   toPlaces,
 } from "./number-places";
@@ -155,6 +156,42 @@ describe("mergePlaces", () => {
     const back = mergePlaces(leaving, toPlaces(de, -6).places);
     expect(back.map((place) => place.key)).toEqual(["minus", "i0"]);
     expect(back.every((place) => !place.leaving)).toBe(true);
+  });
+});
+
+describe("a sign beside a currency", () => {
+  /** What is drawn, from left to right. */
+  const drawn = (shown: readonly ShownPlace[]) =>
+    shown
+      .filter(({ leaving }) => !leaving)
+      .map((place) => (place.kind === "digit" ? place.digit : place.text))
+      .join("");
+  const usd = numberFormat("en-US", { style: "currency", currency: "USD" });
+  const francs = numberFormat("de-CH", { style: "currency", currency: "CHF" });
+
+  it("stands where the language writes it, before a prefix or after it", () => {
+    for (const [format, value] of [
+      [usd, -7.5],
+      [usd, 7.5],
+      [francs, -7.5],
+      [numberFormat("nl-NL", { style: "currency", currency: "EUR" }), -7.5],
+      [numberFormat("en-US", { style: "currency", currency: "USD", signDisplay: "always" }), 7.5],
+    ] as const) {
+      const { places, text } = toPlaces(format, value);
+      expect(drawn(mergePlaces([], places))).toBe(text);
+    }
+    expect(drawn(mergePlaces([], toPlaces(usd, -7.5).places))).toBe("-$7.50");
+  });
+
+  it("comes and goes there while the prefix stays the place it is", () => {
+    const loss = mergePlaces([], toPlaces(usd, -7.5).places);
+    const gain = mergePlaces(loss, toPlaces(usd, 7.5).places);
+    expect(gain.slice(0, 2).map(({ key, leaving }) => [key, leaving])).toEqual([
+      ["minus", true],
+      ["pre", false],
+    ]);
+    const again = mergePlaces(gain, toPlaces(usd, -7.5).places);
+    expect(drawn(again)).toBe("-$7.50");
   });
 });
 

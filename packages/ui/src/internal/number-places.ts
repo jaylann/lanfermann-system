@@ -114,7 +114,7 @@ function placesOf(parts: readonly Intl.NumberFormatPart[], zero = 48): NumberPla
 
   // Before the digits: a sign is a place of its own (it comes and goes, and a change that
   // crosses zero turns + into −, which must not make the figure a different kind); the rest is
-  // a run.
+  // a run. Its key says on which side of the first run it stands: „-$7.50“, but „CHF-7.50“.
   let run = "";
   let runs = 0;
   const flush = () => {
@@ -126,7 +126,7 @@ function placesOf(parts: readonly Intl.NumberFormatPart[], zero = 48): NumberPla
     if (part.type === "minusSign" || part.type === "plusSign") {
       flush();
       const key = part.type === "minusSign" ? "minus" : "plus";
-      places.push({ key, kind: "symbol", text: part.value });
+      places.push({ key: runs === 0 ? key : `${key}2`, kind: "symbol", text: part.value });
     } else {
       run += part.value;
     }
@@ -210,9 +210,10 @@ export type ShownPlace = Place & { leaving: boolean };
 
 /** Left to right: what comes before, the integer places from the highest, the fraction. */
 function rank(key: string): number {
-  if (key === "pre") return 0;
-  if (key === "minus" || key === "plus") return 1;
-  if (key === "pre2") return 2;
+  if (key === "minus" || key === "plus") return 0;
+  if (key === "pre") return 1;
+  if (key === "minus2" || key === "plus2") return 2;
+  if (key === "pre2") return 3;
   if (key === "decimal") return 50_000;
   if (key === "post") return 90_000;
   const n = Number(key.slice(1));
