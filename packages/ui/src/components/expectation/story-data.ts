@@ -46,9 +46,13 @@ function courseOf(
   });
 }
 
+/** How far chance reaches after all days, as single days that are free of each other swing. */
+const swingOf = ({ chance }: Omit<Trial, "measured">) =>
+  typeof chance === "number" ? chance : 0.06;
+
 const make = (base: Omit<Trial, "measured">, course?: Course): Trial => ({
   ...base,
-  measured: course ? courseOf({ days: base.days, chance: base.chance ?? 0 }, course) : [],
+  measured: course ? courseOf({ days: base.days, chance: swingOf(base) }, course) : [],
 });
 
 /** Not begun: the day it could be told is what there is to say. */
@@ -260,4 +264,70 @@ export const blank: Trial = {
   expected: 0.2,
   chance: 0.12,
   measured: Array.from({ length: 14 }, () => null),
+};
+
+/**
+ * How far chance reaches on each evening where a day hangs on the one before (`hold`, 0 for not at all):
+ * the mean of so many such days, `one` for a single one.
+ */
+const wanderingOf = (days: number, one: number, hold: number): number[] =>
+  Array.from({ length: days }, (_, index) => {
+    const n = index + 1;
+    let shared = 1;
+    for (let apart = 1; apart < n; apart++) shared += 2 * (1 - apart / n) * hold ** apart;
+    return Math.round(one * Math.sqrt(shared / n) * 100) / 100;
+  });
+
+/** A place in a list wanders: chance hardly narrows, so it is given for each day. Fewer is better. */
+export const wandering: Trial = {
+  title: "Ratgeber zur Schuhpflege neu gegliedert",
+  figure: "Platz in der Suche",
+  when: "Tag 23 von 28",
+  expects: "-6 Plätze",
+  from: "2026-10-26",
+  days: 28,
+  expected: -6,
+  chance: wanderingOf(28, 7.4, 0.86),
+  measured: [
+    ...[3, 1.5, 0.3, -1.2, -2.4, -3.8, -4.4, -4.6, -5.3, -5.5, -5.2, -5.4, -5.7, -5.9, -5.8, -6.1],
+    ...[-6.3, -6.2, -6.4, -6.6, -6.5, -6.7, -6.6],
+  ],
+};
+
+/** Three days that swing far: beyond chance on each of them, and nothing to be said before a week. */
+export const hasty: Trial = {
+  title: "Pflegespray zu jedem Lederschuh vorschlagen",
+  figure: "Verkauftes Spray",
+  when: "Tag 3 von 28",
+  expects: "+12\u00a0%",
+  from: "2026-11-15",
+  days: 28,
+  expected: 0.12,
+  chance: 0.05,
+  judgedFrom: 7,
+  measured: [0.34, 0.29, 0.24],
+};
+
+/** The same one ten days on. */
+export const judged: Trial = {
+  ...hasty,
+  when: "Tag 13 von 28",
+  from: "2026-11-05",
+  measured: [0.34, 0.29, 0.24, 0.21, 0.19, 0.2, 0.18, 0.17, 0.175, 0.16, 0.155, 0.16, 0.158],
+};
+
+/** A figure too new to say how far it swings, but surely no less than those of the shops nearby. */
+export const least: Trial = {
+  ...running,
+  title: "Abholen am Abend bis 20 Uhr",
+  figure: "Abgeholte Paare",
+  chance: { atLeast: 0.06 },
+};
+
+/** The same, and more than chance does at the least: whether it is chance nobody can say. */
+export const beyondLeast: Trial = {
+  ...came,
+  title: "Tüte aus Papier statt aus Stoff",
+  figure: "Mitgenommene Tüten",
+  chance: { atLeast: 0.05 },
 };

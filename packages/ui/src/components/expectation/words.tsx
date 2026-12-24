@@ -173,6 +173,12 @@ export const Key = ({
   </li>
 );
 
+/** How far chance reaches to either side on one day: „±15,7 %“, or at least that. */
+export function eitherWayOf({ reading, words, reach }: Look, edge: number): string {
+  const said = words.eitherWay(reach(edge, true));
+  return reading.isLeast ? words.atLeast(said) : said;
+}
+
 /** Every day in figures, for who cannot point at one. Kept while a day is read: a year is 1,100 cells. */
 export const DayTable = memo(function DayTable({
   look,
@@ -185,7 +191,7 @@ export const DayTable = memo(function DayTable({
   head: string;
   notYet: string;
 }) {
-  const { reading, words, day, change, reach } = look;
+  const { reading, words, day, change } = look;
   return (
     <div className="sr-only">
       <table>
@@ -209,9 +215,9 @@ export const DayTable = memo(function DayTable({
                     : spoken(look, change(value, true))}
               </td>
               <td>
-                {missing || !reading.isKnown
+                {missing || !(reading.isKnown || reading.isLeast)
                   ? "–"
-                  : spoken(look, words.eitherWay(reach(edge, true)))}
+                  : spoken(look, eitherWayOf(look, edge))}
               </td>
             </tr>
           ))}
