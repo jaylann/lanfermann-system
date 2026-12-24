@@ -102,25 +102,24 @@ export type StripPoints = {
 
 const DAY = 86_400_000;
 
-/** The plan of a strip for the marks at `places` among a chart's points. */
-export function planStrip<M extends KeyedMarker>(
+/** How the marks at `places` say when they were, beside a name and in a list. */
+function datesOf<M extends KeyedMarker>(
   places: MarkerPlaces<M>,
-  { times, xs, clock, before }: StripPoints,
-  look: MarksLook,
-  locale?: string,
-): MarkStrip<M> {
-  const { flags } = places;
+  { times, clock }: StripPoints,
+  locale: string | undefined,
+) {
   // One without a flag is its ground alone, here as anywhere.
   const spans = places.spans.filter(({ marker }) => hasFlag(marker));
   const { interval, zone, read } = clock;
   const [start, end] = [times[0] ?? 0, times.at(-1) ?? 0];
   const withDay = unitStart(start, "day", zone) !== unitStart(end, "day", zone);
+  const years = crossesYear(start, end, zone);
   // A point that stands for weeks is not the day a marker on it happened.
   const long =
     interval !== "hour" &&
     times.length > 0 &&
     stretchEnds(times, clock)(0) - unitStart(start, interval, zone) > 1.5 * DAY;
-  const dayOf = (marker: M, index: number, withYear = false) => {
+  const ownDay = (marker: M, index: number, withYear = false) => {
     if (marker.on !== undefined || !long) return marker.on;
     const at = read(marker.at);
     // One given as a month, or by its moment alone, may mean the whole of the point.
@@ -139,10 +138,46 @@ export function planStrip<M extends KeyedMarker>(
       ...{ locale, withDay, withYear, zone },
     });
   };
-  const written = (withYear: boolean) => (marker: M, index: number) =>
-    lasted(marker, withYear) ??
-    dayOf(marker, index, withYear) ??
-    shortLabel(times[index]!, interval, { locale, withDay, withYear, zone });
+  return {
+    spans,
+    years,
+    written: (withYear: boolean) => (marker: M, index: number) =>
+      lasted(marker, withYear) ??
+      ownDay(marker, index, withYear) ??
+      shortLabel(times[index]!, interval, { locale, withDay, withYear, zone }),
+    dayOf: (marker: M, index: number) => lasted(marker, years) ?? ownDay(marker, index),
+  };
+}
+
+/** The days a press opens as a list (`useMarkList`), and how it says when on them something was. */
+export type ListedDays<M> = Pick<MarkStrip<M>, "flags" | "dayOf"> & {
+  /** The periods without a flag a day lies in, where the list names them after what happened. */
+  periodsAt?: (index: number) => readonly M[];
+};
+
+/** Those of a chart whose marks are raised chips on their days, and so have no strip. */
+export function raisedDays<M extends KeyedMarker>(
+  places: MarkerPlaces<M>,
+  points: StripPoints,
+  locale?: string,
+): ListedDays<M> {
+  return {
+    flags: places.flags,
+    dayOf: datesOf(places, points, locale).dayOf,
+    periodsAt: (index) => places.at(index).filter((marker) => !hasFlag(marker)),
+  };
+}
+
+/** The plan of a strip for the marks at `places` among a chart's points. */
+export function planStrip<M extends KeyedMarker>(
+  places: MarkerPlaces<M>,
+  points: StripPoints,
+  look: MarksLook,
+  locale?: string,
+): MarkStrip<M> {
+  const { flags } = places;
+  const { xs, before } = points;
+  const { spans, years, written, dayOf } = datesOf(places, points, locale);
   const counts = ({ minor }: M) => !minor;
   const told = flags.flatMap((flag) => {
     const markers = flag.markers.filter(counts);
@@ -152,7 +187,6 @@ export function planStrip<M extends KeyedMarker>(
   });
   const others = (day: number) =>
     flags.find(({ index }) => index === day)?.markers.filter(({ minor }) => minor) ?? [];
-  const years = crossesYear(start, end, zone);
   // A day may have several names, but one line.
   const named =
     look === "names" &&
@@ -173,7 +207,7 @@ export function planStrip<M extends KeyedMarker>(
           markers.map((marker) => ({ marker, date: written(years)(marker, index) })),
         )
       : undefined,
-    dayOf: (marker, index) => lasted(marker, years) ?? dayOf(marker, index),
+    dayOf,
   };
 }
 

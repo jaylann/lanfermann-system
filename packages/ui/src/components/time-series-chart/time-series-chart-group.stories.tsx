@@ -588,7 +588,7 @@ export const Keyboard: Story = {
     heard.mockReset();
     heard.mockImplementation((_marker, event) => event?.preventDefault());
     const group = canvas.getByRole("group", {
-      name: "Website im November. Mit den Pfeiltasten durch die Werte gehen.",
+      name: "Website im November. Mit den Pfeiltasten durch die Werte gehen. Mit der Leertaste alle Ereignisse eines Tages öffnen.",
     });
     const said = () => canvasElement.querySelector('[aria-live="polite"]')!.textContent;
 

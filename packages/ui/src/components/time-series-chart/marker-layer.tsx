@@ -176,7 +176,7 @@ export function followOnlyLink(
  *
  * Pointing at a chip reads all of its days, anywhere else in the plot the day under the pointer;
  * the chip is lit in both cases (`lit`), and `MarkLight` lights the days. One of a single linked
- * marker is that link.
+ * marker is that link, and one of several opens them all (`opens`).
  */
 export function MarkerLayer({
   places,
@@ -186,6 +186,7 @@ export function MarkerLayer({
   ink,
   drawIn = false,
   live = false,
+  opens = false,
   onMarkerClick,
   only,
   className,
@@ -201,6 +202,8 @@ export function MarkerLayer({
   drawIn?: boolean;
   /** Whether the chart has stood for a frame: what joins later comes in at once. */
   live?: boolean;
+  /** Whether a press on a chip of more than one marker opens them all (`useMarkList`). */
+  opens?: boolean;
   onMarkerClick: OnMarkerClick | undefined;
   /** One half of it, for a group: its rules lie under every chart, its marks over the first. */
   only?: "rules" | "marks";
@@ -278,6 +281,7 @@ export function MarkerLayer({
                 lit={lit.filter((day) => mark.days.some(({ index }) => index === day))}
                 ties={only === undefined}
                 arrives={drawIn && !live}
+                opens={opens && mark.markers.length > 1}
                 onMarkerClick={onMarkerClick}
               />
             ))}
@@ -330,6 +334,7 @@ function MarkOver({
   lit,
   ties,
   arrives,
+  opens,
   onMarkerClick,
 }: {
   mark: Mark<KeyedMarker>;
@@ -338,6 +343,7 @@ function MarkOver({
   lit: readonly number[];
   ties: boolean;
   arrives: boolean;
+  opens: boolean;
   onMarkerClick: OnMarkerClick | undefined;
 }) {
   // Read once: a mark that joins later does not wait for a line that has long been drawn.
@@ -441,6 +447,7 @@ function MarkOver({
             days={days.map(({ index }) => index)}
             markers={markers}
             lit={lit.length > 0}
+            opens={opens}
             onMarkerClick={onMarkerClick}
           />
         </span>

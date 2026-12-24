@@ -31,6 +31,12 @@ type Place = {
   onFit: ((width: number) => void) | undefined;
 };
 
+/**
+ * On a readout whose place a sheet takes that stays (`useMarkList`): it goes once that one covers it,
+ * or both would be nearly gone for a moment.
+ */
+export const pointerCovered = "delay-100";
+
 /** The sheet in its place. One that goes keeps what it said and where, while it fades. */
 const Words = memo(
   ({ saying, above, strip, widest, namesWrap, plot, onFit }: Place & { saying: Saying | null }) => {
@@ -79,7 +85,15 @@ Words.displayName = "ChartSheetWords";
  * The readout of a `TimeSeriesChart`, which comes and goes on its own: without a `readout` there is
  * one only on the days something happened, and the pointer walks from one to the next.
  */
-export function ChartSheet({ saying, ...place }: Place & { saying: Saying | null }) {
+export function ChartSheet({
+  saying,
+  covered = false,
+  ...place
+}: Place & {
+  saying: Saying | null;
+  /** Another sheet takes its place (`pointerCovered`). */
+  covered?: boolean;
+}) {
   const shown = saying !== null;
   // One that was gone comes back where it is wanted, not travelling from where it left. Compared
   // while rendering, as React asks for state that follows a prop.
@@ -91,7 +105,7 @@ export function ChartSheet({ saying, ...place }: Place & { saying: Saying | null
       aria-hidden
       data-shown={shown || undefined}
       // Above the marks of time, which a readout taller than the plot reaches.
-      className={cn(lane, "z-10", pointerFade)}
+      className={cn(lane, "z-10", pointerFade, covered && pointerCovered)}
     >
       <Words saying={saying} {...place} />
     </div>

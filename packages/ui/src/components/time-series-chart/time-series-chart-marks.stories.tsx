@@ -9,6 +9,7 @@ import { Heading } from "@/components/heading/heading";
 import { MaskProvider } from "@/components/masked/mask-context";
 
 import { shownOf } from "./story-markers";
+import { chipOf, closed, entriesOf, listOf, opened, Pressed } from "./story-press";
 import { giftMarks, gifts, happened, year } from "./story-year";
 import { TimeSeriesChart, type TimeSeriesChartProps } from "./time-series-chart";
 import { TimeSeriesChartGroup, type TimeSeriesChartGroupProps } from "./time-series-chart-group";
@@ -244,23 +245,6 @@ export const Masked: Story = {
   ),
 };
 
-/** Presses the shown mark of a day once it stands, as a reader does. */
-function Pressed({ day, children }: { day: number; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const marks = shownOf(root.current!, "time-series-chart-flag");
-      const mark = marks.find(({ dataset }) => dataset.mark!.split(" ").includes(String(day)))!;
-      const { left, top } = mark.getBoundingClientRect();
-      const at = { bubbles: true, clientX: left + 8, clientY: top + 8 };
-      mark.dispatchEvent(new PointerEvent("pointermove", { ...at, pointerType: "mouse" }));
-      mark.click();
-    }, 100);
-    return () => window.clearTimeout(timer);
-  }, [day]);
-  return <div ref={root}>{children}</div>;
-}
-
 /** Nine things on one day: a press opens every one of them beside the light. */
 export const Open: Story = {
   name: "Nine on one day, open",
@@ -286,25 +270,10 @@ export const OpenUnder: Story = {
 // --- how it is read, as tests -------------------------------------------------------------------
 
 const chipsOf = (root: ParentNode) => shownOf(root, "time-series-chart-flag");
-/** The shown chip of the day in place `day`. */
-const chipOf = (root: ParentNode, day: number) =>
-  chipsOf(root).find(({ dataset }) => dataset.mark!.split(" ").includes(String(day)))!;
 const plotOf = (root: ParentNode) =>
   root.querySelector<HTMLElement>('[data-slot="time-series-chart-plot"]')!;
 const saidAtDay = (root: ParentNode) =>
   root.querySelector('[data-shown] [data-slot="chart-readout"]')?.textContent ?? "";
-/** The list that is open, or null: it stands at the end of the page. */
-const listOf = () =>
-  document.querySelector<HTMLElement>('[role="dialog"][aria-label="Ereignisse"]');
-const opened = () =>
-  waitFor(() => {
-    const list = listOf();
-    if (!list) throw new Error("nothing open");
-    return list;
-  });
-const closed = () => waitFor(() => expect(listOf()).toBeNull());
-const entriesOf = (list: HTMLElement) =>
-  [...list.querySelectorAll("li")].map((entry) => entry.textContent.replaceAll("\u00a0", " "));
 
 /** A press in the strip `up` px over the first plot, `at` a share of its width. */
 async function pressAt(
@@ -350,6 +319,13 @@ export const Pointer: Story = {
       await waitFor(() => expect(saidAtDay(canvasElement)).toBe(""));
       await user.hover(plotOf(canvasElement));
       await expect(chipOf(canvasElement, 127)).toHaveAttribute("data-lit");
+    });
+
+    await step("A second press on the chip closes it, a third opens it again", async () => {
+      await user.click(chipOf(canvasElement, 127));
+      await closed();
+      await user.click(chipOf(canvasElement, 127));
+      await expect(entriesOf(await opened())).toHaveLength(9);
     });
 
     await step("A press beside it closes it, and the chart is at rest", async () => {
@@ -555,6 +531,16 @@ export const Keyboard: StoryObj<Pick<TimeSeriesChartGroupProps, "onMarkerClick">
       await expect(chipOf(canvasElement, 127)).toHaveAttribute("data-lit");
     });
 
+    await step("Tab past the end of it gives it back too, not to the page", async () => {
+      await user.keyboard(" ");
+      const list = await opened();
+      await waitFor(() => expect(list).toContainElement(document.activeElement as HTMLElement));
+      await user.tab();
+      await closed();
+      await waitFor(() => expect(chart).toHaveFocus());
+      await expect(chipOf(canvasElement, 127)).toHaveAttribute("data-lit");
+    });
+
     await step("Enter follows the only link of a day, and opens a day without one", async () => {
       await user.keyboard("{Enter}");
       await expect(entriesOf(await opened())).toHaveLength(9);
@@ -645,6 +631,25 @@ export const BesideThePoints: StoryObj<Pick<GiftsProps, "onPointClick">> = {
         "Tickets und Audioguide gibt es jetzt online · Start+320\u202f€",
       ]);
       await expect(onPointClick).toHaveBeenCalledTimes(2);
+    });
+
+    await step("The sheet says the point's figure first: it stands where that was", async () => {
+      const [figure, ...others] = (await opened()).querySelectorAll("li.grid");
+      await expect(figure).toHaveTextContent(/^[\d.]+\s€Spenden$/);
+      await expect(others).toHaveLength(0);
+      await user.keyboard("{Escape}");
+      await closed();
+    });
+
+    await step("Late in the plot it stands before its day, as the readout does", async () => {
+      await pressAt(canvasElement, 107 / (gifts.length - 1), { up: -height() - 8 });
+      const sheet = await opened();
+      const plot = plotOf(canvasElement).getBoundingClientRect();
+      await waitFor(() =>
+        expect(sheet.getBoundingClientRect().right).toBeLessThan(
+          plot.left + (107 / (gifts.length - 1)) * plot.width,
+        ),
+      );
     });
   },
 };

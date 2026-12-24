@@ -39,6 +39,8 @@ export const MARK = {
   round: 7,
   /** The furthest one stands aside of its day to leave a neighbour room for its count. */
   aside: 8,
+  /** How much larger one is while it is read (`MarkChip`). */
+  lit: 1.06,
 } as const;
 
 /** What a mark shows: the markers whose symbols stand in it, and how many more it stands for. */

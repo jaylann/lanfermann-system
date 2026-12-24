@@ -928,8 +928,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   container query shows one, as for the chips, so the server draws the strip at its height. Where one
   name has no place, all of them are a list under the chart with their whole labels, as wide as the
   chart. The name is the marker's `short`, the day its own also where a point stands for weeks.
-  **A count opens.** Pressing a chip, a name or a notch opens everything on its days, beside the
-  light, away from the strip, and within the chart; a finger takes every day within 22px. Space does
+  **A count opens.** Pressing a chip, a name or a notch opens everything on its days, in the sheet
+  of the next rule, away from the strip; a finger takes every day within 22px. Space does
   the same from the keys, and Page Up and Page Down go from event to event. Enter follows the only
   link of a day as ever, or opens the point where the chart has `onPointClick`. The day stays lit
   while its list is open.
@@ -939,6 +939,35 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   **The light is one line a day** in one colour, from the strip through every chart, with a soft
   ground that fades to its sides and towards the strip, so that several days lit together are still
   several days.
+- **What a readout only counts, a press opens** (`internal/chart/mark-list`). A readout goes with the
+  pointer, so it stays short: three or five of what happened, then „9 weitere“, and nobody who sees
+  the chart could read those. A press on a raised chip therefore opens the sheet a strip's chips
+  open: one kind of press on one kind of chip means one thing, in both. Dark speaks and goes, light
+  stays and can be pressed, so the sheet is light and its links are links.
+  **It opens where it has more to say.** A raised chip opens when its days hold two events or more,
+  and then has the hand and a finger's 44px. One event says all of itself in the readout; one with a
+  link is that link. Space opens the day being read by the same rule, and Enter where it has no
+  link to follow and no point to open; the chart's name tells of Space only where a day opens. A
+  chart with `onPointClick` keeps its press: a chip there names the point, with every one of its
+  markers, and nothing opens. Both at once would be two answers to one press.
+  **It takes the readout's place.** It stands on the side of the light the readout stood on, the one
+  with more room, else on the other, 18px off the light and 8px off the lit chip, between the
+  chart's left edge and the plot's right end, so that a group's column stays in sight. Where neither
+  side has 336px it stands over or under the chip, never on it. It begins with what the readout said,
+  the day and its figures, then a hairline and the events; not in a group, whose column says the
+  figures, and not for several days at once. From four events on they are counted at its head. A
+  period without a flag stands 12px under them, as it is none of them. The readout holds for 100ms,
+  until the sheet covers it: leaving at once, both were nearly gone for a moment and the change read
+  as a blink. After a tap there was no readout, and so nothing to hold.
+  **It closes the way it opened.** The same press again closes it, as do Escape and a press
+  elsewhere; Tab past its last link does too, and like Escape gives the focus back to the chart, not
+  to the end of the page. Under a finger its rows are 44px high with no dead gap between them, and
+  the whole row of a link is pressed.
+  Not taken: three events and a key that unfolds the rest (a second press for what the first one
+  asked for, and folded it says less than the readout did), and the dark readout itself growing and
+  staying (a dark sheet that stays, scrolls and holds links beside a light one that does the same in
+  a strip; narrower, so more titles wrap; in a group it lay over the line and the column).
+  (picked overnight 2026-12-24, Justin to confirm; #632)
 - **What is ahead is dotted, and how far it ends from the target is measured.** The caller hands
   over where the line goes (`ahead`, with `low` and `high` as the ground it may end on); the chart
   works out no forecast, and with none it ends today and, where it measures the distance, says that

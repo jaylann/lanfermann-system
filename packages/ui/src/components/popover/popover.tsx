@@ -23,7 +23,13 @@ export function PopoverTrigger(props: PopoverTriggerProps) {
 export type PopoverContentProps = PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    "side" | "align" | "sideOffset" | "alignOffset" | "anchor" | "collisionPadding"
+    | "side"
+    | "align"
+    | "sideOffset"
+    | "alignOffset"
+    | "anchor"
+    | "collisionPadding"
+    | "collisionAvoidance"
   >;
 
 export function PopoverContent({
@@ -34,6 +40,7 @@ export function PopoverContent({
   alignOffset,
   anchor,
   collisionPadding,
+  collisionAvoidance,
   ...props
 }: PopoverContentProps) {
   const ground = useGround();
@@ -53,6 +60,8 @@ export function PopoverContent({
           anchor={anchor}
           // How far it stays off the window's edges.
           collisionPadding={collisionPadding}
+          // Where it goes instead when its side has no room for it.
+          collisionAvoidance={collisionAvoidance}
           className="z-50 max-w-(--available-width)"
         >
           <PopoverPrimitive.Popup

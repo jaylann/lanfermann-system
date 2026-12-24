@@ -433,7 +433,7 @@ export function RateChart({
   };
   // The stretches of an open list stay lit, wherever the pointer and the focus go, until it closes.
   const list = useMarkList({
-    ...{ strip, xs, times: course.times, plot },
+    ...{ days: strip, xs, times: course.times, plot },
     onOpen: (index, mark) => show(index, { mark }),
     onLeave: leave,
   });
@@ -712,6 +712,7 @@ export function RateChart({
                   above={above}
                   strip={0}
                   widest={undefined}
+                  covered={list.covers}
                   plot={plot}
                   onFit={fit}
                 />
@@ -728,7 +729,7 @@ export function RateChart({
           </div>
           <MarkList
             list={list}
-            strip={strip}
+            days={strip}
             xs={xs}
             side="under"
             box={() => plot.current!.getBoundingClientRect()}
