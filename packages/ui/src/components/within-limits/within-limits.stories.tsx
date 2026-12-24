@@ -320,7 +320,7 @@ const longSources = ["Durchschnitt im Vorjahr", "Seit dem Umbau"] as const;
 /** Long names of the sources break before the names of the rows do. */
 export const LongSources: Story = {
   name: "Long sources",
-  parameters: { visual: { viewport: { width: 760, height: 1040 } } },
+  parameters: { visual: { viewport: { width: 760, height: 1165 } } },
   render: () => (
     <div className="flex flex-col gap-5" lang="de">
       <Sheet title="Lieferdienst, nebeneinander" width="w-[42.5rem]">
