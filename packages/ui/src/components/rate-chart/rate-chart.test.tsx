@@ -77,6 +77,32 @@ describe("the answer over a rate", () => {
   });
 });
 
+describe("a second level", () => {
+  const target = { value: 0.1, label: "Ziel" };
+
+  it("is named in the answer after the usual, and judges nothing", () => {
+    const html = draw({ target });
+    expect(answer(html)).toEqual([...answer(draw()), "10,0 % Ziel"]);
+    expect(count(html, "target")).toBe(1);
+    expect(rows(html)).toEqual(rows(draw()));
+    // The scale already holds it, so nothing of the course moves.
+    const paths = (one: string) => one.match(/ d="[^"]+"/g);
+    expect(paths(html)).toEqual(paths(draw()));
+    expect(paths(draw({ target: { ...target, value: 0.2 } }))).not.toEqual(paths(draw()));
+  });
+
+  it("is hidden with the others, left out where it is no rate, and with no course", () => {
+    const masked = draw({ target, masked: true });
+    expect(plain(masked)).not.toContain("10,0 %");
+    expect(answer(masked).at(-1)).toContain("Ausgeblendet Ziel");
+    expect(draw({ target: { value: 9, label: "Ziel" } })).toBe(draw());
+    expect(count(draw({ target, data: sparse }), "target")).toBe(0);
+    expect(plain(draw({ target, data: shop.slice(0, 1) }))).toBe(
+      "8,1 %Noch nichts zum Vergleichen",
+    );
+  });
+});
+
 describe("the table behind a rate", () => {
   it("says of every stretch its share, what it means and what it was counted on", () => {
     const [head, first, , , fourth] = rows(draw({ markers: events }));

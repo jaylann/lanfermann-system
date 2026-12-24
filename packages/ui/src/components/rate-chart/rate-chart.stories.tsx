@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { Slider, SliderControl, SliderLabel, SliderValue } from "@/components/slider/slider";
 import { shownOf } from "@/components/time-series-chart/story-markers";
 import { cn } from "@/lib/cn";
 
@@ -193,6 +195,26 @@ export const NoShare: Story = {
   ),
 };
 
+/**
+ * A second level with its name: here the rate a slider beside the chart stands at. It judges nothing,
+ * and its name stands in the answer, where no line can run through it.
+ */
+export const Target: Story = {
+  render: () => <Rate title={orderRate} target={{ value: 0.1, label: "Ziel" }} />,
+};
+
+/** The same on a phone, with a name that takes two lines, right under a share it would run through. */
+export const TargetPhone: Story = {
+  name: "Target, phone",
+  parameters: { visual: { viewport: { width: 320, height: 520 } } },
+  render: () => (
+    <Rate
+      title={orderRate}
+      target={{ value: 0.112, label: "ab hier trägt sich der kostenlose Versand" }}
+    />
+  ),
+};
+
 /** `colors="accent"`: Indigo for good news, for a page that keeps to one hue. */
 export const Accent: Story = {
   render: () => <Rate title={orderRate} data={busy} colors="accent" />,
@@ -272,6 +294,70 @@ export const Keyboard: Story = {
   },
 };
 
+function Assumed() {
+  const [rate, setRate] = useState(0.1);
+  return (
+    <div className="flex max-w-[50rem] flex-col gap-6">
+      <Slider
+        value={rate}
+        onValueChange={setRate}
+        max={0.2}
+        step={0.01}
+        format={{ style: "percent" }}
+        className="w-80"
+      >
+        <SliderLabel>Angenommene Bestellquote</SliderLabel>
+        <SliderValue />
+        <SliderControl />
+      </Slider>
+      <Rate title={orderRate} target={{ value: rate, label: "angenommen" }} />
+    </div>
+  );
+}
+
+/** A slider for another rate moves its line, and nothing else but the scale once that has to grow. */
+export const TargetMoves: Story = {
+  name: "Target, moves",
+  render: () => <Assumed />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    await document.fonts.ready;
+    const slot = (name: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-slot="rate-chart-${name}"]`)!;
+    const line = slot("target");
+    const course = () => slot("clear").querySelector("path")!.getAttribute("d");
+    const figure = (text: string) =>
+      [...canvasElement.querySelectorAll('[data-slot="rate-chart-figure"]')].find((one) =>
+        one.textContent.startsWith(text),
+      )!;
+    const [before, top] = [course(), line.getBoundingClientRect().top];
+    canvas.getByRole("slider").focus();
+
+    await step("It stands at its new place at once, with its rate in the answer", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(slot("answer")).toHaveTextContent(/7,8 % üblich ?11,0 % angenommen/);
+      await expect(line.getBoundingClientRect().top).toBeLessThan(top - 8);
+      await expect(line.getAnimations({ subtree: true })).toHaveLength(0);
+      await expect(slot("target")).toBe(line);
+      await expect(course()).toBe(before);
+    });
+
+    await step("A share it would run through makes room, and comes back", async () => {
+      await waitFor(() => expect(getComputedStyle(figure("10,6")).opacity).toBe("0"));
+      await expect(getComputedStyle(figure("13,2")).opacity).toBe("1");
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+      await waitFor(() => expect(getComputedStyle(figure("10,6")).opacity).toBe("1"));
+    });
+
+    await step("Past the highest share the scale grows with it", async () => {
+      await userEvent.keyboard("{End}");
+      await expect(course()).not.toBe(before);
+      const plot = slot("plot").getBoundingClientRect();
+      await expect(line.getBoundingClientRect().top).toBeGreaterThan(plot.top);
+      await expect(slot("answer")).toHaveTextContent("2 klar höher");
+    });
+  },
+};
+
 /** Without a course there is still something to read: the sentence makes room for each stretch. */
 export const TooFewRead: Story = {
   name: "Too few, read",
@@ -284,7 +370,7 @@ export const TooFewRead: Story = {
     await expect(plot.offsetHeight).toBe(96);
     await userEvent.tab();
     await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}");
-    await waitFor(() => expect(readout()).toHaveTextContent("2 von 21 Besuchen"));
+    await waitFor(() => expect(readout()).toHaveTextContent(/2 ?von 21 Besuchen/));
     await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
       "28. Sept. – 11. Okt.: zu wenige gezählt, 2 von 21 Besuchen",
     );

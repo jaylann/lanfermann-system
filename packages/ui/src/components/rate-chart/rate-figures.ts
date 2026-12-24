@@ -41,6 +41,24 @@ export const figureWidth = (texts: readonly string[]): number =>
 export const asideOf = ([before, after]: Figured["free"], width: number, wide = FIGURE): number =>
   Math.min(Math.max(0, wide / 2 - before * width), after * width - wide / 2);
 
+/** How high a figure is, and how near a line may come to it, in px. */
+const [HIGH, CLEAR] = [12, 2];
+
+/**
+ * The stretches whose figure a level `at` (0 at the foot of the plot, 1 at its head) would run through.
+ */
+export function struckBy(
+  at: number,
+  figures: readonly Figured[],
+  up: (share: number) => number,
+  height: number,
+): number[] {
+  return figures.flatMap(({ one, side }) => {
+    const out = (at - up(one.share!)) * height * (side === "above" ? 1 : -1);
+    return out > OUT - CLEAR && out < OUT + HIGH + CLEAR ? [one.index] : [];
+  });
+}
+
 /**
  * The figures written into the plot: of every run beyond chance the one furthest out, where neither
  * the line nor the ground of chance nor another figure is in its way. It stands aside where only one

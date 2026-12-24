@@ -5,10 +5,12 @@ import type { ChartIncomplete } from "@/internal/chart/incomplete";
 import {
   countingFrom,
   courseOf,
+  isLevel,
   MANY,
   openFrom,
   placesOf,
   type RateStretch,
+  reaching,
   runsOf,
   says,
 } from "./rate-reading";
@@ -167,6 +169,29 @@ describe("a course read from its counts", () => {
     ];
     const { usual, domain: around } = read(few);
     expect((around[0] + around[1]) / 2).toBeCloseTo(usual!);
+  });
+});
+
+describe("a level beside the usual", () => {
+  it("widens the scale only where it lies past it", () => {
+    const course = read(shop);
+    const [low, high] = course.domain;
+    expect(reaching(course, 0.1)).toBe(course);
+    expect(reaching(course, undefined)).toBe(course);
+    expect(reaching(course, 0.2).domain).toEqual([low, 0.2]);
+    expect(reaching(course, 0).domain).toEqual([0, high]);
+    expect(reaching(course, 0.2).stretches).toBe(course.stretches);
+  });
+
+  it("is a rate as the course's own are", () => {
+    const [share, counts] = [read(shop), read(repairs)];
+    expect([0, 0.3, 1].every((value) => isLevel(value, share))).toBe(true);
+    // 9 is meant as percent: it would draw the course flat.
+    expect([9, -0.1, Number.NaN, Infinity, undefined].some((one) => isLevel(one, share))).toBe(
+      false,
+    );
+    expect(isLevel(1.4, counts)).toBe(true);
+    expect(isLevel(Infinity, counts)).toBe(false);
   });
 });
 

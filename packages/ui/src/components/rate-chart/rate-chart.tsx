@@ -59,15 +59,17 @@ import { RateAnswer, type RateAnswerWords } from "./rate-answer";
 import { RateDates } from "./rate-dates";
 import { periodOf } from "./rate-days";
 import { FEW, RateFew } from "./rate-few";
-import { figureWidth, INSET } from "./rate-figures";
-import { RateGround, RateMark, RateMarks } from "./rate-marks";
+import { figureWidth, INSET, struckBy } from "./rate-figures";
+import { RateGround, RateMark, RateMarks, RateTargetLine } from "./rate-marks";
 import {
   countingFrom,
   courseOf,
   directionOf,
+  isLevel,
   openFrom,
   placesOf,
   type RateStretch,
+  reaching,
   type Read,
   says,
   tooFewIn,
@@ -135,6 +137,14 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * too many; with only a few stretches, name the usual.
    */
   usual?: number | { part: number; whole: number };
+  /**
+   * A second level, as a quiet line with its name: a goal, a promised rate, the one a slider stands at.
+   * It judges nothing: what is clear is still held against the usual. Its name and its rate stand in
+   * the answer over the plot, after the line they are drawn with, and never in the plot, so give the
+   * `label` the form of `words.usual`, a word or three after the figure („Ziel“, „laut Vertrag“). The
+   * scale reaches to it. A `TimeSeriesChart` takes the same.
+   */
+  target?: { value: number; label: string };
   /**
    * How sure it has to be before a stretch counts as clearly different: how many of a hundred
    * stretches that are as usual lie in their room. With 0.95 about one in twenty stands out by
@@ -255,6 +265,7 @@ export function RateChart({
   of,
   share = true,
   usual,
+  target,
   confidence,
   better = "more",
   colors = "status",
@@ -604,8 +615,10 @@ export function RateChart({
       ),
     [masked, stretches, write],
   );
-  const shape = useMemo(() => rateShape(course, drawn, wide), [course, drawn, wide]);
-  const up = (share: number) => shareIn(share, course.domain);
+  const level = isLevel(target?.value, course) ? target.value : undefined;
+  const scaled = useMemo(() => reaching(course, level), [course, level]);
+  const shape = useMemo(() => rateShape(scaled, drawn, wide), [scaled, drawn, wide]);
+  const up = (share: number) => shareIn(share, scaled.domain);
   const only = stretches.find(({ share }) => share !== null);
 
   return (
@@ -647,6 +660,7 @@ export function RateChart({
           {!few && (
             <RateAnswer
               course={course}
+              target={level === undefined ? undefined : target}
               better={better}
               colors={colors}
               words={words}
@@ -686,13 +700,14 @@ export function RateChart({
               >
                 {!few && (
                   <RateGround
-                    course={course}
+                    course={scaled}
                     shape={shape}
                     better={better}
                     colors={colors}
                     drawIn={drawIn}
                   />
                 )}
+                {!few && level !== undefined && <RateTargetLine at={up(level)} height={drawn} />}
                 {/* Over the ground, which would hide it, and under the line. */}
                 {active && (
                   <div
@@ -744,7 +759,7 @@ export function RateChart({
                   />
                 ) : (
                   <RateMarks
-                    course={course}
+                    course={scaled}
                     shape={shape}
                     better={better}
                     colors={colors}
@@ -752,6 +767,11 @@ export function RateChart({
                     wide={wide}
                     masked={unit}
                     hushed={activeIndex !== null}
+                    struck={
+                      level === undefined
+                        ? ""
+                        : struckBy(up(level), shape.figures, up, drawn).join(" ")
+                    }
                     drawIn={drawIn}
                   />
                 )}

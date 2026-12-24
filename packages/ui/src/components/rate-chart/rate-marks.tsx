@@ -5,6 +5,7 @@ import { memo, useId } from "react";
 import type { MaskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { forcedBetween, forcedBox, forcedRule, forcedStroke } from "@/internal/chart/forced-colors";
+import { lane } from "@/internal/chart/lane";
 import { SIZE } from "@/internal/chart/path";
 import { share as shareIn } from "@/internal/chart/scale";
 import {
@@ -16,6 +17,7 @@ import {
 import { dotted } from "@/internal/chart/usual-marks";
 import { cn } from "@/lib/cn";
 
+import { targetLine } from "./rate-answer";
 import { type Figured, INSET, OUT } from "./rate-figures";
 import { type Course, directionOf, MANY, says } from "./rate-reading";
 import { RateRing } from "./rate-ring";
@@ -174,6 +176,23 @@ export const RateGround = memo(function RateGround({
   );
 });
 
+/**
+ * A level beside the usual, over the ground and under the course. It is moved by `translate` and at
+ * once, as it may stand where a slider stands; its name and its rate are in the answer.
+ */
+export function RateTargetLine({ at, height }: { at: number; height: number }) {
+  return (
+    <div aria-hidden className="absolute inset-x-0" style={INSET}>
+      <div className={lane} style={{ translate: `0 ${-Math.round(at * height)}px` }}>
+        <div
+          data-slot="rate-chart-target"
+          className={cn("absolute inset-x-0 bottom-0", targetLine)}
+        />
+      </div>
+    </div>
+  );
+}
+
 type RateMarksProps = Placed & {
   /** How a share is written. */
   write: (share: number) => string;
@@ -183,6 +202,8 @@ type RateMarksProps = Placed & {
   masked: MaskUnit | undefined;
   /** The figures make room for what is said over them: one is read, or its list stands open. */
   hushed: boolean;
+  /** The stretches whose figure a level runs through (`struckBy`), joined: the readout says it. */
+  struck: string;
 };
 
 /**
@@ -198,6 +219,7 @@ export const RateMarks = memo(function RateMarks({
   wide,
   masked,
   hushed,
+  struck,
   drawIn,
 }: RateMarksProps) {
   const id = `rate${useId().replace(/[^\w-]/g, "")}`;
@@ -279,7 +301,9 @@ export const RateMarks = memo(function RateMarks({
               TIERS[from],
               // The readout lies over them, and its hairline would run through one.
               "transition-opacity",
-              hushed ? "opacity-0 spring-snap" : "spring-leave",
+              hushed || struck.split(" ").includes(String(one.index))
+                ? "opacity-0 spring-snap"
+                : "spring-leave",
             )}
             style={{
               // Centred on its mark, aside where only one side of it is free (`asideOf`), and inside

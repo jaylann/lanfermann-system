@@ -1595,6 +1595,13 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     a dip with their dots, the quiet line on its ground, and nothing that is not in the plot. The
     counts add up to all stretches; one still being counted has no verdict yet and is counted as
     that. No value axis stands beside it, for what is read is inside or outside.
+  - **A second level is a line with its name in the legend** (`target`, #678): a goal, a promised rate,
+    the one a slider stands at. It judges nothing. On the line, as a `TimeSeriesChart` writes its goal,
+    the name would lie on the course or the ground at most heights; after its own line in the legend it
+    can't, at any width, and the usual is named there too. The line is nearly in ink, the usual's is
+    grey: in one grey they were the same line in the legend. It moves by a transform and at once, as a
+    slider may hold it, the scale grows only once it lies past it, and a share it would run through
+    fades, for a number standing on a line reads as that line's; the readout still says it.
   - **A stretch is as wide as it is long**, and its share runs on level to where the course begins
     and ends. Nought is a share like any other. On too few to say anything (under four expected
     cases, unless far more came than chance can bring about) it is a hollow ring on the usual line; nobody counted, a gap in the ground and the line;

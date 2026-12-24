@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { asideOf, FIGURE, FIGURE_WIDTHS, figuresOf, figureWidth, OUT } from "./rate-figures";
+import {
+  asideOf,
+  FIGURE,
+  FIGURE_WIDTHS,
+  figuresOf,
+  figureWidth,
+  OUT,
+  struckBy,
+} from "./rate-figures";
 import { courseOf, type RateStretch } from "./rate-reading";
 import { busy, holes, months, shop, tiny, weeks } from "./story-data";
 
@@ -73,6 +81,22 @@ describe("the figures in the plot", () => {
     const shown = (wide: number) =>
       figuresOf(course.stretches, place(course), height, wide).filter(({ from }) => from === 0);
     expect(shown(110).length).toBeLessThan(shown(FIGURE).length);
+  });
+
+  it("give way to a level that would run through them, and to no other", () => {
+    const course = read(shop);
+    const up = place(course);
+    const figures = figuresOf(course.stretches, up, height);
+    const struck = (px: number) =>
+      struckBy(up(course.stretches[3]!.share!) + px / height, figures, up, height);
+    // Its figure stands 10 to 22px over the mark of 10,6 %.
+    expect([0, 7, 9, 16, 23, 25].map((px) => struck(px).includes(3))).toEqual([
+      ...[false, false, true, true, true, false],
+    ]);
+    // Under it on the other side.
+    const low = up(course.stretches[5]!.share!) * height;
+    expect(struckBy((low - 16) / height, figures, up, height)).toContain(5);
+    expect(struckBy((low + 16) / height, figures, up, height)).not.toContain(5);
   });
 
   it("stand aside where the ground comes up on one side of their mark", () => {

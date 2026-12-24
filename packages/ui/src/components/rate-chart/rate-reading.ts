@@ -313,6 +313,18 @@ export function courseOf(
   };
 }
 
+/** Whether a level can stand in the plot of a course: a rate as its own are (`target`). */
+export const isLevel = (value: number | undefined, { share }: Course): value is number =>
+  isRate(value, share);
+
+/** A course whose scale also holds a level the caller draws in it. */
+export const reaching = (course: Course, level: number | undefined): Course => {
+  const [low, high] = course.domain;
+  return level === undefined || (level >= low && level <= high)
+    ? course
+    : { ...course, domain: [Math.min(low, level), Math.max(high, level)] };
+};
+
 /**
  * The first stretch that is still being counted (`incomplete`), Infinity where none is: of a moment
  * the one it lies in, by where that really ends, or the next one after a hole.
