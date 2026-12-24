@@ -375,6 +375,7 @@ export function PropertyEditor({
   if (property.type === "date") {
     return (
       <DateEditor
+        label={property.label}
         keyProps={keyProps}
         popup={home.popup}
         face={face}
@@ -630,6 +631,7 @@ export function DateSheet({
 }
 
 function DateEditor({
+  label,
   keyProps,
   popup,
   face,
@@ -638,6 +640,7 @@ function DateEditor({
   timeRequired,
   save,
 }: {
+  label: string;
   keyProps: ValueKeyProps;
   popup: FocusHome["popup"];
   face: ReactNode;
@@ -652,7 +655,7 @@ function DateEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent {...popup} align="start" className="w-auto gap-2 p-2">
+      <PopoverContent {...popup} align="start" aria-label={label} className="w-auto gap-2 p-2">
         <DateSheet
           value={value}
           time={time}
@@ -730,7 +733,7 @@ function TextEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent {...popup} align="start" className="w-64 p-2">
+      <PopoverContent {...popup} align="start" aria-label={property.label} className="w-64 p-2">
         <Input
           size="sm"
           aria-label={property.label}
