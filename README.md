@@ -224,7 +224,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `SideNavTree`, `TableOfContents`, `Pager`, `ParameterList`, `ReferenceEntry`, `DocsLayout`,
   `Sidebar`, `AppShell`, `AppFramePreview`, `PageHeader`, `Banner`, `FirstLine`, `Empty`,
   `Skeleton`, `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`, `ScoreRing`, `Rating`,
-  `RollingNumber`, `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`,
+  `Star`, `StarRow`, `RollingNumber`, `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`,
   `DetailPane`, `DetailPaneLayout`, `StickyDetailPane`, `StickyRail`, `ReflowGrid`,
   `ReflowGridSkeleton`, `Timeline`, `Steps`, `Toolbar`, `Accordion`, `Collapsible`, `ScrollFade`,
   `Shimmer`, `Grow`, `Trace`, `TraceSummary`, `Message`, `Conversation`, `Sources`, `Attachment`,

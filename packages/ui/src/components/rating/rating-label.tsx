@@ -4,9 +4,9 @@ import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 /**
- * What assistive tech hears of a `Rating`: „4,4 von 5 Sternen“, in the language of the nearest
+ * What assistive tech hears of a `Rating`: „4,6 von 5 Sternen“, in the language of the nearest
  * `LocaleProvider`. A client leaf, so the stars themselves stay server-safe. With `figure` the
- * same number as it is seen where a row of stars has no room, „4,4 von 10“. Internal.
+ * same number as it is seen where a row of stars has no room, „4,6 von 10“. Internal.
  */
 export function RatingLabel({
   given,

@@ -1066,6 +1066,9 @@ export {
   type SparklineStretch,
 } from "./components/sparkline/sparkline";
 export { Spinner, type SpinnerProps } from "./components/spinner/spinner";
+export { Star, type StarProps } from "./components/star/star";
+export type { StarTone } from "./components/star/star-drawing";
+export { StarRow, type StarRowProps } from "./components/star/star-row";
 export {
   Stat,
   StatChange,

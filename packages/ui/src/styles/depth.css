@@ -3,8 +3,9 @@
  * component follows. The look is "Fase" (see DESIGN.md): glossy faces, 1px edges in the fill's
  * own hue, a light top edge, short soft shadows.
  *
- * The rule: only what moves casts a shadow. The one exception is the seam, where a website's
- * sections lie on each other as plates (Justin, 2026-11-16).
+ * The rule: only what moves casts a shadow. The two exceptions are the seam, where a website's
+ * sections lie on each other as plates (Justin, 2026-11-16), and a star that was given, raised
+ * though nobody presses it (Justin, 2026-12-23).
  *   Panel    content and ground                  flat; rules and lines, no shadow
  *   Fitting  what a hand presses                 depth-raised (+ -hover, depth-pressed)
  *   Plug     a fitting seated in a socket        depth-plug (a checked box)
@@ -20,6 +21,8 @@
  *                                                that is typed into)
  *   Bar      the site's bar over the page        depth-bar
  *   Seam     where two sections of a site meet   depth-seam (components/seam)
+ *   Star     a star somebody gave, and the       --depth-star-*: a star is no box, so no
+ *            hollow of one that is not given     box-shadow draws it (components/star)
  *
  * One light, from above, tinted: edges and contact shadows come from Ink (19 18 28), ambient
  * shadows from Ink mixed 30% toward Indigo (42 37 82), never neutral black.
@@ -158,6 +161,21 @@
   --depth-tile-contact: rgb(19 18 28 / 0.14);
   --depth-tile-ambient: rgb(42 37 82 / 0.16);
 
+  /* a star (`Star`): the key's cut on a face in body text's colour or a tone's, so its edge is
+     that colour, darkened. One that is not given is a hollow in the ground, see-through, so it
+     is let into whatever lies under it. These are its colours; how wide each is and how much of
+     the shades a small star takes depends on its size and stands in components/star. */
+  --depth-star-gloss-top: rgb(255 255 255 / 0.24);
+  --depth-star-gloss-mid: rgb(255 255 255 / 0.08);
+  --depth-star-gloss-foot: rgb(255 255 255 / 0);
+  --depth-star-hi: rgb(255 255 255 / 0.2);
+  --depth-star-lo: rgb(0 0 0 / 0.26);
+  --depth-star-edge: color-mix(in oklab, currentColor 60%, #08070c);
+  --depth-star-contact: rgb(19 18 28 / 0.13);
+  --depth-star-socket: color-mix(in oklab, var(--lf-line) 24%, transparent);
+  --depth-star-socket-shade: rgb(19 18 28 / 0.14);
+  --depth-star-rim: var(--lf-line);
+
   --depth-socket-rim: rgb(19 18 28 / 0.24);
   --depth-socket-shade: rgb(19 18 28 / 0.1);
   --depth-trough-edge: rgb(19 18 28 / 0.07);
@@ -282,6 +300,17 @@
   --depth-tile-lo: rgb(0 0 0 / 0.25);
   --depth-tile-contact: rgb(8 7 12 / 0.6);
   --depth-tile-ambient: rgb(8 7 12 / 0.35);
+
+  --depth-star-gloss-top: rgb(255 255 255 / 0.5);
+  --depth-star-gloss-mid: rgb(255 255 255 / 0);
+  --depth-star-gloss-foot: rgb(19 18 28 / 0.14);
+  --depth-star-hi: rgb(255 255 255 / 0.7);
+  --depth-star-lo: rgb(19 18 28 / 0.18);
+  --depth-star-edge: rgb(8 7 12 / 0.6);
+  --depth-star-contact: rgb(8 7 12 / 0.19);
+  --depth-star-socket: rgb(8 7 12 / 0.42);
+  --depth-star-socket-shade: rgb(8 7 12 / 0.4);
+  --depth-star-rim: var(--lf-line);
 
   --depth-socket-rim: rgb(255 255 255 / 0.22);
   --depth-socket-shade: rgb(8 7 12 / 0.5);
@@ -437,6 +466,17 @@
   --depth-tile-lo: rgb(19 18 28 / 0.2);
   --depth-tile-contact: rgb(19 18 28 / 0.26);
   --depth-tile-ambient: rgb(19 18 28 / 0.22);
+
+  --depth-star-gloss-top: rgb(255 255 255 / 0.5);
+  --depth-star-gloss-mid: rgb(255 255 255 / 0);
+  --depth-star-gloss-foot: rgb(42 37 82 / 0.24);
+  --depth-star-hi: rgb(255 255 255 / 0.7);
+  --depth-star-lo: rgb(42 37 82 / 0.2);
+  --depth-star-edge: rgb(19 18 28 / 0.28);
+  --depth-star-contact: rgb(19 18 28 / 0.17);
+  --depth-star-socket: rgb(19 18 28 / 0.18);
+  --depth-star-socket-shade: rgb(19 18 28 / 0.28);
+  --depth-star-rim: var(--lf-line);
 
   --depth-socket-rim: rgb(255 255 255 / 0.5);
   --depth-socket-shade: rgb(19 18 28 / 0.25);
