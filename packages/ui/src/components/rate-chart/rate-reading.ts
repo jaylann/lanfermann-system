@@ -11,6 +11,7 @@ import {
   type Room,
   roomOf,
   sideOf,
+  totalOf,
   usualOf,
   type Verdict,
   verdictOf,
@@ -161,7 +162,7 @@ function sameDayOf(next: number, start: number, interval: TimeInterval): number 
 
 /** Whether a number can be a rate at all; one that is a `share` is no more than the whole. */
 const isRate = (value: number | undefined, share: boolean): value is number =>
-  value !== undefined && value >= 0 && value <= (share ? 1 : Number.MAX_VALUE);
+  isKnown(value) && value >= 0 && (!share || value <= 1);
 
 /**
  * The usual a caller names, and how many it was counted on: Infinity for a rate by itself, which is
@@ -178,12 +179,15 @@ function namedUsual(
 
 /** The verdict on a stretch, which is the page's where it gives one (`unusual`). */
 function judged(told: Verdict, share: number | null, usual: number, own?: boolean): Verdict {
-  if (own === undefined || share === null || told === "unknown") return told;
+  if (own === undefined || share === null) return told;
   if (own && share !== usual) return share > usual ? "above" : "below";
   return told === "few" ? told : "within";
 }
 
-/** The room of a stretch, ending at a share it is not to hold and reaching to one it is. */
+/**
+ * The room of a stretch, ending at a share it is not to hold and reaching to one it is: its own, where
+ * the verdict is the chart's.
+ */
 function heldTo({ low, high }: Room, share: number, verdict: Verdict): Room {
   if (verdict === "above") return { low, high: Math.min(high, share) };
   if (verdict === "below") return { low: Math.max(low, share), high };
@@ -251,6 +255,7 @@ export function courseOf(
     on: Infinity,
   };
 
+  const against = { on, share: isShare };
   const read = known.map((one, index): Read => {
     const span = spans[index]!;
     const before = spans[index - 1];
@@ -259,16 +264,11 @@ export function courseOf(
     const verdict =
       usual === null
         ? "few"
-        : judged(
-            verdictOf(one, usual, confidence, { on, share: isShare }),
-            share,
-            usual,
-            own.unusual,
-          );
+        : judged(verdictOf(one, usual, confidence, against), share, usual, own.unusual);
     const room =
       usual === null || share === null || verdict === "few"
         ? null
-        : roomOf(usual, one.whole!, confidence, { on, share: isShare });
+        : heldTo(roomOf(usual, one.whole!, confidence, against), share, verdict);
     const [left, right] = [shareIn(span.start, [start, end]), shareIn(span.end, [start, end])];
     return {
       ...one,
@@ -281,7 +281,7 @@ export function courseOf(
       right,
       x: (left + right) / 2,
       share,
-      room: room && own.unusual !== undefined ? heldTo(room, share!, verdict) : room,
+      room,
       verdict,
       open: false,
       // Half a stretch without a word is a hole as one that is not known.
@@ -378,10 +378,7 @@ export const says = ({ share, verdict }: Read) => share !== null && verdict !== 
  */
 export function tooFewIn({ stretches, usual }: Course): { part: number; whole: number } | null {
   if (usual === null || stretches.some(says)) return null;
-  const counted = stretches.filter(({ whole }) => whole !== null);
-  if (counted.length === 0) return null;
-  const sum = (of: "part" | "whole") => counted.reduce((all, one) => all + one[of]!, 0);
-  return { part: sum("part"), whole: sum("whole") };
+  return stretches.some(({ whole }) => whole !== null) ? totalOf(stretches) : null;
 }
 
 /** The side of the usual a stretch clearly stands on; null for any other. */

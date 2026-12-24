@@ -5,7 +5,6 @@ import { memo, useId } from "react";
 import type { MaskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { forcedBetween, forcedBox, forcedRule, forcedStroke } from "@/internal/chart/forced-colors";
-import { lane } from "@/internal/chart/lane";
 import { SIZE } from "@/internal/chart/path";
 import { share as shareIn } from "@/internal/chart/scale";
 import {
@@ -183,12 +182,11 @@ export const RateGround = memo(function RateGround({
 export function RateTargetLine({ at, height }: { at: number; height: number }) {
   return (
     <div aria-hidden className="absolute inset-x-0" style={INSET}>
-      <div className={lane} style={{ translate: `0 ${-Math.round(at * height)}px` }}>
-        <div
-          data-slot="rate-chart-target"
-          className={cn("absolute inset-x-0 bottom-0", targetLine)}
-        />
-      </div>
+      <div
+        data-slot="rate-chart-target"
+        className={cn("absolute inset-x-0 bottom-0", targetLine)}
+        style={{ translate: `0 ${-Math.round(at * height)}px` }}
+      />
     </div>
   );
 }
@@ -196,8 +194,6 @@ export function RateTargetLine({ at, height }: { at: number; height: number }) {
 type RateMarksProps = Placed & {
   /** How a share is written. */
   write: (share: number) => string;
-  /** The room each of them has, in px (`figureWidth`). */
-  wide: number;
   /** The figures are hidden: glyphs with this unit stand in their place. */
   masked: MaskUnit | undefined;
   /** The figures make room for what is said over them: one is read, or its list stands open. */
@@ -212,11 +208,10 @@ type RateMarksProps = Placed & {
  */
 export const RateMarks = memo(function RateMarks({
   course: { stretches, usual, domain },
-  shape: { lines, clear, quiet, figures },
+  shape: { lines, clear, quiet, wide, figures },
   better,
   colors,
   write,
-  wide,
   masked,
   hushed,
   struck,

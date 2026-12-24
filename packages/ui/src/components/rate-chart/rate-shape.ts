@@ -32,7 +32,7 @@ export type RateShape = ReturnType<typeof rateShape>;
  * The shape of a course in a plot that is `height` px high from its lowest to its highest share, with
  * figures that are `wide` px wide (`figureWidth`).
  */
-export function rateShape({ stretches, domain }: Course, height: number, wide?: number) {
+export function rateShape({ stretches, domain }: Course, height: number, wide: number) {
   const up = (share: number) => shareIn(share, domain);
   const y = (share: number) => 1 - up(share);
   const runs = runsOf(stretches.filter(says));
@@ -104,5 +104,5 @@ export function rateShape({ stretches, domain }: Course, height: number, wide?: 
     cuts.length === 0
       ? undefined
       : [...cuts, [2, 2] as const].map(([to], index) => [cuts[index - 1]?.[1] ?? -1, to] as const);
-  return { grounds, lines, clear, quiet, figures: figuresOf(stretches, up, height, wide) };
+  return { grounds, lines, clear, quiet, wide, figures: figuresOf(stretches, up, height, wide) };
 }

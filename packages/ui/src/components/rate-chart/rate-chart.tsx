@@ -317,13 +317,17 @@ export function RateChart({
 
   // By their numbers, as counts are often written in place: another object on every render.
   const [usualPart, usualWhole] = typeof usual === "object" ? [usual.part, usual.whole] : [usual];
-  const read = useMemo(() => {
-    const usual =
-      usualPart !== undefined && usualWhole !== undefined
-        ? { part: usualPart, whole: usualWhole }
-        : usualPart;
-    return courseOf(data, { usual, share, confidence, interval, zone });
-  }, [data, usualPart, usualWhole, share, confidence, interval, zone]);
+  const read = useMemo(
+    () =>
+      courseOf(data, {
+        usual: usualWhole === undefined ? usualPart : { part: usualPart!, whole: usualWhole },
+        share,
+        confidence,
+        interval,
+        zone,
+      }),
+    [data, usualPart, usualWhole, share, confidence, interval, zone],
+  );
   // By its number: `incomplete` is often written in place, another object on every render.
   const open = openFrom(read, incomplete);
   const course = useMemo(() => countingFrom(read, open), [read, open]);
@@ -626,7 +630,9 @@ export function RateChart({
       ),
     [unit, stretches, write],
   );
-  const level = isLevel(target?.value, course) ? target.value : undefined;
+  // Named in the answer: no answer, no level.
+  const goal = !few && target && isLevel(target.value, course) ? target : undefined;
+  const level = goal?.value;
   const scaled = useMemo(() => reaching(course, level), [course, level]);
   const shape = useMemo(() => rateShape(scaled, drawn, wide), [scaled, drawn, wide]);
   const up = (share: number) => shareIn(share, scaled.domain);
@@ -671,7 +677,7 @@ export function RateChart({
           {!few && (
             <RateAnswer
               course={course}
-              target={level === undefined ? undefined : target}
+              target={goal}
               better={better}
               colors={colors}
               words={words}
@@ -702,8 +708,8 @@ export function RateChart({
                 onBlur={hide}
                 className={cn(
                   "@container relative touch-pan-y transition-opacity spring-settle select-none",
-                  // As high as its sentence, where that is long.
-                  few ? "min-h-(--chart-height)" : "h-(--chart-height)",
+                  // The sentence in place of a course may need more (`RateFew`).
+                  !few && "h-(--chart-height)",
                   pending && "opacity-45",
                   onPointClick && "cursor-pointer",
                   // The readout may be taller than the plot: over the dates, under a page's bar.
@@ -720,7 +726,7 @@ export function RateChart({
                     drawIn={drawIn}
                   />
                 )}
-                {!few && level !== undefined && <RateTargetLine at={up(level)} height={drawn} />}
+                {level !== undefined && <RateTargetLine at={up(level)} height={drawn} />}
                 {/* Over the ground, which would hide it, and under the line. */}
                 {active && (
                   <div
@@ -777,7 +783,6 @@ export function RateChart({
                     better={better}
                     colors={colors}
                     write={write}
-                    wide={wide}
                     masked={unit}
                     hushed={activeIndex !== null}
                     struck={

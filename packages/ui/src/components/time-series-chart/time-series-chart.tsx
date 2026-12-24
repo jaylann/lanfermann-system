@@ -65,8 +65,7 @@ import {
 import {
   type ChartMarker,
   flagLook,
-  hasFlag,
-  periodsIn,
+  hasPeriods,
   placeMarkers,
   sayMarked,
 } from "@/internal/chart/markers";
@@ -113,7 +112,8 @@ import {
   FLAG_STRIP,
   followOnlyLink,
   listNotes,
-  MarkerCell,
+  MarkerCells,
+  MarkerHeads,
   MarkerLayer,
   notesAt,
   notesByDay,
@@ -976,7 +976,7 @@ export function TimeSeriesChart<Row>({
   const withMarkers = !group && places.flags.length + places.spans.length > 0;
   // They stand in a strip (`marks`), or as chips tied to their points.
   const withFlags = withMarkers && places.flags.length > 0;
-  const withPeriods = withMarkers && places.spans.some(({ marker }) => !hasFlag(marker));
+  const withPeriods = withMarkers && hasPeriods(places);
   const look = withFlags ? marksLook(markers, marks, marksAt) : undefined;
   const strip = useMemo(
     () => (look ? planStrip(places, { times, xs, clock }, look, locale ?? tag) : undefined),
@@ -2263,8 +2263,10 @@ export function TimeSeriesChart<Row>({
                     {label}
                   </th>
                 ))}
-                {(details || withPeriods) && <th scope="col">{words.details}</th>}
-                {withFlags && <th scope="col">{words.markers}</th>}
+                <MarkerHeads
+                  details={details || withPeriods ? words.details : undefined}
+                  markers={withFlags ? words.markers : undefined}
+                />
               </tr>
             </thead>
             <tbody>
@@ -2288,19 +2290,13 @@ export function TimeSeriesChart<Row>({
                   {wayColumns?.cells[index]?.map((text, column) => (
                     <td key={column}>{text}</td>
                   ))}
-                  {(lines || withPeriods) && (
-                    <MarkerCell
-                      also={sayDetails(lines?.[index] ?? [])}
-                      markers={periodsIn(places.at(index))}
-                      onMarkerClick={onMarkerClick}
-                    />
-                  )}
-                  {withFlags && (
-                    <MarkerCell
-                      markers={places.at(index).filter(hasFlag)}
-                      onMarkerClick={onMarkerClick}
-                    />
-                  )}
+                  <MarkerCells
+                    details={lines !== undefined || withPeriods}
+                    happened={withFlags}
+                    also={lines && sayDetails(lines[index]!)}
+                    markers={places.at(index)}
+                    onMarkerClick={onMarkerClick}
+                  />
                 </tr>
               ))}
             </tbody>

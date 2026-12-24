@@ -110,8 +110,16 @@ export const weeks = course(
   }),
 );
 
-/** Whole months, which need no `to`: cancellations among the orders. */
-export const months: RateStretch[] = [
+/** Whole months, which need no `to`, from the `first` of 2026 on. */
+const monthly = (first: number, counts: readonly [part: number, whole: number][]): RateStretch[] =>
+  counts.map(([part, whole], index) => ({
+    from: `2026-${String(index + first).padStart(2, "0")}-01`,
+    part,
+    whole,
+  }));
+
+/** Cancellations among the orders. */
+export const months = monthly(4, [
   [41, 1310],
   [38, 1204],
   [44, 1390],
@@ -120,11 +128,7 @@ export const months: RateStretch[] = [
   [40, 1295],
   [22, 1341],
   [39, 1188],
-].map(([part, whole], index) => ({
-  from: `2026-${String(index + 4).padStart(2, "0")}-01`,
-  part: part!,
-  whole: whole!,
-}));
+]);
 
 /** Parcels that came back, week by week, and those of the one week before a new box. */
 export const parcels = course("2026-09-07", 7, [
@@ -140,7 +144,7 @@ export const parcels = course("2026-09-07", 7, [
 export const parcelsBefore = { part: 39, whole: 262 };
 
 /** Repairs of a bicycle rental, month by month: some wheels come in twice, so there may be more of them. */
-export const repairs: RateStretch[] = [
+export const repairs = monthly(3, [
   [129, 118],
   [121, 126],
   [146, 131],
@@ -151,11 +155,7 @@ export const repairs: RateStretch[] = [
   [150, 139],
   [109, 137],
   [94, 128],
-].map(([part, whole], index) => ({
-  from: `2026-${String(index + 3).padStart(2, "0")}-01`,
-  part: part!,
-  whole: whole!,
-}));
+]);
 
 const press = { kind: "Presse", icon: News01Icon };
 const price = { kind: "Preis", icon: Tag01Icon };

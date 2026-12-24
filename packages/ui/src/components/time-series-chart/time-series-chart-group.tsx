@@ -55,7 +55,7 @@ import {
   raisedDays,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { hasFlag, placeMarkers, sayMarked } from "@/internal/chart/markers";
+import { hasFlag, hasPeriods, placeMarkers, sayMarked } from "@/internal/chart/markers";
 import { Readout, type ReadoutContent, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
@@ -1052,9 +1052,7 @@ export function TimeSeriesChartGroup({
           ref={table}
           label={label}
           time={words.time}
-          detailsHead={
-            places.spans.some(({ marker }) => !hasFlag(marker)) ? words.details : undefined
-          }
+          detailsHead={hasPeriods(places) ? words.details : undefined}
           markersHead={flagged ? words.markers : undefined}
           moments={dated}
           charts={charts}

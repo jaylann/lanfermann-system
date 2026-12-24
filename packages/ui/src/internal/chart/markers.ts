@@ -192,6 +192,10 @@ export const hasFlag = ({ until, flag }: ChartMarker) =>
 export const periodsIn = <M extends ChartMarker>(markers: readonly M[]): M[] =>
   markers.filter((marker) => !hasFlag(marker));
 
+/** Whether a chart has any such period, for the column its table has for them. */
+export const hasPeriods = ({ spans }: Pick<MarkerPlaces<ChartMarker>, "spans">): boolean =>
+  spans.some(({ marker }) => !hasFlag(marker));
+
 /**
  * What the keys say of the markers of a point: what happened after its `heading` („Ereignisse: …“),
  * and the periods without a flag by themselves, in a part of their own.
@@ -235,8 +239,7 @@ export function placeMarkers<M extends ChartMarker>(
   const spans: MarkerSpan<M>[] = [];
   const flags = new Map<number, { markers: M[]; moments: M[] }>();
   const byPoint: M[][] = times.map(() => []);
-  const flagless = markers.filter((marker) => !hasFlag(marker));
-  for (const marker of [...markers.filter(hasFlag), ...flagless]) {
+  for (const marker of [...markers.filter(hasFlag), ...periodsIn(markers)]) {
     const at = read(marker.at);
     if (!Number.isFinite(at)) continue;
     const until = marker.until === undefined ? Number.NaN : read(marker.until);

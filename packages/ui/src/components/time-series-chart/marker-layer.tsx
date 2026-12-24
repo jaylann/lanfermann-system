@@ -18,6 +18,7 @@ import {
   hasFlag,
   markerPaint,
   type MarkerPlaces,
+  periodsIn,
   spokenOf,
 } from "@/internal/chart/markers";
 import type { ReadoutContent, ReadoutNote } from "@/internal/chart/readout";
@@ -108,11 +109,51 @@ export function notesAt(
   }));
 }
 
+/** The heads over `MarkerCells`, each where the table has that column. */
+export function MarkerHeads({
+  details,
+  markers,
+}: {
+  details: string | undefined;
+  markers: string | undefined;
+}) {
+  return (
+    <>
+      {details !== undefined && <th scope="col">{details}</th>}
+      {markers !== undefined && <th scope="col">{markers}</th>}
+    </>
+  );
+}
+
 /**
- * Some of the markers of a point in the table, each one's link with it, after what else the cell says
- * (`also`).
+ * The markers of a point in the table: the periods without a flag with what else there is to say of it
+ * (`also`), and what happened in a column of its own, each where the table has that column.
  */
-export function MarkerCell({
+export function MarkerCells({
+  details,
+  happened,
+  also,
+  markers,
+  onMarkerClick,
+}: {
+  details: boolean;
+  happened: boolean;
+  also?: string;
+  markers: readonly KeyedMarker[];
+  onMarkerClick: OnMarkerClick | undefined;
+}) {
+  return (
+    <>
+      {details && (
+        <MarkerCell also={also} markers={periodsIn(markers)} onMarkerClick={onMarkerClick} />
+      )}
+      {happened && <MarkerCell markers={markers.filter(hasFlag)} onMarkerClick={onMarkerClick} />}
+    </>
+  );
+}
+
+/** Some of them, each one's link with it. */
+function MarkerCell({
   also = "",
   markers,
   onMarkerClick,

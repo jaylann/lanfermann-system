@@ -1,10 +1,10 @@
 import { memo, type MouseEvent, type RefObject } from "react";
 
 import type { GroupReading, KeyedMarker } from "@/internal/chart/group";
-import { type ChartMarker, hasFlag, type MarkerPlaces, periodsIn } from "@/internal/chart/markers";
+import type { ChartMarker, MarkerPlaces } from "@/internal/chart/markers";
 import type { ReadoutRow } from "@/internal/chart/readout";
 
-import { MarkerCell } from "./marker-layer";
+import { MarkerCells, MarkerHeads } from "./marker-layer";
 
 /** What a chart of a group says, with the chart's id. */
 export type ChartReading = GroupReading & { id: string };
@@ -67,8 +67,7 @@ export const GroupTable = memo(function GroupTable({
                 </th>
               )),
             )}
-            {detailsHead && <th scope="col">{detailsHead}</th>}
-            {markersHead && <th scope="col">{markersHead}</th>}
+            <MarkerHeads details={detailsHead} markers={markersHead} />
           </tr>
         </thead>
         <tbody>
@@ -81,18 +80,12 @@ export const GroupTable = memo(function GroupTable({
                   {row.usual && ` (${row.usual})`}
                 </td>
               ))}
-              {detailsHead && (
-                <MarkerCell
-                  markers={periodsIn(places?.at(index) ?? [])}
-                  onMarkerClick={onMarkerClick}
-                />
-              )}
-              {markersHead && (
-                <MarkerCell
-                  markers={(places?.at(index) ?? []).filter(hasFlag)}
-                  onMarkerClick={onMarkerClick}
-                />
-              )}
+              <MarkerCells
+                details={detailsHead !== undefined}
+                happened={markersHead !== undefined}
+                markers={places?.at(index) ?? []}
+                onMarkerClick={onMarkerClick}
+              />
             </tr>
           ))}
         </tbody>
