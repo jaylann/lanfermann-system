@@ -16,7 +16,8 @@ import {
 import { dotted } from "@/internal/chart/usual-marks";
 import { cn } from "@/lib/cn";
 
-import { FIGURE, type Figured, INSET, OUT } from "./rate-figures";
+import { targetLine } from "./rate-answer";
+import { type Figured, INSET, OUT } from "./rate-figures";
 import { type Course, directionOf, MANY, says } from "./rate-reading";
 import { RateRing } from "./rate-ring";
 import type { RateShape } from "./rate-shape";
@@ -174,6 +175,22 @@ export const RateGround = memo(function RateGround({
   );
 });
 
+/**
+ * A level beside the usual, over the ground and under the course. It is moved by `translate` and at
+ * once, as it may stand where a slider stands; its name and its rate are in the answer.
+ */
+export function RateTargetLine({ at, height }: { at: number; height: number }) {
+  return (
+    <div aria-hidden className="absolute inset-x-0" style={INSET}>
+      <div
+        data-slot="rate-chart-target"
+        className={cn("absolute inset-x-0 bottom-0", targetLine)}
+        style={{ translate: `0 ${-Math.round(at * height)}px` }}
+      />
+    </div>
+  );
+}
+
 type RateMarksProps = Placed & {
   /** How a share is written. */
   write: (share: number) => string;
@@ -181,6 +198,8 @@ type RateMarksProps = Placed & {
   masked: MaskUnit | undefined;
   /** The figures make room for what is said over them: one is read, or its list stands open. */
   hushed: boolean;
+  /** The stretches whose figure a level runs through (`struckBy`), joined: the readout says it. */
+  struck: string;
 };
 
 /**
@@ -189,12 +208,13 @@ type RateMarksProps = Placed & {
  */
 export const RateMarks = memo(function RateMarks({
   course: { stretches, usual, domain },
-  shape: { lines, clear, quiet, figures },
+  shape: { lines, clear, quiet, wide, figures },
   better,
   colors,
   write,
   masked,
   hushed,
+  struck,
   drawIn,
 }: RateMarksProps) {
   const id = `rate${useId().replace(/[^\w-]/g, "")}`;
@@ -276,12 +296,14 @@ export const RateMarks = memo(function RateMarks({
               TIERS[from],
               // The readout lies over them, and its hairline would run through one.
               "transition-opacity",
-              hushed ? "opacity-0 spring-snap" : "spring-leave",
+              hushed || struck.split(" ").includes(String(one.index))
+                ? "opacity-0 spring-snap"
+                : "spring-leave",
             )}
             style={{
               // Centred on its mark, aside where only one side of it is free (`asideOf`), and inside
               // the plot at either edge.
-              translate: `clamp(0px, calc(${cqw(one.x)} - 50% + clamp(${FIGURE / 2}px - ${cqw(before)}, 0px, ${cqw(after)} - ${FIGURE / 2}px)), calc(100cqw - 100%)) 0`,
+              translate: `clamp(0px, calc(${cqw(one.x)} - 50% + clamp(${wide / 2}px - ${cqw(before)}, 0px, ${cqw(after)} - ${wide / 2}px)), calc(100cqw - 100%)) 0`,
               [side === "above" ? "bottom" : "top"]:
                 `calc(${pc(side === "above" ? up(one.share!) : 1 - up(one.share!))} + ${OUT}px)`,
             }}

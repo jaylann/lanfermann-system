@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { MaskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import type { Verdict } from "@/internal/chart/chance";
-import { forcedChance, forcedRule, forcedStroke } from "@/internal/chart/forced-colors";
+import { forcedBox, forcedChance, forcedRule, forcedStroke } from "@/internal/chart/forced-colors";
 import {
   type Direction,
   type UsualBetter,
@@ -18,12 +18,22 @@ import { RateRing } from "./rate-ring";
 /** The words of the answer. */
 export type RateAnswerWords = Record<Verdict | "usual" | "counting", string>;
 
+/** A level beside the usual, and its name (`target`). */
+export type RateTarget = { value: number; label: string };
+
+/**
+ * The line of a `target`, in the plot and before its name: nearly in ink, as the usual beside it is the
+ * grey one, also in forced colours; and not all of it, or on a dark ground it is louder than the course.
+ */
+export const targetLine = cn("h-px bg-fg/80", forcedBox.text);
+
 /**
  * The answer in words, which is the chart's legend as well: how many stretches of each kind, after
  * the mark they are drawn with. It names exactly what is drawn: nothing here that is not there.
  */
 export function RateAnswer({
   course: { stretches, usual },
+  target,
   better,
   colors,
   words,
@@ -32,6 +42,7 @@ export function RateAnswer({
   hidden,
 }: {
   course: Course;
+  target: RateTarget | undefined;
   better: UsualBetter;
   colors: UsualColors;
   words: RateAnswerWords;
@@ -61,9 +72,18 @@ export function RateAnswer({
   // In colour where all of them stand clearly on one side, as they are drawn.
   const sides = new Set(running.map(directionOf));
   const [side] = sides.size === 1 ? sides : [];
-  const items: { key: keyof RateAnswerWords; glyph?: ReactNode; figure: ReactNode }[] = [
-    { key: "above", glyph: wave("more"), figure: count("above") },
-    { key: "below", glyph: wave("less"), figure: count("below") },
+  const shareOf = (share: number) =>
+    masked ? (
+      <>
+        <MaskedValue unit={masked} />
+        <span className="sr-only">{hidden}</span>
+      </>
+    ) : (
+      write(share)
+    );
+  const items: { key: string; glyph?: ReactNode; figure: ReactNode; label: string }[] = [
+    { key: "above", glyph: wave("more"), figure: count("above"), label: words.above },
+    { key: "below", glyph: wave("less"), figure: count("below"), label: words.below },
     {
       key: "within",
       glyph: (
@@ -74,27 +94,38 @@ export function RateAnswer({
         </span>
       ),
       figure: count("within"),
+      label: words.within,
     },
     {
       key: "usual",
       glyph: <span className={cn("h-px w-full bg-line", forcedRule)} />,
-      figure: masked ? (
-        <>
-          <MaskedValue unit={masked} />
-          <span className="sr-only">{hidden}</span>
-        </>
-      ) : (
-        write(usual!)
-      ),
+      figure: shareOf(usual!),
+      label: words.usual,
     },
+    ...(target
+      ? [
+          {
+            key: "target",
+            glyph: <span className={cn("w-full", targetLine)} />,
+            figure: shareOf(target.value),
+            label: target.label,
+          },
+        ]
+      : []),
     {
       key: "counting",
       glyph: <RateRing dashed tone={side ? inkOf(side) : undefined} className="fill-none" />,
       figure: running.length,
+      label: words.counting,
     },
-    { key: "few", glyph: <RateRing className="fill-none" />, figure: count("few") },
+    {
+      key: "few",
+      glyph: <RateRing className="fill-none" />,
+      figure: count("few"),
+      label: words.few,
+    },
     // Nothing is drawn where nobody knows, so no mark stands before it.
-    { key: "unknown", figure: count("unknown") },
+    { key: "unknown", figure: count("unknown"), label: words.unknown },
   ];
   return (
     <ul
@@ -103,16 +134,16 @@ export function RateAnswer({
     >
       {items
         .filter(({ figure }) => figure !== 0)
-        .map(({ key, glyph, figure }) => (
-          <li key={key} className="flex items-center gap-1.5">
+        .map(({ key, glyph, figure, label }) => (
+          <li key={key} className="flex min-w-0 items-start gap-1.5">
             {glyph && (
-              <span aria-hidden className="grid w-4 shrink-0 place-items-center">
+              <span aria-hidden className="grid h-5 w-4 shrink-0 place-items-center">
                 {glyph}
               </span>
             )}
-            <span>
+            <span className="min-w-0 wrap-break-word">
               <span className="font-medium text-fg tabular-nums">{figure} </span>
-              {words[key]}
+              {label}
             </span>
           </li>
         ))}

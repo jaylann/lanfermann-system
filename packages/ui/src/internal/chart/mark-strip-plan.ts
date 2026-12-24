@@ -20,6 +20,7 @@ import {
   type MarkerFlag,
   type MarkerPlaces,
   type MarkerSpan,
+  periodsIn,
   stretchEnds,
 } from "./markers";
 import { type ChartClock, crossesYear, shortLabel, spanLabel, unitStart } from "./time";
@@ -164,7 +165,7 @@ export function raisedDays<M extends KeyedMarker>(
   return {
     flags: places.flags,
     dayOf: datesOf(places, points, locale).dayOf,
-    periodsAt: (index) => places.at(index).filter((marker) => !hasFlag(marker)),
+    periodsAt: (index) => periodsIn(places.at(index)),
   };
 }
 

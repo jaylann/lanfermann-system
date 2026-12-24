@@ -855,6 +855,7 @@ export type { RankPlace, RankReach, RankSize } from "./components/rank/rank-layo
 export {
   RateChart,
   type RateChartActive,
+  type RateChartMarker,
   type RateChartProps,
   type RateChartWords,
   type RateStretch,
