@@ -224,16 +224,16 @@ const boxOf = (figure: Element, part: string) =>
 const onOneLine = (group: Element) =>
   rowsOf(group).every((row) => spread(row.map((each) => boxOf(each, "value").top)) < 0.5);
 
-/** What is cut off: a part whose content is wider than its box, or that leaves its figure. */
+/** What is cut off or runs out of its figure: every text that ends past the figure's own box. */
 const cutIn = (group: Element) =>
-  [...group.querySelectorAll<HTMLElement>('[data-slot="stat"]')].flatMap((figure) => {
-    const within = figure.getBoundingClientRect();
-    return [...figure.querySelectorAll<HTMLElement>("p")]
-      .filter(
-        (part) =>
-          part.scrollWidth > part.clientWidth + 1 ||
-          part.getBoundingClientRect().right > within.right + 0.5,
-      )
+  [...group.querySelectorAll('[data-slot="stat"]')].flatMap((figure) => {
+    const { right } = figure.getBoundingClientRect();
+    return [...figure.querySelectorAll("p")]
+      .filter((part) => {
+        const words = document.createRange();
+        words.selectNodeContents(part);
+        return words.getBoundingClientRect().right > right;
+      })
       .map((part) => part.textContent);
   });
 
