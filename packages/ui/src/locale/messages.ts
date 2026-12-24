@@ -539,6 +539,8 @@ const german = {
     /** Over the counts, and before one in words: „Gewirkt 11 von 13“. */
     worked: "Gewirkt",
     of: (judged: string) => `von ${judged}`,
+    /** What all tries of a kind came to, over the sums under the counts. */
+    sum: "Zusammen",
     /** The nought of the scale, and the ground around it. */
     usual: "Üblich",
     chance: "Im Rahmen des Zufalls",
@@ -1786,6 +1788,7 @@ export const en: Messages = {
   trackRecord: {
     worked: "Worked",
     of: (judged) => `of ${judged}`,
+    sum: "In total",
     usual: "Usual",
     chance: "Within chance",
     worse: "Backfired",

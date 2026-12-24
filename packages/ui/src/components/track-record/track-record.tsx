@@ -5,9 +5,10 @@ import { type ComponentProps, type ReactNode, useMemo, useRef, useState } from "
 import { Icon } from "@/components/icon/icon";
 import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
-import { MASK_LENGTH } from "@/components/masked/masked-glyphs";
+import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
 import { type AmountUnit, useAmount } from "@/internal/chart/amount";
 import { chartFormat } from "@/internal/chart/format";
+import { known } from "@/internal/chart/scale";
 import { signedFormat } from "@/internal/chart/steps";
 import type { Direction, UsualColors } from "@/internal/chart/usual";
 import { useLive } from "@/internal/presence";
@@ -132,7 +133,8 @@ const counts = "min-w-19 whitespace-nowrap @min-[42rem]/track:min-w-0";
  * a `BarList`, for states over time a `Tracker`.
  *
  * The kinds stand in the order of how sure one can be of them, not by their best try. Those with fewer
- * than three tries that could be judged stand apart, without a verdict. A try that is still open has a
+ * than three tries that could be judged stand apart, without a verdict. What is no kind of its own
+ * („Alles andere“) stays under them (`last`). A try that is still open has a
  * dashed ring, one on too little data a ring; both have a place and don't count. One nobody knows has
  * no place, and the row says so.
  *
@@ -220,6 +222,8 @@ export function TrackRecord({
       count: (value) => numberFormatter(language).format(value),
       amount: ({ tried }) => (isMasked ? hiddenWord : amountOf(tried.value)),
       signed: ({ tried }) => write(tried.value),
+      sum: ({ kind: { sum } }) =>
+        known(sum) ? (isMasked ? hiddenWord : amountOf(sum)) : undefined,
       masked: isMasked
         ? {
             value: mask,
@@ -264,8 +268,14 @@ export function TrackRecord({
     onTryClick,
   });
 
-  const sure = rows.filter(({ judged }) => judged.sure);
-  const rest = rows.filter(({ judged }) => !judged.sure);
+  // Those with a verdict and those without: a row kept last may begin a group of its own after both.
+  const groups: Row[][] = [];
+  for (const row of rows) {
+    const group = groups.at(-1);
+    if (group?.[0]!.judged.sure === row.judged.sure) group.push(row);
+    else groups.push([row]);
+  }
+  const summed = rows.some(({ judged }) => figure.sum(judged) !== undefined);
   const walked = rows.some(hasPlace);
   const head = <ScaleRow figure={figure} />;
   const state = { figure, drawIn: drawIn && !drawn, read: current, active: active ?? null };
@@ -299,23 +309,33 @@ export function TrackRecord({
             onAnimationEnd={({ animationName }) => animationName === "chart-draw" && setDrawn(true)}
             {...handlers}
           >
-            <div aria-hidden className={cn(columns, "pb-2 text-xs leading-4 text-fg-muted")}>
+            <div
+              aria-hidden
+              className={cn(columns, "items-end pb-2 text-xs leading-4 text-fg-muted")}
+            >
               {/* The head of the first rows shares the line, where they have one. */}
-              <span>{sure.length === 0 && words.unjudged}</span>
-              <span className={cn(counts, "flex items-center gap-1.5 [--disc:10px]")}>
-                {/* The mark they count. */}
-                <span className={cn("shrink-0 rounded-full", looks.worked)} />
-                {words.worked}
+              <span>{!rows[0]!.judged.sure && words.unjudged}</span>
+              <span className={counts}>
+                <span className="flex items-center gap-1.5 [--disc:10px]">
+                  {/* The mark they count. */}
+                  <span className={cn("shrink-0 rounded-full", looks.worked)} />
+                  {words.worked}
+                </span>
+                {/* As the sum stands under the count. */}
+                {summed && <span className="block">{words.sum}</span>}
               </span>
               <span className="hidden @min-[42rem]/track:block">{head}</span>
             </div>
-            <Rows rows={sure} head={head} {...state} />
-            {sure.length > 0 && rest.length > 0 && (
-              <p aria-hidden className="mt-6 pb-1 text-xs text-fg-muted">
-                {words.unjudged}
-              </p>
-            )}
-            <Rows rows={rest} head={sure.length === 0 ? head : undefined} {...state} />
+            {groups.map((group, index) => (
+              <div key={index} className={index > 0 ? "mt-6" : undefined}>
+                {index > 0 && !group[0]!.judged.sure && (
+                  <p aria-hidden className="pb-1 text-xs text-fg-muted">
+                    {words.unjudged}
+                  </p>
+                )}
+                <Rows rows={group} head={index === 0 ? head : undefined} {...state} />
+              </div>
+            ))}
           </div>
           <Key figure={figure} />
           <TriesTable label={label} figure={figure} />
@@ -358,7 +378,9 @@ function Rows({
           data-row=""
           className={cn(
             columns,
-            "items-baseline border-hairline @min-[42rem]/track:items-center @min-[42rem]/track:pb-0",
+            "items-baseline border-hairline @min-[42rem]/track:pb-0",
+            // With a sum both its columns have two lines, and their first ones stand on one line.
+            figure.sum(row.judged) === undefined && "@min-[42rem]/track:items-center",
             hasPlace(row) ? "pb-2" : "pb-1",
             index > 0 && "border-t",
           )}
@@ -395,10 +417,11 @@ function Rows({
 function Name({ judged, figure }: { judged: JudgedKind; figure: Figure }) {
   const { name, icon } = judged.kind;
   const { left } = saidOf(judged, figure);
+  const summed = figure.sum(judged) !== undefined;
   return (
     <span className="flex min-w-0 gap-2 pt-2.5 pb-1.5 @min-[42rem]/track:pb-2.5">
       {icon && <Icon icon={icon} size={16} className="mt-0.5 shrink-0 text-fg-muted" />}
-      <span className="flex min-w-0 flex-col @min-[42rem]/track:translate-y-px">
+      <span className={cn("flex min-w-0 flex-col", !summed && "@min-[42rem]/track:translate-y-px")}>
         <span className="text-control leading-5 wrap-break-word text-fg-body">{name}</span>
         {left.length > 0 && (
           <span className="flex flex-wrap gap-x-3 text-xs text-fg-muted tabular-nums">
@@ -418,8 +441,39 @@ function Name({ judged, figure }: { judged: JudgedKind; figure: Figure }) {
   );
 }
 
-/** The answer of a row: how many worked, of how many. The first number is the loudest. */
+/** The answer of a row, and under it what all of it came to, where the caller says that. */
 function Count({ judged, figure }: { judged: JudgedKind; figure: Figure }) {
+  const { masked, sum } = figure;
+  const said = sum(judged);
+  if (said === undefined) return <Share judged={judged} figure={figure} />;
+  return (
+    <span
+      // Narrow, both end at the edge, so that the counts of all rows stand under each other.
+      className={cn(
+        counts,
+        "flex flex-col items-end @min-[42rem]/track:items-start @min-[42rem]/track:pb-2.5",
+      )}
+      data-slot="track-record-sum"
+    >
+      <Share judged={judged} figure={figure} level />
+      <span className="max-w-32 text-end text-xs text-wrap text-fg-muted tabular-nums @min-[42rem]/track:text-start">
+        {masked ? <MaskedValue unit={masked.amount} /> : said}
+      </span>
+    </span>
+  );
+}
+
+/** How many worked, of how many. The first number is the loudest. */
+function Share({
+  judged,
+  figure,
+  level = false,
+}: {
+  judged: JudgedKind;
+  figure: Figure;
+  /** It stands on the line of the name by itself. */
+  level?: boolean;
+}) {
   const { instead } = saidOf(judged, figure);
   const { words, count } = figure;
   if (instead !== undefined)
@@ -427,7 +481,8 @@ function Count({ judged, figure }: { judged: JudgedKind; figure: Figure }) {
       <span
         className={cn(
           counts,
-          "text-right text-control leading-5 text-fg-muted italic @min-[42rem]/track:translate-y-px @min-[42rem]/track:text-left",
+          "text-right text-control leading-5 text-fg-muted italic @min-[42rem]/track:text-left",
+          !level && "@min-[42rem]/track:translate-y-px",
         )}
       >
         {instead}
@@ -437,7 +492,8 @@ function Count({ judged, figure }: { judged: JudgedKind; figure: Figure }) {
     <span
       className={cn(
         counts,
-        "flex items-baseline gap-1.5 tabular-nums @min-[42rem]/track:-translate-y-px",
+        "flex items-baseline gap-1.5 tabular-nums",
+        !level && "@min-[42rem]/track:-translate-y-px",
       )}
     >
       <span className={cn("min-w-7 text-right text-lg", judged.sure ? "text-fg" : "text-fg-muted")}>

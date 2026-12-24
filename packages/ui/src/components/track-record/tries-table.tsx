@@ -11,7 +11,7 @@ export const TriesTable = memo(function TriesTable({
   label: string;
   figure: Figure;
 }) {
-  const { words, layout, count, date, amount } = figure;
+  const { words, layout, count, date, amount, sum } = figure;
   const summary = (judged: JudgedKind) => {
     const told =
       judged.judged > 0
@@ -45,6 +45,7 @@ export const TriesTable = memo(function TriesTable({
             <tr>
               <th scope="rowgroup" colSpan={4}>
                 {judged.kind.name}: {summary(judged)}
+                {sum(judged) !== undefined && `. ${words.sum} ${sum(judged)}`}
               </th>
             </tr>
             {judged.tries.map((one) => (

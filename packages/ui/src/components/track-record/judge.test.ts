@@ -87,6 +87,14 @@ describe("the order of the kinds", () => {
     ]);
   });
 
+  it("keeps what is no kind of its own under all others, whatever its tries say", () => {
+    const rest = { ...kind("Alles andere", [90, 80, 70, 60]), last: true };
+    const others = [kind("dreimal", [0, 0, 0]), kind("einmal", [90]), kind("nie", [])];
+    expect(order([rest, ...others])).toEqual(["dreimal", "einmal", "nie", "Alles andere"]);
+    expect(judge([rest, ...others], { ...more, minTries: 3 }).at(-1)?.sure).toBe(true);
+    expect(order([{ ...rest, last: false }, ...others])[0]).toBe("Alles andere");
+  });
+
   it("never calls a kind sure of which nothing could be judged", () => {
     const [open] = judge([kind("unbekannt", [null])], { ...more, minTries: 0 });
     expect(open?.sure).toBe(false);
