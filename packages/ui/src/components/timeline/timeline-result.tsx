@@ -50,8 +50,11 @@ export type TimelineResultProps = Omit<ComponentProps<"span">, "children"> & {
    * over it in dots, so the curve has the scale of those above and below it.
    */
   ahead?: number;
-  /** How far from its usual a day has to be to fill the height, as in a `Sparkline`. */
-  reach?: number;
+  /**
+   * How far from its usual a day has to be to fill the height, as in a `Sparkline`: in the unit of
+   * `data`, or `{ share: 1 }` of the busiest usual day, for results of only a few a day.
+   */
+  reach?: SparklineProps["reach"];
   /** Which side of the usual is good news: `less` for a load time, `neither` where none is. */
   better?: UsualBetter;
   /** `status`, the default: green for good news, red for bad. `accent`: Indigo for the green. */
