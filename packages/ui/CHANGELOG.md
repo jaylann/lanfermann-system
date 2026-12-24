@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.33.0](https://github.com/jaylann/lanfermann-system/compare/v0.32.0...v0.33.0) (2026-12-24)
+
+
+### Features
+
+* **ui:** hand out the legend's swatch and say when a part is under one percent ([#654](https://github.com/jaylann/lanfermann-system/issues/654)) ([5ed275d](https://github.com/jaylann/lanfermann-system/commit/5ed275d54cd6c5f88e26dac73296f99783724694)), refs [#627](https://github.com/jaylann/lanfermann-system/issues/627)
+* **ui:** hold what moved a figure against chance, all from one start ([#673](https://github.com/jaylann/lanfermann-system/issues/673)) ([98d488e](https://github.com/jaylann/lanfermann-system/commit/98d488e6db6f83877d16bc12e63fdc8eeb184963))
+* **ui:** let a river run across, with who leaves it falling out ([#642](https://github.com/jaylann/lanfermann-system/issues/642)) ([aa620d0](https://github.com/jaylann/lanfermann-system/commit/aa620d0f0f9a526f08ed1aa52042d10e1b1b0c83)), refs [#599](https://github.com/jaylann/lanfermann-system/issues/599)
+* **ui:** measure in a time chart how far its way ends from the target ([#651](https://github.com/jaylann/lanfermann-system/issues/651)) ([3ad6243](https://github.com/jaylann/lanfermann-system/commit/3ad624369116ff8d40d1b50407c88b2450e2658a))
+* **ui:** open a card as a whole, as one large key ([#614](https://github.com/jaylann/lanfermann-system/issues/614)) ([#663](https://github.com/jaylann/lanfermann-system/issues/663)) ([73a18db](https://github.com/jaylann/lanfermann-system/commit/73a18dbd870a99452c4ba4a5c37b3ae942272015))
+* **ui:** open every event of a day from its chip, and count only what happened ([#660](https://github.com/jaylann/lanfermann-system/issues/660)) ([c841391](https://github.com/jaylann/lanfermann-system/commit/c841391ef3059a8d976c2d7ef6f7ebaf59d9e7e8))
+* **ui:** press the stars like a button, one or in rows ([#641](https://github.com/jaylann/lanfermann-system/issues/641)) ([930a2c6](https://github.com/jaylann/lanfermann-system/commit/930a2c6619ad0b5d9d1b796bd3f4f57836f6ac7a))
+* **ui:** say from which day on an expectation could be told ([#657](https://github.com/jaylann/lanfermann-system/issues/657)) ([c1f21cf](https://github.com/jaylann/lanfermann-system/commit/c1f21cf6f218eb2b04791c27b4defa419a2c7275))
+* **ui:** say what moved a figure over a year, and what did not ([#664](https://github.com/jaylann/lanfermann-system/issues/664)) ([ae62bc6](https://github.com/jaylann/lanfermann-system/commit/ae62bc6fae4cb33c544a2dca764c7708c3971266))
+* **ui:** say which kind of try works, with every try as a dot ([#645](https://github.com/jaylann/lanfermann-system/issues/645)) ([ec76e8d](https://github.com/jaylann/lanfermann-system/commit/ec76e8de97391d3dc982c56c0e59f4cba2767bc4))
+* **ui:** show the next step in three sizes as a pattern ([#656](https://github.com/jaylann/lanfermann-system/issues/656)) ([647f309](https://github.com/jaylann/lanfermann-system/commit/647f309f2202a6e1a7b3b8952aafb2773ed65c24)), refs [#603](https://github.com/jaylann/lanfermann-system/issues/603)
+
+
+### Bug Fixes
+
+* **ui:** give a zone grid's reading line room before its legend ([#659](https://github.com/jaylann/lanfermann-system/issues/659)) ([a62014e](https://github.com/jaylann/lanfermann-system/commit/a62014e732f0728421f44c414efd2b8be337812b))
+* **ui:** hold a curve against its busiest day where few come a day ([#667](https://github.com/jaylann/lanfermann-system/issues/667)) ([07404e2](https://github.com/jaylann/lanfermann-system/commit/07404e200037bbc00df7db41b1e1a0f0460d0315))
+* **ui:** keep a map's whole world in sight once a country is pressed ([#672](https://github.com/jaylann/lanfermann-system/issues/672)) ([2a25545](https://github.com/jaylann/lanfermann-system/commit/2a2554505f39f410999dfcd494c948d4bb5453a3))
+* **ui:** keep OfHundred's parts and Rank's near goal in sight ([#662](https://github.com/jaylann/lanfermann-system/issues/662)) ([d44d6ca](https://github.com/jaylann/lanfermann-system/commit/d44d6ca3392db69eb6205017780e0a1bef93f946)), refs [#655](https://github.com/jaylann/lanfermann-system/issues/655)
+* **ui:** keep the arrows in the day in a calendar's week ([#652](https://github.com/jaylann/lanfermann-system/issues/652)) ([76519a3](https://github.com/jaylann/lanfermann-system/commit/76519a38ad565267f3460c7632a993ea5fcecc2c))
+* **ui:** let a timeline's result take a share as its reach ([#668](https://github.com/jaylann/lanfermann-system/issues/668)) ([6938bb4](https://github.com/jaylann/lanfermann-system/commit/6938bb4e318a7617e9fa302e8988a26ec81c6a63))
+* **ui:** never cut a time in a calendar's week, let the mark give way first ([#658](https://github.com/jaylann/lanfermann-system/issues/658)) ([bc6c803](https://github.com/jaylann/lanfermann-system/commit/bc6c803d8b6c7c200fdaa52a76d755be9d617837))
+* **ui:** notice a scroll the moment a group's day is read ([#665](https://github.com/jaylann/lanfermann-system/issues/665)) ([fd0d607](https://github.com/jaylann/lanfermann-system/commit/fd0d60715afb8bf5f1ee5dbca7c90c0e6c4d297d))
+* **ui:** tell every letter's width in one place ([#671](https://github.com/jaylann/lanfermann-system/issues/671)) ([097a2d2](https://github.com/jaylann/lanfermann-system/commit/097a2d29f2d99cf4c20ba54f4f70b7b70c033dcd))
+
 ## [0.32.0](https://github.com/jaylann/lanfermann-system/compare/v0.31.0...v0.32.0) (2026-12-24)
 
 
