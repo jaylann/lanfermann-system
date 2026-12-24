@@ -581,6 +581,8 @@ async function captureStates(page: Page, visual: VisualParams, clip: Clip | unde
   } catch {
     return undefined;
   }
+  // The trial leaves the pointer on the control: rest is without it.
+  await page.mouse.move(0, 0);
   const shoot = (label: string) => {
     trace(`  state ${label}`);
     return still(page, clip, "disabled");

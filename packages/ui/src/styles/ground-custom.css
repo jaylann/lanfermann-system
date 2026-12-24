@@ -49,6 +49,15 @@
     color-mix(in oklab, var(--ground-ink) 6%, var(--ground-background)),
     color-mix(in oklab, var(--ground-ink) 11%, var(--ground-background))
   );
+  /* A card that opens: a key's face; down, half way to a pressed key's. */
+  --lf-opening: light-dark(
+    color-mix(in oklab, white 65%, var(--ground-background)),
+    color-mix(in oklab, var(--ground-ink) 6%, var(--ground-background))
+  );
+  --lf-opening-pressed: light-dark(
+    color-mix(in oklab, white 25%, var(--ground-background)),
+    color-mix(in oklab, var(--ground-ink) 9%, var(--ground-background))
+  );
   --lf-sheet: light-dark(
     color-mix(in oklab, white 65%, var(--ground-background)),
     color-mix(in oklab, var(--ground-ink) 4%, var(--ground-background))

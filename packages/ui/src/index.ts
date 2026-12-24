@@ -98,8 +98,13 @@ export {
   CardDescription,
   CardFooter,
   CardHeader,
+  CardOpens,
+  CardPicture,
+  CardRow,
+  type CardRowProps,
   CardTitle,
 } from "./components/card/card";
+export { CardLink, type CardLinkProps } from "./components/card/card-link";
 export { Checkbox, type CheckboxProps } from "./components/checkbox/checkbox";
 export { CheckboxCard, type CheckboxCardProps } from "./components/checkbox-card/checkbox-card";
 export {

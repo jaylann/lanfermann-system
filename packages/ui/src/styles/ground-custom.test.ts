@@ -78,6 +78,15 @@ function tokenOf(token: string, ground: Rgb, ink: Rgb, scheme: Scheme): Rgb {
   return mix(found[1] === "white" ? [1, 1, 1] : ink, ground, Number(found[2]) / 100);
 }
 
+/** The gloss of a card that opens, on the two kit grounds a brand's rides on: Paper's, then Ink's. */
+const OPENING_GLOSS = (() => {
+  const depth = readFileSync(new URL("./depth.css", import.meta.url), "utf8");
+  const [light, dark] = [...depth.matchAll(/--depth-opening-gloss: rgb\(([^)]+)\)/g)].map(
+    ([, value]) => value!.match(/[\d.]+/g)!.map(Number) as [number, number, number, number],
+  );
+  return { light: light!, dark: dark! };
+})();
+
 /** Background and foreground, as a brand may bring them: at least 7:1 apart. */
 const PAIRS: [name: string, background: string, foreground: string, scheme: Scheme][] = [
   ["white under deep blue", "#ffffff", "#0b2a6b", "light"],
@@ -105,9 +114,29 @@ describe("a ground in a brand's own colours", () => {
     (_name, background, foreground, scheme) => {
       const [ground, ink] = [rgbOf(background), rgbOf(foreground)];
       const muted = tokenOf("--lf-text-muted", ground, ink, scheme);
-      for (const face of ["--lf-surface", "--lf-surface-quiet", "--lf-raised", "--lf-sheet"]) {
+      const cards = ["--lf-opening", "--lf-opening-pressed"];
+      const faces = ["--lf-surface", "--lf-surface-quiet", "--lf-raised", "--lf-sheet", ...cards];
+      for (const face of faces) {
         expect(contrast(muted, tokenOf(face, ground, ink, scheme))).toBeGreaterThanOrEqual(4.5);
       }
+    },
+  );
+
+  // On a card that opens the kit ground's gloss lies over the face; there quiet words take the body
+  // colour (opening-card.css), which holds for a pair that is barely far enough apart as well.
+  const tight: typeof PAIRS = [
+    ["a green on white", "#ffffff", "#2b5c48", "light"],
+    ["white on a deep red", "#8a2433", "#ffffff", "dark"],
+  ];
+  it.each([...PAIRS, ...tight])(
+    "%s: the words of a card that opens read on its gloss",
+    (_name, background, foreground, scheme) => {
+      const [ground, ink] = [rgbOf(background), rgbOf(foreground)];
+      const body = tokenOf("--lf-text-body", ground, ink, scheme);
+      const face = tokenOf("--lf-opening", ground, ink, scheme);
+      const [r, g, b, alpha] = OPENING_GLOSS[scheme];
+      const glossy = [r, g, b].map((c, at) => (c / 255) * alpha + face[at]! * (1 - alpha)) as Rgb;
+      expect(contrast(body, glossy)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
