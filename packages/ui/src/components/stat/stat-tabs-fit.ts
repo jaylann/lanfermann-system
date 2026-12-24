@@ -12,7 +12,8 @@
  * With `variant="cards"` a card's words are measured too, since they are never cut: a row has no
  * room either where the longest word of a label or of its second line is wider than its card.
  * What stands one under the other then is measured once more, for `data-tight`: whether words,
- * figure and change have room beside each other, or the change goes under the figure.
+ * figure and change have room beside each other, or the change goes under the figure; and if a
+ * word has no room even then, for `data-narrow`: the words on the card's whole width.
  */
 
 /** One tab as it would stand in the row: the width of its column, of its figure, of its change. */
@@ -170,20 +171,27 @@ export function seatStatTabs(list: HTMLElement): void {
 
 /**
  * Measures `list` in the layout its classes give it and sets `data-squeezed` where a figure or a
- * change would not fit, and on cards that stand one under the other `data-tight`. The attributes
+ * change would not fit, and on cards that stand one under the other `data-tight` or `data-narrow`. The attributes
  * are written straight on the element, never rendered, so a resize does not render the list; the
  * layouts in between are never painted, as nothing is drawn before the function returns. Where
  * the list goes two abreast or back, the highlight goes with the chosen tab in the same frame.
  */
 export function fitStatTabs(list: HTMLElement): void {
-  const layout = () => `${list.dataset.squeezed} ${list.dataset.tight}`;
+  const layout = () => `${list.dataset.squeezed} ${list.dataset.tight} ${list.dataset.narrow}`;
   const was = layout();
   delete list.dataset.tight;
+  delete list.dataset.narrow;
   const rooms = measureRooms(list);
   // Cards one under the other share a row with nobody. One row is a grid that flows in columns,
   // whichever of the classes made it one.
   const stacked = () => isCards(list) && !getComputedStyle(list).gridAutoFlow.startsWith("column");
   if (!stacked() && overflows(rooms)) list.dataset.squeezed = "";
-  if (stacked() && tightRows(list)) list.dataset.tight = "";
+  if (stacked() && tightRows(list)) {
+    list.dataset.tight = "";
+    if (tightRows(list)) {
+      delete list.dataset.tight;
+      list.dataset.narrow = "";
+    }
+  }
   if (layout() !== was) seatStatTabs(list);
 }

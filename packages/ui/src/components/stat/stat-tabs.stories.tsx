@@ -636,6 +636,8 @@ function RouterLink({
       {...props}
       onClick={(event) => {
         onClick?.(event);
+        // With a key held the browser opens its new tab, as on any link.
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
         onFollow(props.href);
       }}
@@ -840,7 +842,8 @@ export const CardsNarrowest: Story = {
   ),
   play: async ({ canvas }) => {
     const list = canvas.getByRole("tablist");
-    await waitFor(() => expect(list).toHaveAttribute("data-tight"));
+    await waitFor(() => expect(list).toHaveAttribute("data-narrow"));
+    await expect(list).not.toHaveAttribute("data-tight");
     await expect(cutIn(list)).toEqual([]);
   },
 };
@@ -863,7 +866,7 @@ export const WithDescription: Story = {
       <CardContent>
         <Tabs defaultValue="lcp">
           <StatTabsList aria-label="Messwert">
-            {VITALS.slice(0, 4).map((each) => (
+            {VITALS.slice(0, 3).map((each) => (
               <StatTab
                 key={each.id}
                 value={each.id}
@@ -980,14 +983,27 @@ export const CardsByWidth: Story = {
     });
 
     for (const width of [24, 18]) {
-      await step(`${width}rem: one under the other, nothing cut`, async () => {
+      await step(`${width}rem: a word without room beside a figure stands over it`, async () => {
         await expect(rowsOf(list(width))).toBe(3);
         await expect(cutIn(list(width))).toEqual([]);
+        const words = boxesOf(list(width), "stat-tab-words");
         const figures = boxesOf(list(width), "stat-tab-value");
-        // The figures' column ends on one line, whatever stands beside it.
-        await expect(spread(figures.map(({ right }) => right))).toBeLessThan(0.5);
+        for (const [index, figure] of figures.entries()) {
+          await expect(figure.left).toBeCloseTo(words[index]!.left, 0);
+          await expect(figure.top).toBeGreaterThanOrEqual(words[index]!.bottom);
+        }
       });
     }
+
+    await step("short words in 24rem: the figures and changes end on one line", async () => {
+      await afterResize(box("resized"), "24rem", 3);
+      await expect(list("resized")).not.toHaveAttribute("data-narrow");
+      const changes = boxesOf(list("resized"), "stat-tab-change");
+      await expect(spread(changes.map(({ right }) => right))).toBeLessThan(0.5);
+      const figures = boxesOf(list("resized"), "stat-tab-value");
+      await expect(spread(figures.map(({ right }) => right))).toBeLessThan(0.5);
+      await afterResize(box("resized"), "44rem", 1);
+    });
 
     await step("narrowed and widened: the outline is on the chosen card at once", async () => {
       for (const [width, rows] of [
@@ -999,6 +1015,22 @@ export const CardsByWidth: Story = {
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         await expect(outlineOff(list("resized"))).toBeLessThan(0.1);
       }
+    });
+
+    await step("a wider row with the same layout: the outline keeps to its card", async () => {
+      const { rows } = await afterResize(box("resized"), "50.03rem", 1);
+      await expect(rows).toBe(1);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      await expect(outlineOff(list("resized"))).toBeLessThan(0.1);
+    });
+
+    await step("on an app's page the cards lose their far shadow, as a Card does", async () => {
+      const shadow = () =>
+        getComputedStyle(find(list(60), '[data-slot="stat-tab"]'), "::before").boxShadow;
+      const lifted = shadow();
+      box(60).dataset.slot = "app-shell-main";
+      await expect(shadow()).not.toBe(lifted);
+      delete box(60).dataset.slot;
     });
   },
 };

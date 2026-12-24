@@ -37,14 +37,16 @@ export type StatTabsListProps = TabsPrimitive.List.Props & {
 const CardsContext = createContext<StatTabsLayout | undefined>(undefined);
 
 /**
- * The cards' two layouts. Both have three tracks which every card takes over (`subgrid`), one for
+ * The cards' layouts. Both of the wide ones have three tracks which every card takes over (`subgrid`), one for
  * its words, one for its figure and one for how it moved. In one row they stand under each other,
  * so the figures keep one line however many lines a name takes. One card under the other they are
  * columns, so the figures and the changes line up down the page; where the three have no room
- * beside each other (`data-tight`, `stat-tabs-fit.ts`), a change goes under its figure.
+ * beside each other (`data-tight`, `stat-tabs-fit.ts`), a change goes under its figure. Where a
+ * long word has no room beside the figure even then (`data-narrow`), the words take the card's
+ * whole width, and the figure and its change stand under them, one at each end.
  */
 const cardsList = {
-  rows: "grid gap-y-3 grid-cols-[minmax(min(8rem,40%),1fr)_auto_auto] data-tight:grid-cols-[minmax(40%,1fr)_auto]",
+  rows: "grid gap-y-3 grid-cols-[minmax(min(8rem,40%),1fr)_auto_auto] data-tight:grid-cols-[minmax(40%,1fr)_auto] data-narrow:grid-cols-[1fr_auto]",
   window:
     "sm:not-data-squeezed:auto-cols-fr sm:not-data-squeezed:grid-flow-col sm:not-data-squeezed:grid-cols-none sm:not-data-squeezed:grid-rows-[auto_auto_auto] sm:not-data-squeezed:gap-x-3 sm:not-data-squeezed:gap-y-0",
   container:
@@ -60,7 +62,7 @@ const card = {
 };
 
 const cardValue = {
-  rows: "ms-3 justify-self-end group-data-tight/stat-tabs:not-last:self-end group-data-tight/stat-tabs:last:row-span-2",
+  rows: "ms-3 justify-self-end group-data-tight/stat-tabs:not-last:self-end group-data-tight/stat-tabs:last:row-span-2 group-data-narrow/stat-tabs:ms-0 group-data-narrow/stat-tabs:mt-1 group-data-narrow/stat-tabs:justify-self-start",
   window:
     "sm:group-not-data-squeezed/stat-tabs:ms-0 sm:group-not-data-squeezed/stat-tabs:mt-2 sm:group-not-data-squeezed/stat-tabs:justify-self-start",
   container:
@@ -68,7 +70,7 @@ const cardValue = {
 };
 
 const cardChange = {
-  rows: "ms-3 justify-end justify-self-end text-end *:justify-end group-data-tight/stat-tabs:col-start-2 group-data-tight/stat-tabs:self-start",
+  rows: "ms-3 justify-end justify-self-end text-end *:justify-end group-data-tight/stat-tabs:col-start-2 group-data-tight/stat-tabs:self-start group-data-narrow/stat-tabs:mt-1",
   window:
     "sm:group-not-data-squeezed/stat-tabs:ms-0 sm:group-not-data-squeezed/stat-tabs:mt-1 sm:group-not-data-squeezed/stat-tabs:justify-start sm:group-not-data-squeezed/stat-tabs:justify-self-start sm:group-not-data-squeezed/stat-tabs:text-start sm:group-not-data-squeezed/stat-tabs:*:justify-start",
   container:
@@ -77,8 +79,9 @@ const cardChange = {
 
 /**
  * The words of a card wrap and are never cut. A long compound is hyphenated where the page names
- * its language, and broken anywhere only where it is wider than a whole card. While the list
- * measures, each line of words is as wide as its longest word (`stat-tabs-fit.ts`).
+ * its language and the browser knows how (Safari is not asked to: it cannot be told to leave
+ * short words whole), and broken anywhere only where it is wider than a whole card. While the
+ * list measures, each line of words is as wide as its longest word (`stat-tabs-fit.ts`).
  */
 const cardWords =
   "min-w-0 break-words [hyphenate-limit-chars:15_6_5] supports-[hyphenate-limit-chars:15]:hyphens-auto group-data-measuring/stat-tabs:w-min group-data-measuring/stat-tabs:wrap-normal";
@@ -108,7 +111,9 @@ const cardWords =
  * it. All cards are as wide and as high as each other, names wrap and are never cut, and the
  * figures stand on one line. The outline glides to the chosen card; under reduced motion it
  * changes in place. On a phone, or where a figure or a word has no room in the row, each card is
- * one compact row, one under the other.
+ * one compact row, one under the other. A very long word breaks where you put a soft hyphen
+ * (`\u00AD`); without one, and where the browser cannot hyphenate, it breaks anywhere once it is
+ * wider than the card.
  *
  * Where the page keeps the choice in its address, each tab is a link: see `StatTab`.
  */
@@ -219,10 +224,12 @@ export function StatTabsList({
 /**
  * A `Card`'s face with its shadow on a layer of its own, under the outline that glides between
  * the cards (`-z-1`): drawn by the face, the shadow would lie on the outline and dull its foot. In
- * forced colours the edge stands outside the face, which would hide it.
+ * forced colours the edge stands outside the face, which would hide it; a disabled card's is
+ * drawn there too, so that the card's own outline stays free for the focus. On an app's page the
+ * far shadow goes, as `depth-card` has it, which cannot say so for a pseudo-element.
  */
 const cardFace =
-  "rounded-xl bg-surface inset-shadow-card before:pointer-events-none before:absolute before:inset-0 before:-z-2 before:rounded-[inherit] before:depth-card forced-colors:before:outline-offset-0 data-disabled:bg-disabled data-disabled:depth-flat data-disabled:before:hidden";
+  "rounded-xl bg-surface inset-shadow-card before:pointer-events-none before:absolute before:inset-0 before:-z-2 before:rounded-[inherit] before:depth-card in-data-[slot=app-shell-main]:[--depth-card-far:transparent] forced-colors:before:outline-offset-0 data-disabled:bg-disabled data-disabled:shadow-flat data-disabled:inset-shadow-flat not-forced-colors:data-disabled:before:hidden forced-colors:data-disabled:before:outline-[GrayText] forced-colors:data-disabled:**:text-[GrayText]";
 
 /**
  * The outline a chosen card draws itself: in what the server wrote, until Base UI has placed the
@@ -262,7 +269,8 @@ export type StatTabProps = Omit<TabsPrimitive.Tab.Props, "children"> & {
  *
  * A tab can be a link, for a page that keeps the choice in its address: `nativeButton={false}`
  * and `render={<a href="?kennzahl=lcp" />}`, or a router's link, with the `value` of `Tabs` read
- * from the address. A press with a key held opens the browser's new tab, as on any link.
+ * from the address alone: a press with a key held opens the browser's new tab, as on any link,
+ * yet `onValueChange` of `Tabs` is called for it as well.
  */
 export function StatTab({
   label,
@@ -323,7 +331,7 @@ export function StatTab({
       className={mergeClassName(
         cards
           ? [
-              "group relative min-w-0 text-left transition-colors spring-snap select-none hover:not-data-active:bg-well",
+              "group relative min-w-0 text-start transition-colors spring-snap select-none hover:not-data-active:bg-well",
               cardFace,
               card.rows,
               card[layout],
@@ -345,7 +353,7 @@ export function StatTab({
       {cards ? (
         <span
           data-slot="stat-tab-words"
-          className="flex min-w-0 flex-col group-data-tight/stat-tabs:row-span-2"
+          className="flex min-w-0 flex-col group-data-narrow/stat-tabs:col-span-full group-data-tight/stat-tabs:row-span-2"
         >
           {name}
           {second}
