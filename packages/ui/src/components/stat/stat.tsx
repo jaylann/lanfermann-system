@@ -4,6 +4,7 @@ import {
   Children,
   type ComponentProps,
   type CSSProperties,
+  Fragment,
   isValidElement,
   type ReactNode,
 } from "react";
@@ -39,10 +40,21 @@ export type StatGroupProps = ComponentProps<"div"> & {
    * to keep them in threes. Fewer stand there where they have no room. In a `compact` group it
    * also lets the row follow the group's width: up to `max` where each has 7.5rem, else two, of
    * which a last one alone takes the whole row. Such a group is as wide as its place, so it does
-   * not go beside something else in a box that sizes to its content.
+   * not go beside something else in a box that sizes to its content. Less than one is as if left
+   * out.
    */
   max?: number;
 };
+
+/** Whether a plain element (a link, a `div`) stands among the children, in a fragment or not. */
+function holdsPlainElement(children: ReactNode): boolean {
+  return Children.toArray(children).some(
+    (child) =>
+      isValidElement<{ children?: ReactNode }>(child) &&
+      (typeof child.type === "string" ||
+        (child.type === Fragment && holdsPlainElement(child.props.children))),
+  );
+}
 
 /**
  * A row of figures: what a dashboard shows first. Put `Stat`s inside. They take the width there
@@ -55,25 +67,32 @@ export type StatGroupProps = ComponentProps<"div"> & {
  * `<StatGroup className="-mx-5 stat-inset-5 sm:-mx-6 sm:stat-inset-6">` in a `Card` with
  * `p-5 sm:p-6`.
  *
+ * Leave out a figure that is not to be seen. One hidden by a class (`hidden`, `max-sm:hidden`) is
+ * still counted, and the rows are divided as if it stood there.
+ *
  * It is a list to assistive tech, each `Stat` an entry of it, so a figure is read with its label;
- * name it with `aria-label` where no heading does. With another `role` of its own, the figures
- * have none: take that where something other than a `Stat` stands in the group (a link around
- * one), which a list may not hold.
+ * name it with `aria-label` where no heading does. A list may hold nothing but its entries, so
+ * around a plain element (an `<a>` around a `Stat`) the group is none, and the figures in such
+ * elements do not share a line. It cannot see into a component: where a router's link stands
+ * around a `Stat`, give the group a `role` of its own, `role="group"`. With any `role` of yours
+ * the figures have none, so with `role="list"` the entries are yours to name as well.
  */
 export function StatGroup({
   variant = "ruled",
   max,
-  role = "list",
+  role,
   className,
   children,
   ...props
 }: StatGroupProps) {
+  const most = max !== undefined && max >= 1 ? max : undefined;
+  const list = role === undefined && !holdsPlainElement(children);
   return (
     <div
-      role={role}
+      role={list ? "list" : role}
       data-slot="stat-group"
       data-variant={variant}
-      data-max={max}
+      data-max={most}
       className={cn(
         "group/stats",
         variant === "ruled" && ruleTop,
@@ -85,13 +104,14 @@ export function StatGroup({
     >
       {/* How many stand in a row is worked out in stat.css. The grid clips: the hairline before
           the first figure of each line, and above the figures of the first line, falls outside
-          it. So the dividers stand only between. */}
+          it. So the dividers stand only between. `grid` is a class, not a line in stat.css:
+          pages reach for the box by it (`[&>.grid]:…`). */}
       <div
         data-slot="stat-group-figures"
-        className={cn(variant === "ruled" && "overflow-clip")}
-        style={max === undefined ? undefined : ({ "--stat-most": max } as CSSProperties)}
+        className={cn("grid", variant === "ruled" && "overflow-clip")}
+        style={most === undefined ? undefined : ({ "--stat-most": most } as CSSProperties)}
       >
-        <StatGroupScope list={role === "list"} lined={variant !== "compact" || max !== undefined}>
+        <StatGroupScope list={list} lined={variant !== "compact" || most !== undefined}>
           {children}
         </StatGroupScope>
       </div>

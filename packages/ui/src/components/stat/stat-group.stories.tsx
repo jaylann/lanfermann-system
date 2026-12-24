@@ -4,6 +4,7 @@ import { expect, within } from "storybook/test";
 
 import { Card, CardBar, CardHeader, CardTitle } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { Meter } from "@/components/meter/meter";
 import { Text } from "@/components/text/text";
 
 import { Stat, StatChange, StatGroup, type StatGroupProps, StatLabel, StatValue } from "./stat";
@@ -355,6 +356,156 @@ export const OnTheTitlesLine: Story = {
         await expect(own.right).toBeCloseTo(edge.right, 1);
       });
     }
+  },
+};
+
+/** As a test: the same on a phone, where the hairlines of a row on the ground stand closer. */
+export const OnTheTitlesLineOnAPhone: Story = {
+  ...OnTheTitlesLine,
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  play: async (context) => {
+    await expect(window.innerWidth).toBeLessThan(640);
+    await OnTheTitlesLine.play!(context);
+  },
+};
+
+/** As a test: over a last row that is not full the hairline runs on, to the group's edge or past. */
+export const TheLastHairlineRunsOn: Story = {
+  render: () => (
+    <Card className="w-150">
+      <Figures count={5} data-testid="group" />
+    </Card>
+  ),
+  play: async ({ canvas }) => {
+    const group = canvas.getByTestId("group");
+    await expect(rowsOf(group).map((row) => row.length)).toEqual([3, 2]);
+    const last = group.querySelector('[data-slot="stat"]:last-child')!;
+    const box = last.getBoundingClientRect();
+    const line = getComputedStyle(last, "::after");
+    const left = box.left + last.clientLeft + parseFloat(line.left);
+    // It goes on where the figure's own ends, at its height and in its colour.
+    await expect(line.content).toBe('""');
+    await expect(left).toBeCloseTo(box.right, 1);
+    await expect(box.top + last.clientTop + parseFloat(line.top)).toBeCloseTo(box.top, 1);
+    await expect(line.borderTopWidth).toBe("1px");
+    await expect(line.borderTopColor).toBe(getComputedStyle(last).borderTopColor);
+    await expect(left + parseFloat(line.width)).toBeGreaterThanOrEqual(
+      group.getBoundingClientRect().right,
+    );
+    // What runs past the edge is cut off there and gives nothing to scroll.
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** As a test: with `max={2}` the last of three takes the row, on any width and in every variant. */
+export const TwoAtMost: Story = {
+  render: () => (
+    <div data-testid="board" className="flex w-200 flex-col gap-4">
+      {(["ruled", "cards", "compact"] as const).map((variant) => (
+        <Figures key={variant} variant={variant} max={2} of={evening} />
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    for (const group of canvas.getByTestId("board").children) {
+      await expect(rowsOf(group).map((row) => row.length)).toEqual([2, 1]);
+      const last = group.querySelector('[data-slot="stat"]:last-child')!.getBoundingClientRect();
+      const edge = group.getBoundingClientRect();
+      // A ruled figure starts under the edge, where its own hairline is cut off.
+      await expect(Math.abs(last.left - edge.left)).toBeLessThan(1.5);
+      await expect(last.right).toBeCloseTo(edge.right, 0);
+    }
+  },
+};
+
+/**
+ * As a test: a class that says how a figure's parts stand in its height (`justify-*`) leaves its
+ * width alone. The parts stand where they stood, and a `Meter` is as wide as the figure.
+ */
+export const JustifiedKeepsItsWidth: Story = {
+  render: () => (
+    <div data-testid="board" className="flex w-200 flex-col gap-4">
+      {(["ruled", "cards"] as const).map((variant) => (
+        <StatGroup key={variant} variant={variant}>
+          {["", "justify-between", "justify-center", "justify-end"].map((className) => (
+            <Stat key={className} className={className}>
+              <StatLabel>Zelte</StatLabel>
+              <StatValue>38</StatValue>
+              <Meter value={38} max={50} aria-label="Belegte Zeltplätze" />
+            </Stat>
+          ))}
+        </StatGroup>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    for (const group of canvas.getByTestId("board").children) {
+      const [plain, ...rest] = [...group.querySelectorAll('[data-slot="stat"]')].map((figure) => {
+        const start = figure.getBoundingClientRect().left;
+        const meter = figure.querySelector('[data-slot="meter"]')!.getBoundingClientRect();
+        return [boxOf(figure, "label").left - start, meter.left - start, meter.width].map(
+          Math.round,
+        );
+      });
+      await expect(plain![2]).toBeGreaterThan(140);
+      for (const each of rest) await expect(each).toEqual(plain);
+    }
+  },
+};
+
+/**
+ * As a test: a group whose columns a page sets by a class of its own keeps to them on a phone too,
+ * the last figure in its column.
+ */
+export const ColumnsOfThePage: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => (
+    <div data-testid="board" className="flex flex-col gap-4">
+      <Figures of={evening} className="[&>div]:grid-cols-3" />
+      <Figures of={evening} variant="cards" className="[&>.grid]:grid-cols-3" />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(window.innerWidth).toBeLessThan(640);
+    for (const group of canvas.getByTestId("board").children) {
+      await expect(rowsOf(group).map((row) => row.length)).toEqual([3]);
+    }
+  },
+};
+
+/**
+ * As a test, for axe: figures that are links make no list, and a page that names its entries
+ * itself gets no second one inside them.
+ */
+export const EntriesOfThePage: Story = {
+  render: () => (
+    <div className="flex flex-col gap-4">
+      <StatGroup data-testid="links">
+        {evening.map(({ label, value }) => (
+          <a key={label} href={`#${label}`}>
+            <Stat>
+              <StatLabel>{label}</StatLabel>
+              <StatValue>{value}</StatValue>
+            </Stat>
+          </a>
+        ))}
+      </StatGroup>
+      <StatGroup role="list" aria-label="Samstagabend">
+        {evening.map(({ label, value }) => (
+          <div key={label} role="listitem">
+            <Stat>
+              <StatLabel>{label}</StatLabel>
+              <StatValue>{value}</StatValue>
+            </Stat>
+          </div>
+        ))}
+      </StatGroup>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(within(canvas.getByTestId("links")).queryAllByRole("listitem")).toEqual([]);
+    await expect(canvas.getAllByRole("list")).toHaveLength(1);
+    await expect(canvas.getAllByRole("listitem")).toHaveLength(evening.length);
   },
 };
 

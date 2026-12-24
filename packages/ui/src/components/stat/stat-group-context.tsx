@@ -25,10 +25,19 @@ const column = "flex min-w-0 flex-col [&>[data-slot=meter]]:mt-2 [&>[data-slot=s
 
 /**
  * One of the two boxes of a lined figure. It is laid out as the figure is where it has none, with
- * the figure's own gap and alignment, so a class on the `Stat` (`gap-2`, `items-end`) says the same
- * in both.
+ * the figure's own gap and alignment, so a class on the `Stat` (`gap-2`, `items-end`,
+ * `justify-center`) says the same in both, each within its own row.
  */
-const share = [column, "gap-[inherit] self-stretch [align-items:inherit]"];
+const share = [
+  column,
+  "gap-[inherit] self-stretch [align-items:inherit] [justify-content:inherit]",
+];
+
+/**
+ * A lined figure: two rows of the group's grid, and one column as wide as the figure. Without the
+ * column `justify-*` would draw the boxes together sideways, which in a column of flex it never does.
+ */
+const linedUp = "grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid";
 
 /**
  * The box of a `Stat`. In a lined group it takes two rows of the group's grid (`subgrid`), one
@@ -50,7 +59,7 @@ export function StatBox({
     <div
       role={role ?? (group?.list ? "listitem" : undefined)}
       data-slot="stat"
-      className={cn(column, "gap-1", lined && "grid grid-rows-subgrid", className)}
+      className={cn(column, "gap-1", lined && linedUp, className)}
       {...props}
     >
       {/* What stands in a figure is not in its group: a second figure in its tooltip is an entry

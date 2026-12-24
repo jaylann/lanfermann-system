@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -131,6 +132,74 @@ describe("a group of figures to assistive tech", () => {
         ),
       ),
     ).toEqual(["list", "listitem"]);
+  });
+});
+
+describe("a group whose entries are not its own to name", () => {
+  const roles = (html: string) => [...html.matchAll(/ role="([^"]+)"/g)].map(([, role]) => role);
+  const figure = (
+    <Stat>
+      <StatLabel>Besucher</StatLabel>
+      <StatValue>318</StatValue>
+    </Stat>
+  );
+
+  it("leaves the entries to a caller who said the role", () => {
+    const html = renderToStaticMarkup(
+      <StatGroup role="list">
+        <div role="listitem">{figure}</div>
+      </StatGroup>,
+    );
+    expect(roles(html)).toEqual(["list", "listitem"]);
+  });
+
+  it("is no list around a plain element, which a list may not hold", () => {
+    const link = <a href="#besucher">{figure}</a>;
+    for (const children of [
+      link,
+      [figure, link].map((each, at) => <Fragment key={at}>{each}</Fragment>),
+      <>
+        {figure}
+        <>
+          {null}
+          {link}
+        </>
+      </>,
+    ]) {
+      expect(roles(renderToStaticMarkup(<StatGroup>{children}</StatGroup>))).toEqual([]);
+    }
+  });
+
+  it("stays a list around fragments and components that draw a figure", () => {
+    const Visitors = () => figure;
+    const html = renderToStaticMarkup(
+      <StatGroup>
+        <>
+          {figure}
+          {false}
+        </>
+        <Visitors />
+      </StatGroup>,
+    );
+    expect(roles(html)).toEqual(["list", "listitem", "listitem"]);
+  });
+});
+
+describe("the box a page may reach for", () => {
+  it("still has the class it is reached by", () => {
+    const html = renderToStaticMarkup(<StatGroup />);
+    expect(html).toMatch(/data-slot="stat-group-figures" class="grid[ "]/);
+  });
+});
+
+describe("the most in a row", () => {
+  it("is as if left out where it is less than one", () => {
+    for (const variant of ["ruled", "compact"] as const) {
+      const none = renderToStaticMarkup(<StatGroup variant={variant} />);
+      for (const max of [0, -2, Number.NaN]) {
+        expect(renderToStaticMarkup(<StatGroup variant={variant} max={max} />)).toBe(none);
+      }
+    }
   });
 });
 

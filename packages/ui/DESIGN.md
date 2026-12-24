@@ -2771,7 +2771,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   figure an entry of it, so a figure is read with its label. A list and no `dl`: a page that had
   set the two roles itself keeps exactly what it had, and whatever stands under a figure (a
   `Meter`, a note) may stand in an entry. A `Stat` alone has no role, nor has one in a group that
-  was given another role. On an app's page the row stands in one `Card`, the figures sharing it;
+  was given a role by the page, whose entries are then the page's, nor around a plain element (a
+  link around a figure), which a list may not hold. A figure that is not to be seen is left out: one
+  hidden by a class is still counted. A page that sets the columns by a class of its own keeps
+  them. On an app's page the row stands in one `Card`, the figures sharing it;
   on the ground the 2px rule opens it. `cards` puts each figure on a card of its own. The change (`StatChange`) is an arrow, the amount in the colour of its
   tone and what it is compared with; whether up is good is the caller's `tone`, and assistive
   tech hears „Gestiegen“ or „Gesunken“ first. In a row aligned by its text (`items-baseline`)

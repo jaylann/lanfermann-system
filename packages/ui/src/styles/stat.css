@@ -49,7 +49,6 @@
     /* Where the last of an odd number stands: `grid-column`. */
     --stat-last: auto;
 
-    display: grid;
     gap: var(--stat-gap);
     [data-variant="cards"] > & {
       --stat-gap: --spacing(3);
@@ -165,19 +164,21 @@
 
     /* Where two stand abreast, the last of an odd number takes the row: no hole beside it. That is
        on a phone (above), with a `max` of two, and in a compact group narrower than three of its
-       tiles with their gaps. Not where a figure takes two columns already. */
-    @container stats (width < 23.5rem) {
+       tiles with their gaps. Not where a figure takes two columns already, nor where a page sets the
+       columns by a class of its own (`[&>div]:grid-cols-3`): how many those are is not known here. */
+    @container stat-group (width < 23.5rem) {
       --stat-last: 1 / -1;
     }
     [data-max="2"] > & {
       --stat-last: 1 / -1;
     }
-    &:has(> [class*="col-span-"]) {
+    &:has(> [class*="col-span-"]),
+    [class*="grid-cols-"] > & {
       --stat-last: auto;
     }
   }
   [data-slot="stat-group"][data-variant="compact"][data-max] {
-    container: stats / inline-size;
+    container: stat-group / inline-size;
   }
 
   /* A label and a figure keep to one line, the label cut short. In a row and on cards a label wraps
