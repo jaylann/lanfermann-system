@@ -5,6 +5,7 @@ import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 import { SeriesSwatch } from "@/components/series-swatch/series-swatch";
 import { forcedBox } from "@/internal/chart/forced-colors";
 import { chartFormat, type ChartNumberFormat, shareOptions } from "@/internal/chart/format";
+import { orderedPaint, orderedQuietPaint } from "@/internal/chart/ordered-scale";
 import { type SeriesColor, seriesColorAt, seriesPaint } from "@/internal/chart/series-color";
 import { cn } from "@/lib/cn";
 import { neverAsZero, numberFormatter } from "@/lib/format";
@@ -18,7 +19,8 @@ export type SegmentedBarItem = {
   /**
    * The colour this part wears wherever it stands: one of the six series colours, or `muted`
    * for a remainder („Sonstige“). Without it the place decides (the first is 1, the second 2).
-   * Name the colour of every part of a bar, or of none.
+   * Name the colour of every part of a bar, or of none. It has no meaning with
+   * `scale="ordered"`, where the place alone decides.
    */
   color?: SeriesColor;
 };
@@ -34,6 +36,14 @@ export type SegmentedBarProps = Omit<ComponentProps<"div">, "children"> & {
    * it fits.
    */
   size?: "thin" | "tall";
+  /**
+   * `series` gives every part a colour of its own, for parts that stand side by side (invoices by
+   * state). `ordered` is for parts that follow one another, such as soon, later and much later: one
+   * colour in falling strength, the first part the strongest, for two to six parts. The `data` say
+   * the order, and a `color` a part names is not used. A part of nought keeps its step, so the
+   * others do not change theirs.
+   */
+  scale?: "series" | "ordered";
   /**
    * How amounts are written: `Intl.NumberFormat` options, or bands of them by size
    * (`ChartNumberFormat`) for amounts that span orders of magnitude.
@@ -56,13 +66,18 @@ export type SegmentedBarProps = Omit<ComponentProps<"div">, "children"> & {
  * Pointing at a part, or its name in the legend, quiets the others. The whole split is its
  * accessible name, in words; a part too small to round to a percent is „unter 1 %“ there.
  *
+ * Parts that follow one another (due this week, this month, later) take `scale="ordered"`: one
+ * colour in falling strength, so the order is seen. Neighbouring shades are close with five or six
+ * parts, so the names stay beside it: the legend, or a list.
+ *
  * Beside a list the page writes itself (`legend={false}`), a `SeriesSwatch` before each name is
- * the legend's own square.
+ * the legend's own square: by its `color`, or by `step` and `of` for an ordered bar.
  */
 export function SegmentedBar({
   data,
   label,
   size = "thin",
+  scale = "series",
   format,
   locale,
   legend = true,
@@ -100,8 +115,13 @@ export function SegmentedBar({
   const firstDrawn = drawn[0]?.key;
   const lastDrawn = drawn.at(-1)?.key;
   const radius = size === "tall" ? 5 : 4;
+  const ordered = scale === "ordered";
   const colorOf = (part: Part) => part.item.color ?? seriesColorAt(part.index);
-  const paintOf = (part: Part) => seriesPaint(colorOf(part));
+  const isQuiet = (part: Part) => active !== null && active !== part.key;
+  const paintOf = (part: Part) => {
+    if (!ordered) return seriesPaint(colorOf(part));
+    return isQuiet(part) ? orderedQuietPaint : orderedPaint(part.index + 1, data.length);
+  };
   const percent = (value: number) => `${Math.round(value * 100000) / 1000}%`;
 
   // A share printed in a part shows only where it fits with room on both sides; it is never
@@ -158,13 +178,17 @@ export function SegmentedBar({
               <div
                 key={part.key}
                 aria-hidden
-                data-quiet={active !== null && active !== part.key ? "" : undefined}
+                data-quiet={isQuiet(part) ? "" : undefined}
                 onPointerEnter={() => setActive(part.key)}
                 // In forced colours a part keeps its colour, and the share printed on it. Its
                 // edge runs round the whole bar, which the cut leaves above and below the
                 // part; the 2px gap, the system's ground, is what divides two parts.
                 className={cn(
-                  "absolute inset-0 transition-[clip-path,opacity] spring-settle data-quiet:opacity-35",
+                  "absolute inset-0",
+                  // An ordered part steps back in its paint, not by fading (`orderedQuietPaint`).
+                  ordered
+                    ? "transition-[clip-path,background-color] spring-settle"
+                    : "transition-[clip-path,opacity] spring-settle data-quiet:opacity-35",
                   forcedBox.kept,
                 )}
                 style={{
@@ -175,7 +199,10 @@ export function SegmentedBar({
                 {size === "tall" && (
                   <span
                     data-share
-                    className="absolute top-0 flex h-full items-center overflow-hidden text-xs font-semibold whitespace-nowrap tabular-nums data-[fits=false]:invisible"
+                    className={cn(
+                      "absolute top-0 flex h-full items-center overflow-hidden text-xs font-semibold whitespace-nowrap tabular-nums data-[fits=false]:invisible",
+                      ordered && "transition-colors spring-settle",
+                    )}
                     style={{
                       left: `calc(${percent(part.start)} + 8px)`,
                       width: `calc(${percent(part.share)} - 16px)`,
@@ -199,10 +226,14 @@ export function SegmentedBar({
               onPointerEnter={() => setActive(part.key)}
               className={cn(
                 "flex items-center gap-2 text-fg-body transition-opacity spring-settle",
-                active !== null && active !== part.key && "opacity-50",
+                isQuiet(part) && "opacity-50",
               )}
             >
-              <SeriesSwatch color={colorOf(part)} />
+              {ordered ? (
+                <SeriesSwatch step={part.index + 1} of={data.length} />
+              ) : (
+                <SeriesSwatch color={colorOf(part)} />
+              )}
               {part.item.name}
               <span className="text-fg-muted tabular-nums">{numbers.share(part.share)}</span>
             </li>
