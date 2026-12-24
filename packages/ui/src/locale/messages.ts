@@ -277,6 +277,85 @@ const german = {
       compared: "Gegenüber üblich",
     },
   },
+  /**
+   * What an `Expectation` says. `size` is a change with its sign („+12 %“), `day` a date („24. Nov.“).
+   */
+  expectation: {
+    /** The answer before the first day, and what takes so many days that none of its own is enough. */
+    tells: (size: string, day: string) => `${size} wären ab ${day} erkennbar`,
+    never: (days: number) =>
+      days === 1 ? "An einem Tag nicht zu erkennen" : `In ${days} Tagen nicht zu erkennen`,
+    needs: (days: string) => `erst nach ${days} Tagen`,
+    /** The answer while its days are counted, and how the change stands against chance. */
+    soFar: (size: string) => `${size} bisher`,
+    within: "im Rahmen des Zufalls",
+    beyond: "mehr als Zufall",
+    against: "entgegen der Erwartung",
+    /** The answer once they are over. */
+    came: "Eingetreten",
+    missed: "Nicht eingetreten",
+    opposite: "Das Gegenteil ist eingetreten",
+    untold: "Nicht zu erkennen",
+    alike: "etwa so viel wie erwartet",
+    more: "mehr als erwartet",
+    less: "weniger als erwartet",
+    /**
+     * Why nobody can say: the expected change was too small for its days, or for the ones of them that
+     * were counted (`isOver`) or still can be, or it was not.
+     */
+    tooSmall: (size: string, days: number) =>
+      `die erwarteten ${size} sind zu wenig für ${days === 1 ? "einen Tag" : `${days} Tage`}`,
+    tooFew: (size: string, days: number, isOver: boolean) =>
+      `die erwarteten ${size} sind zu wenig für ${isOver ? "" : "höchstens "}${days === 1 ? "einen gezählten Tag" : `${days} gezählte Tage`}`,
+    either: "Zufall oder Erwartung, beides ist möglich",
+    /** Behind the figures where nobody can say how far chance reaches (`chance={null}`). */
+    noChance: "Zufall nicht bekannt",
+    /** The same in a row, where there is room for two or three words. */
+    tellsShort: (day: string) => `Erkennbar ab ${day}`,
+    neverShort: "Nicht zu erkennen",
+    neverLater: "nicht zu erkennen",
+    oppositeShort: "Gegenteil",
+    /**
+     * Over the marked day, whose date stands over its pin: with more words where there is room, with the
+     * date near the start or at the end where one side has none. The bare ones are for a phone.
+     */
+    tellsIn: (size: string, day: string, days: number) =>
+      `${size} wären ab ${day} erkennbar, ${days === 1 ? "morgen" : `in ${days} Tagen`}`,
+    tellsEarly: (size: string, day: string) => `ab ${day} wären ${size} erkennbar`,
+    tellsLate: (size: string, day: string) => `${size} wären erkennbar ab ${day}`,
+    tellsBare: (size: string, day: string) => `${size} ab ${day} erkennbar`,
+    tellsBareEarly: (size: string, day: string) => `ab ${day} ${size} erkennbar`,
+    /** The same once its days are over and it did not come. */
+    told: (size: string, day: string) => `${size} wären ab ${day} erkennbar gewesen`,
+    toldEarly: (size: string, day: string) => `ab ${day} wären ${size} erkennbar gewesen`,
+    toldLate: (size: string, day: string) => `${size} wären erkennbar gewesen ab ${day}`,
+    toldBare: (size: string, day: string) => `${size} wären ab ${day} erkennbar`,
+    toldBareEarly: (size: string, day: string) => `ab ${day} wären ${size} erkennbar`,
+    /** The same once the change itself is more than chance. */
+    since: (day: string) => `seit ${day} erkennbar`,
+    sinceTurned: (day: string) => `erkennbar seit ${day}`,
+    onDay: (day: string, n: number) => `${day}, Tag ${n}`,
+    /** What the last day would say, by its lines and grounds, and the word over them. */
+    addedUp: (day: string) => `zusammengezählt bis ${day}`,
+    expected: (size: string) => `${size} erwartet`,
+    measured: (size: string) => `${size} gemessen`,
+    leads: (size: string) => `${size}, bleibt es so`,
+    before: "wie davor",
+    chance: (size: string) => `Zufall bis ${size}`,
+    today: "Heute",
+    notCounted: (days: number) =>
+      days === 1 ? "1 Tag nicht gezählt" : `${days} Tage nicht gezählt`,
+    /** Over the figures of a day that is read: they are those of all days until then together. */
+    by: (day: string, n: number) => `Bis ${day}, Tag ${n}`,
+    /** What is read of one day, and the columns of the table: „±15,7 %“ and „durch Zufall möglich“. */
+    eitherWay: (size: string) => `±${size}`,
+    byChance: "durch Zufall möglich",
+    change: "bisher",
+    /** Of the expected change, on a day ahead: „+12 % wären erkennbar“. */
+    wouldTell: "wären erkennbar",
+    wouldNotTell: "wären noch nicht erkennbar",
+    uncounted: "nicht gezählt",
+  },
   /** The verdicts of a `WithinLimits`, and how it says its limits. */
   withinLimits: {
     good: "gut",
@@ -1425,6 +1504,61 @@ export const en: Messages = {
       counted: "Counted",
       compared: "Against the usual",
     },
+  },
+  expectation: {
+    tells: (size, day) => `${size} would show from ${day}`,
+    never: (days) => (days === 1 ? "Would not show in one day" : `Would not show in ${days} days`),
+    needs: (days) => `only after ${days} days`,
+    soFar: (size) => `${size} so far`,
+    within: "no more than chance",
+    beyond: "more than chance",
+    against: "against what was expected",
+    came: "It came true",
+    missed: "It did not come true",
+    opposite: "The opposite came true",
+    untold: "Could not be told",
+    alike: "about as much as expected",
+    more: "more than expected",
+    less: "less than expected",
+    tooSmall: (size, days) =>
+      `the expected ${size} is too little for ${days === 1 ? "one day" : `${days} days`}`,
+    tooFew: (size, days, isOver) =>
+      `the expected ${size} is too little for ${isOver ? "" : "at most "}${days === 1 ? "one counted day" : `${days} counted days`}`,
+    either: "chance or the expectation, both are possible",
+    noChance: "chance not known",
+    tellsShort: (day) => `Would show from ${day}`,
+    neverShort: "Would not show",
+    neverLater: "would not show",
+    oppositeShort: "Opposite",
+    tellsIn: (size, day, days) =>
+      `${size} would show from ${day}, ${days === 1 ? "tomorrow" : `in ${days} days`}`,
+    tellsEarly: (size, day) => `from ${day}, ${size} would show`,
+    tellsLate: (size, day) => `${size} would show from ${day}`,
+    tellsBare: (size, day) => `${size} would show from ${day}`,
+    tellsBareEarly: (size, day) => `from ${day}, ${size} would show`,
+    told: (size, day) => `${size} would have shown from ${day}`,
+    toldEarly: (size, day) => `from ${day}, ${size} would have shown`,
+    toldLate: (size, day) => `${size} would have shown from ${day}`,
+    toldBare: (size, day) => `${size} would have shown from ${day}`,
+    toldBareEarly: (size, day) => `from ${day}, ${size} would have shown`,
+    since: (day) => `clear since ${day}`,
+    sinceTurned: (day) => `from ${day} on it is clear`,
+    onDay: (day, n) => `${day}, day ${n}`,
+    addedUp: (day) => `added up through ${day}`,
+    expected: (size) => `${size} expected`,
+    measured: (size) => `${size} measured`,
+    leads: (size) => `${size} if this holds`,
+    before: "as before",
+    chance: (size) => `by chance up to ${size}`,
+    today: "Today",
+    notCounted: (days) => (days === 1 ? "1 day not counted" : `${days} days not counted`),
+    by: (day, n) => `By ${day}, day ${n}`,
+    eitherWay: (size) => `±${size}`,
+    byChance: "possible by chance",
+    change: "so far",
+    wouldTell: "would show",
+    wouldNotTell: "would not show yet",
+    uncounted: "not counted",
   },
   withinLimits: {
     good: "good",

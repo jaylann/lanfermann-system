@@ -486,6 +486,17 @@ export {
   type EmptyTitleProps,
 } from "./components/empty/empty";
 export {
+  Expectation,
+  type ExpectationProps,
+  type ExpectationWords,
+} from "./components/expectation/expectation";
+export { ExpectationRow, type ExpectationRowProps } from "./components/expectation/expectation-row";
+export {
+  type ExpectationOutcome,
+  type ExpectationReading,
+  readExpectation,
+} from "./components/expectation/reading";
+export {
   Field,
   FieldDescription,
   FieldError,
