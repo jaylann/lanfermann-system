@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
+import { ringLetters } from "./ring-word";
 import { goodWay, scoreChange, type ScoreRingChange } from "./score-change";
 
 export type ScoreRingProps = Omit<ComponentProps<"div">, "children"> & {
@@ -30,6 +31,15 @@ export type ScoreRingProps = Omit<ComponentProps<"div">, "children"> & {
    * Lighthouse's unless given: good from 90, needs work from 50, poor below.
    */
   bands?: readonly Band[];
+  /**
+   * What stands in the ring where there is no score, in the place of „k. A.“: „offen“, or „läuft
+   * noch“, each word on a line of its own. The small ring takes a word of about seven letters or two
+   * of five („offen“, “loading”), the large one a word of nine or two of eight („unbekannt“); what
+   * lacks a few pixels is set in smaller letters. A word without room stands under the label, and
+   * the ring says „k. A.“. Assistive tech hears it in the place of „Nicht gemessen“. A sentence is a
+   * `reason`. Not shown beside a score.
+   */
+  missing?: string;
   /**
    * Why there is no score, a short sentence under the label of a ring without a value: „Die
    * Seite hat nicht geantwortet.“ Not shown beside a score.
@@ -58,9 +68,13 @@ export type ScoreRingProps = Omit<ComponentProps<"div">, "children"> & {
 
 /** The ring is drawn on a box of 100 by 100 and scaled; its line is `stroke` of those wide. */
 const sizes = {
-  sm: { box: "size-12", stroke: 9, value: "text-base" },
-  md: { box: "size-18", stroke: 8, value: "text-xl" },
+  sm: { box: "size-12", px: 48, stroke: 9, value: "text-base" },
+  md: { box: "size-18", px: 72, stroke: 8, value: "text-xl" },
 } as const;
+
+/** From the middle of an empty ring to its line, which is half as thick as a score's, in px. */
+const roomIn = ({ px, stroke }: (typeof sizes)["sm" | "md"]) =>
+  ((50 - stroke / 2 - stroke / 4) * px) / 100;
 
 const arcTone: Record<BandTone, string> = {
   success: "text-success-solid",
@@ -155,6 +169,7 @@ export function ScoreRing({
   label,
   size = "md",
   bands = lighthouseBands,
+  missing,
   reason,
   change,
   min = 0,
@@ -164,6 +179,7 @@ export function ScoreRing({
 }: ScoreRingProps) {
   const { tag, messages } = useLocale();
   if (value === null || Number.isNaN(value)) {
+    const letters = missing ? ringLetters(missing, roomIn(sizes[size])) : null;
     return (
       <div
         data-slot="score-ring"
@@ -173,14 +189,27 @@ export function ScoreRing({
         {...props}
       >
         <Ring size={size} fraction={null} tone="neutral">
-          <span aria-hidden className="text-sm font-normal text-fg-muted">
-            {messages.scoreRing.none}
+          <span
+            aria-hidden
+            className={cn("font-normal text-fg-muted", letters ? ["w-min", letters] : "text-sm")}
+          >
+            {letters ? missing : messages.scoreRing.none}
           </span>
         </Ring>
         <span data-slot="score-ring-label" className={labelClass}>
           {label}
-          <span className="sr-only">{`: ${messages.scoreRing.notMeasured}`}</span>
+          <span className="sr-only">{`: ${missing || messages.scoreRing.notMeasured}`}</span>
         </span>
+        {missing && !letters && (
+          // Heard with the label.
+          <span
+            aria-hidden
+            data-slot="score-ring-missing"
+            className="max-w-full text-sm break-words hyphens-auto text-fg-muted"
+          >
+            {missing}
+          </span>
+        )}
         {reason !== undefined && (
           <span data-slot="score-ring-reason" className="max-w-full text-sm text-fg-muted">
             {reason}

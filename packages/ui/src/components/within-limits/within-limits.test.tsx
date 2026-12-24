@@ -69,6 +69,114 @@ describe("a WithinLimits", () => {
     );
   });
 
+  it("says for each source by itself why its figure is missing", () => {
+    const missing = { other: "nie gemessen", value: "lädt noch" };
+    expect(heard(drawn({ other: null, value: null, missing }))).toContain(
+      "Geplant: nie gemessen; Gemessen: lädt noch",
+    );
+    // A source without a word of its own has the list's, and a figure that is there says itself.
+    const one = { value: "lädt noch" };
+    expect(heard(drawn({ other: null, value: null, missing: one }))).toContain(
+      "Geplant: nicht bekannt; Gemessen: lädt noch",
+    );
+    expect(heard(drawn({ value: null, missing }))).toContain("Geplant: 20, gut; Gemessen: lädt");
+    // One word is still the row's.
+    expect(heard(drawn({ other: null, value: null, missing: "lädt noch" }))).toContain(
+      "Geplant: lädt noch; Gemessen: lädt noch",
+    );
+  });
+
+  describe("with a figure these limits were not made for", () => {
+    const unrated = { other: "anders gemessen" };
+
+    it("shows it and why, without a verdict, and judges the one beside it as ever", () => {
+      const html = drawn({ other: 95, unrated });
+      expect(heard(html)).toBe(
+        "Wartezeit, gut bis 45, schlecht über 90. " +
+          "Geplant: 95, nicht bewertet: anders gemessen; Gemessen: 70, mittel",
+      );
+      expect(html).not.toContain("text-danger");
+      expect(html).toContain("text-warning");
+    });
+
+    it("draws no mark for it, as a place in the plot is a verdict, and no way to it", () => {
+      expect(marks(drawn({ other: 95 }))).toBe(2);
+      const html = drawn({ other: 95, unrated });
+      expect(marks(html)).toBe(1);
+      expect(html).not.toContain("clip-path");
+      const arrow = "M1 1.5 4.5 5 1 8.5";
+      expect(drawn({ other: 2000 })).toContain(arrow);
+      expect(drawn({ other: 2000, unrated })).not.toContain(arrow);
+    });
+
+    it("leaves the place of the one beside it to that one's own limits", () => {
+      // A side of good without a limit is drawn as far as its figures reach.
+      const place = (item: Partial<WithinLimitsItem>) =>
+        /translate:(calc\([^"]+)"/.exec(drawn({ limits: { good: { from: 50 } }, ...item }))?.[1];
+      const alone = place({ other: null });
+      expect(place({ other: 9000, unrated })).toBe(alone);
+    });
+
+    it("writes it as it is rounded, not by a limit it is not held against", () => {
+      const limits = { good: { to: 7.5 } };
+      const format = { maximumFractionDigits: 1 };
+      expect(heard(drawn({ limits, other: 7.504, value: 7.2, format }))).toContain(
+        "Geplant: 7,504",
+      );
+      expect(heard(drawn({ limits, other: 7.504, value: 7.2, format, unrated }))).toContain(
+        "Geplant: 7,5, nicht bewertet",
+      );
+    });
+
+    it("takes one reason for both, and says it in the place of what still counts", () => {
+      const html = drawn({ unrated: "anders gemessen", counting: true });
+      expect(heard(html)).toContain(
+        "Geplant: 20, nicht bewertet: anders gemessen; Gemessen: 70, nicht bewertet: anders gemessen",
+      );
+      expect(html).not.toContain("läuft noch");
+      expect(marks(html)).toBe(0);
+      expect(html).toContain('data-slot="within-limits-band"');
+    });
+
+    it("is never judged for want of a reason, and says nothing of a figure nobody has", () => {
+      expect(heard(drawn({ other: 95, unrated: { other: "" } }))).toContain(
+        "Geplant: 95, nicht bewertet;",
+      );
+      expect(heard(drawn({ other: null, unrated }))).toContain("Geplant: nicht bekannt;");
+    });
+
+    it("lets a long first word break, and holds only its mark to it", () => {
+      const reason = (words: string) =>
+        /data-slot="within-limits-unrated".*?<\/span><\/span>/.exec(
+          drawn({ other: 95, unrated: { other: words } }),
+        )![0];
+      expect(reason("Normalbereichsabweichung")).not.toContain("whitespace-nowrap");
+      expect(reason("Normalbereichsabweichung")).toContain("wrap-anywhere");
+      expect(reason("Normal\u00ADbereichs\u00ADabweichung")).toContain("\u00AD");
+      // A word that has room is never torn.
+      expect(reason("anders gemessen")).not.toContain("wrap-anywhere");
+    });
+
+    it("has a word of its own, also where the caller hands over all but that one", () => {
+      const words = { good: "im Rahmen", unrated: undefined };
+      expect(heard(drawn({ other: 95, unrated }, { words }))).toContain("95, nicht bewertet:");
+      expect(heard(drawn({ other: 95, unrated }, { words: { unrated: "ohne Urteil" } }))).toContain(
+        "95, ohne Urteil: anders gemessen",
+      );
+    });
+
+    it("keeps its reason while the figure is hidden, and speaks English", () => {
+      const hidden = drawn({ other: 95, unrated }, { masked: true });
+      expect(heard(hidden)).toContain("Geplant: Ausgeblendet, nicht bewertet: anders gemessen;");
+      const english = renderToStaticMarkup(
+        <LocaleProvider locale="en">
+          <WithinLimits data={[{ ...time, unrated: "another method" }]} />
+        </LocaleProvider>,
+      );
+      expect(heard(english)).toContain("70, not rated: another method");
+    });
+  });
+
   it("judges nothing that is still being counted", () => {
     const html = drawn({ value: 95, counting: true });
     expect(heard(html)).toContain("Gemessen: 95, läuft noch");
@@ -121,6 +229,39 @@ describe("a WithinLimits", () => {
     const html = drawn({}, { sources: undefined });
     expect(heard(html)).toBe("Wartezeit, gut bis 45, schlecht über 90. 70, mittel");
     expect(marks(html)).toBe(1);
+  });
+
+  describe("with one source that keeps the mark it has elsewhere", () => {
+    const alone = (item: Partial<WithinLimitsItem>, props: Partial<WithinLimitsProps> = {}) =>
+      drawn(item, { sources: undefined, ...props });
+    /** The marks a list draws, by their size: a ring is 14px wide, a disc 8 and an open one 10. */
+    const sizes = (html: string) =>
+      [...html.matchAll(/size-\[(\d+)px\]|<svg width="(1[04])" height="1[04]"/g)].map(
+        ([, box, open]) => Number(box ?? open),
+      );
+
+    it("is a disc unless the list says it is the ring, and a ring then", () => {
+      expect(sizes(alone({}))).toEqual([8]);
+      expect(alone({}, { mark: "disc" })).toBe(alone({}));
+      expect(sizes(alone({}, { mark: "ring" }))).toEqual([14]);
+    });
+
+    it("stands where the disc would, in the same colour, and is heard the same", () => {
+      const place = (html: string) => /translate:(calc\([^"]+)"/.exec(html)?.[1];
+      const ring = alone({}, { mark: "ring" });
+      expect(place(ring)).toBe(place(alone({})));
+      expect(ring).toContain("text-warning");
+      expect(heard(ring)).toBe(heard(alone({})));
+    });
+
+    it("comes apart while it still counts, in the plot and beside its words", () => {
+      expect(sizes(alone({ counting: true }))).toEqual([10, 10]);
+      expect(sizes(alone({ counting: true }, { mark: "ring" }))).toEqual([14, 14]);
+    });
+
+    it("changes nothing in a list that names two", () => {
+      expect(drawn({}, { mark: "ring" })).toBe(drawn({}));
+    });
   });
 
   it("points past its end only for a value that lies there, and says how far", () => {

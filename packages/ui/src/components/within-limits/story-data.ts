@@ -124,6 +124,65 @@ export const bloodWords = {
   missing: "nicht bestimmt",
 } satisfies Partial<WithinLimitsWords>;
 
+/**
+ * Two labs of which one measures some values otherwise, or never, and the other has not sent all of
+ * them yet.
+ */
+export const labs: WithinLimitsItem[] = [
+  {
+    name: "Hämoglobin",
+    unit: "g/dl",
+    other: 14.1,
+    value: 13.1,
+    limits: { good: { from: 13.5, to: 17.5 } },
+  },
+  {
+    name: "Vitamin D",
+    unit: "nmol/l",
+    other: 38,
+    value: 71,
+    limits: { good: { from: 50 } },
+    unrated: { other: "anders gemessen" },
+  },
+  {
+    name: "Nüchternglukose",
+    unit: "mg/dl",
+    other: 104,
+    value: 131,
+    limits: { good: { from: 70, to: 99 } },
+    unrated: { value: "nicht nüchtern" },
+  },
+  {
+    name: "Kalium",
+    unit: "mmol/l",
+    other: 4.4,
+    value: null,
+    limits: { good: { from: 3.6, to: 5.2 } },
+    missing: { value: "noch im Labor" },
+  },
+  {
+    name: "Selen",
+    unit: "µg/l",
+    other: null,
+    value: null,
+    limits: { good: { from: 50, to: 120 } },
+    missing: { other: "misst das nie", value: "noch im Labor" },
+  },
+];
+
+/** What only the first of the two labs measures, one of it not finished yet. */
+export const onlyNorth: WithinLimitsItem[] = [
+  { name: "Eisen", unit: "µmol/l", value: 17.4, limits: { good: { from: 10, to: 28 } } },
+  { name: "Kupfer", unit: "µmol/l", value: 27.5, limits: { good: { from: 11, to: 22 } } },
+  {
+    name: "Folsäure",
+    unit: "nmol/l",
+    value: 19,
+    counting: true,
+    limits: { good: { from: 10, to: 42 } },
+  },
+];
+
 /** Planned and measured, on both sides of nought, each with a stretch that is only a little off. */
 export const rooms: WithinLimitsItem[] = [
   {

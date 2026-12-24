@@ -1302,6 +1302,7 @@ export {
 export {
   WithinLimits,
   type WithinLimitsArea,
+  type WithinLimitsBySource,
   type WithinLimitsFormat,
   type WithinLimitsItem,
   type WithinLimitsProps,

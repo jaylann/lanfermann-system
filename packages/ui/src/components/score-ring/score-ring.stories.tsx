@@ -57,6 +57,78 @@ export const NotMeasured: Story = {
   ),
 };
 
+/** The caller's own word in the ring (`missing`), beside the one that stands there by itself. */
+export const OwnWord: Story = {
+  parameters: { visual: { viewport: { width: 680, height: 220 } } },
+  render: () => (
+    <div className="flex w-[600px] items-start gap-10">
+      <ScoreRing value={null} label="Lesbarkeit" />
+      <ScoreRing value={null} label="Lesbarkeit" missing="offen" />
+      <ScoreRing value={null} label="Lesbarkeit" missing="läuft noch" />
+      <ScoreRing value={null} label="Readability" missing="loading" />
+      <ScoreRing size="sm" value={null} label="Lesbarkeit" missing="läuft noch" />
+    </div>
+  ),
+};
+
+const WORDS = [
+  "offen",
+  "läuft noch",
+  "loading",
+  "pending",
+  "unbekannt",
+  "ausstehend",
+  "wird geladen",
+];
+
+/**
+ * Longer words in both sizes, and as a test: a word that lacks a few pixels is set smaller, and one
+ * the ring has no room for stands under the label, so none ever crosses the ring's line.
+ */
+export const LongWords: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 860, height: 330 } } },
+  render: () => (
+    <div className="flex w-[800px] max-w-full flex-col gap-6">
+      {(["md", "sm"] as const).map((size) => (
+        <div key={size} className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
+          {WORDS.map((word) => (
+            <ScoreRing key={word} size={size} value={null} label="Lesbarkeit" missing={word} />
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/** As a test: what `LongWords` shows, measured against the ring's line. */
+export const WordsInTheRing: Story = {
+  parameters: { layout: "padded" },
+  render: LongWords.render,
+  play: async ({ canvasElement }) => {
+    const crossing: string[] = [];
+    const rings = [...canvasElement.querySelectorAll('[data-slot="score-ring-ring"]')];
+    for (const [index, ring] of rings.entries()) {
+      const box = ring.getBoundingClientRect();
+      const line = ring.querySelector("circle")!;
+      const share =
+        (Number(line.getAttribute("r")) - Number(line.getAttribute("stroke-width")) / 2) / 100;
+      const words = document.createRange();
+      words.selectNodeContents(ring.querySelector("span")!);
+      // A letter is less high than its line: what counts is where its ends are.
+      const ink = parseFloat(getComputedStyle(ring.querySelector("span span")!).fontSize) * 0.36;
+      for (const at of words.getClientRects()) {
+        const middle = Math.abs(at.top + at.height / 2 - (box.top + box.height / 2));
+        if (Math.hypot(at.width / 2, middle + ink) > share * box.width) {
+          crossing.push(`${WORDS[index % WORDS.length]}, ${box.width}px`);
+        }
+      }
+    }
+    await expect(rings).toHaveLength(2 * WORDS.length);
+    await expect(crossing).toEqual([]);
+    await expect(within(canvasElement).getAllByText("ausstehend")).toHaveLength(2);
+  },
+};
+
 /** `sm` in a card or a pane, `md` at the head of a page. */
 export const Sizes: Story = {
   parameters: { visual: { viewport: { width: 560, height: 220 } } },

@@ -422,6 +422,8 @@ const german = {
     noLimits: "ohne Grenzen",
     /** Under a value that is not final yet. */
     counting: "läuft noch",
+    /** Heard before why a figure is not held against the limits: „nicht bewertet: anders gemessen“. */
+    unrated: "nicht bewertet",
   },
   /** What is missing to a goal, and what the open steps would fill of it (`Shortfall`). */
   shortfall: {
@@ -1273,7 +1275,7 @@ const german = {
   },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
-    none: "n/a",
+    none: "k.\u00a0A.",
     notMeasured: "Nicht gemessen",
     /**
      * After the score and its band, for assistive tech, how it moved against the earlier one:
@@ -1731,6 +1733,7 @@ export const en: Messages = {
     noLimit: "no limit",
     noLimits: "no limits",
     counting: "still counting",
+    unrated: "not rated",
   },
   shortfall: {
     goal: "Goal",
