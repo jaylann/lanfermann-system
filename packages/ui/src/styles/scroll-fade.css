@@ -72,7 +72,7 @@
     --scroll-fade-end: 0px;
   }
   /* So with a caller's own bar at the foot, which says so itself. */
-  [data-scroll-fade="y"]:has([data-scroll-foot]) {
+  [data-scroll-fade="y"][data-overflow]:has([data-scroll-foot]) {
     --scroll-fade-end: 0px;
   }
   /* So with a docked part in it (a search dock, a bar of what is chosen, their pill or key):

@@ -129,7 +129,7 @@ function showEntry(link: HTMLElement) {
     if (overflowY === "auto" || overflowY === "scroll") break;
     box = box.parentElement;
   }
-  if (box && box !== document.body) keepInView(box, link, { margin: 24 });
+  if (box && box !== document.body) keepInView(box, link, { axis: "y", margin: 24 });
 }
 
 export type TableOfContentsProps = Omit<ComponentProps<"nav">, "children" | "title"> & {

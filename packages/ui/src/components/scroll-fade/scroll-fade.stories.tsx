@@ -439,6 +439,26 @@ export const OwnFoot: Story = {
   ),
 };
 
+export const OwnFootStands: Story = {
+  ...OwnFoot,
+  play: async ({ canvasElement, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const depth = () => getComputedStyle(box).getPropertyValue("--scroll-fade-end");
+    const foot = box.querySelector("[data-scroll-foot]")!;
+
+    await step("More waits below, and the foot does not fade under the bar", async () => {
+      await waitFor(() => expect(box.dataset.overflow).toContain("end"));
+      await waitFor(() => expect(depth()).toBe("0px"));
+    });
+
+    await step("Without its mark the foot fades", async () => {
+      foot.removeAttribute("data-scroll-foot");
+      await waitFor(() => expect(depth()).toBe("40px"));
+      foot.setAttribute("data-scroll-foot", "");
+    });
+  },
+};
+
 const LINES = [
   "Guten Tag, hier ist die Schreinerei am Markt.",
   "Ich rufe wegen des Regals an, das im Schaufenster steht.",

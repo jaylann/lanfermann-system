@@ -23,6 +23,8 @@ export type KeepInViewOptions = {
   behavior?: ScrollBehavior;
   /** How far the part keeps off the edges of a box that has no `scroll-padding`, in px. */
   margin?: number;
+  /** The one way the box may move, for one that scrolls a little the other way as well. */
+  axis?: "x" | "y";
 };
 
 /**
@@ -36,10 +38,11 @@ export type KeepInViewOptions = {
 export function keepInView(
   box: HTMLElement,
   part: Element,
-  { behavior = "auto", margin = 0 }: KeepInViewOptions = {},
+  { behavior = "auto", margin = 0, axis }: KeepInViewOptions = {},
 ): void {
-  const { x, y } = waysClear(box, part, { margin, large: "starts" });
-  if (Math.abs(x) > 1 || Math.abs(y) > 1) box.scrollBy({ left: x, top: y, behavior });
+  const ways = waysClear(box, part, { margin, large: "starts" });
+  const [left, top] = [axis === "y" ? 0 : ways.x, axis === "x" ? 0 : ways.y];
+  if (Math.abs(left) > 1 || Math.abs(top) > 1) box.scrollBy({ left, top, behavior });
 }
 
 /** `wayClear` along both axes, in the box's own px: it may be drawn larger or smaller (`zoomOf`). */
@@ -65,8 +68,8 @@ function waysClear(
 }
 
 /**
- * Whether `control` moves sideways with `box`: it is in no box of its own that scrolls that way, and
- * nothing around it is pinned to a side. A header that sticks to the top still moves sideways.
+ * Whether `control` moves sideways with `box`: it is in no box of its own with more to scroll that way,
+ * and nothing around it is pinned to a side. A header that sticks to the top still moves sideways.
  */
 function scrollsWith(control: Element, box: HTMLElement): boolean {
   for (let part: Element | null = control; part !== box; part = part.parentElement) {
@@ -74,7 +77,10 @@ function scrollsWith(control: Element, box: HTMLElement): boolean {
     const { position, overflowX, left, right } = getComputedStyle(part);
     if (position === "fixed") return false;
     if (position === "sticky" && !(left === "auto" && right === "auto")) return false;
-    if (part !== control && (overflowX === "auto" || overflowX === "scroll")) return false;
+    // A box that scrolls up and down only computes to `auto` sideways too, with nothing to scroll.
+    if (part !== control && (overflowX === "auto" || overflowX === "scroll")) {
+      if (part.scrollWidth > part.clientWidth) return false;
+    }
   }
   return true;
 }
