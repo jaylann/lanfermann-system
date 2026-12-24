@@ -461,10 +461,10 @@ export const PressInSheet: Story = {
 
 /** A model's name that is cut stands whole in a tooltip the page puts round its key. */
 export const ModelTooltip: Story = {
-  parameters: { visual: { viewport: { width: 320, height: 200 }, clip: "viewport" } },
+  parameters: { visual: { viewport: { width: 340, height: 200 }, clip: "viewport" } },
   render: () => (
     <AtFoot>
-      <ImagePrompt quality style="werkstatt" project="kornprobst" modelTooltip="open" />
+      <ImagePrompt {...CHOSEN} modelTooltip="open" />
     </AtFoot>
   ),
 };

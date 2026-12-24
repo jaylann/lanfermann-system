@@ -2869,7 +2869,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   under it, the chosen one on the tint in the accent's edge. A **PromptInputNote** says what
   sending costs, right before send. The row goes by the prompt's own width (a container query):
   under 40rem the chips show their symbol and the note its figure, under 27rem the chips stand
-  in the + key, which counts them, and the fitting gives up its chevrons.
+  in the + key, which counts them, and the fitting gives up its chevrons. A chip with a short
+  name (up to eight letters) is never cut and never lies on the note: the chips together are at
+  least as wide as their short ones whole and 5rem for each longer one, and past that the
+  model's name gives way. The + turns with its menu alone, not with the key's tooltip. The three
+  sheets of the row treat a press beside them alike: it closes the sheet and does nothing else
+  (`modal`, on by default, also on the settings). The settings' sheet stays inside the window:
+  it is never wider than the room there is, and where it is higher than that it scrolls. A page
+  may put a `Tooltip` round the model's key, for a name that is cut; the row does not do so
+  by itself.
 - **Attachment** is a file attached to a prompt or shown in a message. In a prompt it is a chip
   (a plug, or flat with `chipVariant="flat"`): the symbol of its kind (a sheet with what it
   holds, without the letters of a type, which ran together at 14px; a picture shows itself,
