@@ -1528,7 +1528,7 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
 - `Shortfall` is what is missing to a goal, and how much of that the open steps would fill. The steps
   stand to scale in what is missing, so most often they are slivers and the rest is large: that rest is
   the message, and it carries the one large figure (what stays missing with every step, „mindestens“,
-  since each step brings „bis zu“ its amount). Two drawings (`variant`), both picked by Justin on
+  since each step brings „bis zu“ its amount, or „etwa“ where one is an estimate). Two drawings (`variant`), both picked by Justin on
   2026-12-23: a `fan` with a chip per step, and a `measure` with one key for all of them.
   - **It lies, or stands beside a chart.** Standing it takes a `TimeSeriesChart` as its child, and the
     chart gives it a column of its own grid next to the plot (`internal/chart/plot-aside.ts`): the same
@@ -1552,8 +1552,21 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - **What finds no room is counted, and the count opens.** The last chip says „7 weitere“ and opens
     the menu with their names and amounts. A step picked in there lights its own part of that piece and
     band, and its name stands beside the chip, so which one it is does not need the list. With no room
-    for all names the rest are counted („2 davon gewählt, bis 63 €“, „und 2 weitere“). Where a new width
-    puts another layout, and so another key, in place of the list's own, the list closes.
+    for all names the rest are counted („2 davon gewählt, bis 63 €“, „und 2 weitere“). That key is one of
+    its own at every width: new data puts other steps behind it, and an open list stays open. Where a new
+    width puts another key in place of the list's own, the list closes.
+  - **An estimate is no limit.** A step says which it is (`kind`): „bis 148 €“ for the most it can bring,
+    „etwa 40 €“ for about that much. A sum with one estimate in it is an estimate, and what stays missing
+    is then „etwa“ so much and no longer „mindestens“; beside steps nobody can size, whose sentence names
+    no least, the word stands at the figure. Nor is a hit exact then: „Kann reichen, etwa bis zum Ziel“.
+    The chip itself has only the number, in both cases:
+    the word stands wherever a step is named. One word before every step is still `words.upTo`. (picked
+    overnight 2026-12-24, Justin to confirm; #708)
+  - **The focus stays with the step.** A pick often opens something beside the part, whose box is then
+    narrower, and the pressed chip may have no place there. The focus goes to the key that has its step
+    now, „8 weitere“ or the chip of a slim column, and back to its own chip in a wide box; so it does where
+    new data has no use for the key. Never to the page while a key has the step, and never away from where somebody has put it by then. (picked overnight 2026-12-24, Justin to
+    confirm; #708)
   - **Order and place stay the caller's** in the fan and in every list, so no chip moves away from under a
     finger. Standing, the first step is the lowest, since the pile grows towards the goal. Only in the
     measure, where no piece is pressed, the picked ones come first: what they bring is one length then.
@@ -1566,8 +1579,20 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     where nothing is missing „Ziel erreicht“; what would be written as „0 €“ is nothing. The mark then stands within the pile, which the bar is as
     long as; a goal that was passed without any step stands under it, and not on a lying bar, which
     begins at the end. No green: that a sum of „bis zu“ reaches a goal is no success yet.
-  - **Nothing is measured.** Lying there is a layout per step of width, standing a wide and a slim
-    column, and a container query shows the one that fits, so the server draws the final picture.
+  - **Nothing is measured, and lying it is drawn once.** There is a layout per step of width, ten of them.
+    As ten drawings, of which a container query showed one, a dozen steps were 186 KB of HTML, and a
+    single one 67. Now what several layouts have in common is one element: a chip, a band, a piece. It
+    carries its numbers for each width where they differ (`--late-3`), and which widths it is there at
+    (`data-tiers`); the container query picks the numbers and hides the rest (`tiers.ts`,
+    `shortfall-tiered`). That is 54 KB for a dozen steps and 8 for one, with the same picture at every
+    width and still no script. A place on the bar, a step's band and its chip are one element at all
+    widths, whatever stands there, so they move on together when the data changes.
+    What it costs: an outline is put together in the stylesheet
+    (`shortfall-band-along`) and no longer where its numbers come from. Not taken: fewer widths, which cut
+    chips where there is room for them, and a drawing after a measurement, which jumps. Only the words
+    under a lying part are still there once for each way they break. (picked overnight 2026-12-24, Justin
+    to confirm; #708)
+  - Standing there is a wide and a slim column, and a container query shows the one that fits.
     Pieces and bands are outlines (`clip-path`), which move by `settle` when data or picks change and
     lay out nothing; what is new fades in where it will stand.
   - What a neighbour says already is left out by `omit` (`goal`, `missing`, `rest`, `end`), for example

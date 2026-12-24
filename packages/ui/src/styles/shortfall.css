@@ -17,72 +17,227 @@
 }
 
 /*
- * A lying part is laid out for a few widths of its box, of which one shows (`TIERS` in
- * `components/shortfall/gap.ts`; a test compares the two), so the server draws the final picture and
- * nothing is measured. A layout that is not shown takes no room, and no key in it can be reached.
+ * A lying part is laid out for a few widths of its box (`TIERS` in `components/shortfall/gap.ts`; a test
+ * compares the two), so the server draws the final picture and nothing is measured. It is one drawing
+ * all the same: an element that stands in several layouts is there once (`components/shortfall/tiers.ts`),
+ * takes the numbers of the width there is, where they differ (`--from-3`), and is gone at a width whose
+ * layout is without it (`data-tiers`), where no key in it can be reached.
  */
-@utility shortfall-tiers {
-  display: none;
+@utility shortfall-tiered {
   @container (width < 208px) {
-    &[data-tiers~="0"] {
-      display: flex;
+    --from: var(--from-0);
+    --to: var(--to-0);
+    --least: var(--least-0);
+    --cut: var(--cut-0);
+    --near: var(--near-0);
+    --far: var(--far-0);
+    --late: var(--late-0);
+    --later: var(--later-0);
+    --x: var(--x-0);
+    &[data-tiers]:not([data-tiers~="0"]) {
+      display: none;
     }
   }
   @container (208px <= width < 264px) {
-    &[data-tiers~="1"] {
-      display: flex;
+    --from: var(--from-1);
+    --to: var(--to-1);
+    --least: var(--least-1);
+    --cut: var(--cut-1);
+    --near: var(--near-1);
+    --far: var(--far-1);
+    --late: var(--late-1);
+    --later: var(--later-1);
+    --x: var(--x-1);
+    &[data-tiers]:not([data-tiers~="1"]) {
+      display: none;
     }
   }
   @container (264px <= width < 320px) {
-    &[data-tiers~="2"] {
-      display: flex;
+    --from: var(--from-2);
+    --to: var(--to-2);
+    --least: var(--least-2);
+    --cut: var(--cut-2);
+    --near: var(--near-2);
+    --far: var(--far-2);
+    --late: var(--late-2);
+    --later: var(--later-2);
+    --x: var(--x-2);
+    &[data-tiers]:not([data-tiers~="2"]) {
+      display: none;
     }
   }
   @container (320px <= width < 392px) {
-    &[data-tiers~="3"] {
-      display: flex;
+    --from: var(--from-3);
+    --to: var(--to-3);
+    --least: var(--least-3);
+    --cut: var(--cut-3);
+    --near: var(--near-3);
+    --far: var(--far-3);
+    --late: var(--late-3);
+    --later: var(--later-3);
+    --x: var(--x-3);
+    &[data-tiers]:not([data-tiers~="3"]) {
+      display: none;
     }
   }
   @container (392px <= width < 472px) {
-    &[data-tiers~="4"] {
-      display: flex;
+    --from: var(--from-4);
+    --to: var(--to-4);
+    --least: var(--least-4);
+    --cut: var(--cut-4);
+    --near: var(--near-4);
+    --far: var(--far-4);
+    --late: var(--late-4);
+    --later: var(--later-4);
+    --x: var(--x-4);
+    &[data-tiers]:not([data-tiers~="4"]) {
+      display: none;
     }
   }
   @container (472px <= width < 552px) {
-    &[data-tiers~="5"] {
-      display: flex;
+    --from: var(--from-5);
+    --to: var(--to-5);
+    --least: var(--least-5);
+    --cut: var(--cut-5);
+    --near: var(--near-5);
+    --far: var(--far-5);
+    --late: var(--late-5);
+    --later: var(--later-5);
+    --x: var(--x-5);
+    &[data-tiers]:not([data-tiers~="5"]) {
+      display: none;
     }
   }
   @container (552px <= width < 680px) {
-    &[data-tiers~="6"] {
-      display: flex;
+    --from: var(--from-6);
+    --to: var(--to-6);
+    --least: var(--least-6);
+    --cut: var(--cut-6);
+    --near: var(--near-6);
+    --far: var(--far-6);
+    --late: var(--late-6);
+    --later: var(--later-6);
+    --x: var(--x-6);
+    &[data-tiers]:not([data-tiers~="6"]) {
+      display: none;
     }
   }
   @container (680px <= width < 860px) {
-    &[data-tiers~="7"] {
-      display: flex;
+    --from: var(--from-7);
+    --to: var(--to-7);
+    --least: var(--least-7);
+    --cut: var(--cut-7);
+    --near: var(--near-7);
+    --far: var(--far-7);
+    --late: var(--late-7);
+    --later: var(--later-7);
+    --x: var(--x-7);
+    &[data-tiers]:not([data-tiers~="7"]) {
+      display: none;
     }
   }
   @container (860px <= width < 1080px) {
-    &[data-tiers~="8"] {
-      display: flex;
+    --from: var(--from-8);
+    --to: var(--to-8);
+    --least: var(--least-8);
+    --cut: var(--cut-8);
+    --near: var(--near-8);
+    --far: var(--far-8);
+    --late: var(--late-8);
+    --later: var(--later-8);
+    --x: var(--x-8);
+    &[data-tiers]:not([data-tiers~="8"]) {
+      display: none;
     }
   }
   @container (width >= 1080px) {
-    &[data-tiers~="9"] {
-      display: flex;
+    --from: var(--from-9);
+    --to: var(--to-9);
+    --least: var(--least-9);
+    --cut: var(--cut-9);
+    --near: var(--near-9);
+    --far: var(--far-9);
+    --late: var(--late-9);
+    --later: var(--later-9);
+    --x: var(--x-9);
+    &[data-tiers]:not([data-tiers~="9"]) {
+      display: none;
     }
   }
 }
 
 /*
- * A band from a stretch of the bar to its chip (`band` in `components/shortfall/shapes.ts`): a curve,
- * and straight in a browser without `shape()`.
+ * A stretch of a bar, cut out of a box as large as all of it: from `--from` to `--to`, never thinner than
+ * `--least`, and `--cut` longer. Lying it is cut from the left, standing from the foot.
+ */
+@utility shortfall-stretch-along {
+  clip-path: inset(
+    0px calc(100% - max(var(--to), var(--from) + var(--least, 0px)) - var(--cut, 0px)) 0px
+      var(--from) round 0px
+  );
+}
+@utility shortfall-stretch-up {
+  clip-path: inset(
+    calc(100% - max(var(--to), var(--from) + var(--least, 0px)) - var(--cut, 0px)) 0px var(--from)
+      0px round 0px
+  );
+}
+
+/*
+ * A band from a stretch of the bar (`--from`, `--to`) to its chip (`--near`, `--far`), `--reach` away: it
+ * leaves the bar level, bends once, each edge a little earlier or later than halfway (`--late`, `--later`,
+ * from `bends` in `components/shortfall/shapes.ts`), arrives level and runs on under the chip's round.
+ * Its curves turn a little past the middle: gentle at both ends, and clear of each other. In a browser
+ * without `shape()` it is straight.
  */
 @utility shortfall-band {
-  clip-path: var(--bent);
+  --end: max(var(--to), var(--from) + var(--least, 0px));
+  --under: calc(var(--reach) + 12px);
+  --leave: calc(var(--reach) * 0.55 + var(--late));
+  --arrive: calc(var(--reach) * 0.45 + var(--late));
+  --leave-end: calc(var(--reach) * 0.55 + var(--later));
+  --arrive-end: calc(var(--reach) * 0.45 + var(--later));
+}
+@utility shortfall-band-along {
+  clip-path: shape(
+    from var(--from) 0px,
+    curve to var(--near) var(--reach) with var(--from) var(--leave) / var(--near) var(--arrive),
+    line to var(--near) var(--under),
+    line to var(--far) var(--under),
+    line to var(--far) var(--reach),
+    curve to var(--end) 0px with var(--far) var(--arrive-end) / var(--end) var(--leave-end),
+    close
+  );
   @supports not (clip-path: shape(from 0% 0px, line to 100% 0px)) {
-    clip-path: var(--straight);
+    clip-path: polygon(
+      var(--from) 0px,
+      var(--near) var(--reach),
+      var(--near) var(--under),
+      var(--far) var(--under),
+      var(--far) var(--reach),
+      var(--end) 0px
+    );
+  }
+}
+@utility shortfall-band-up {
+  clip-path: shape(
+    from 0px var(--from),
+    curve to var(--reach) var(--near) with var(--leave) var(--from) / var(--arrive) var(--near),
+    line to var(--under) var(--near),
+    line to var(--under) var(--far),
+    line to var(--reach) var(--far),
+    curve to 0px var(--end) with var(--arrive-end) var(--far) / var(--leave-end) var(--end),
+    close
+  );
+  @supports not (clip-path: shape(from 0% 0px, line to 100% 0px)) {
+    clip-path: polygon(
+      0px var(--from),
+      var(--reach) var(--near),
+      var(--under) var(--near),
+      var(--under) var(--far),
+      var(--reach) var(--far),
+      0px var(--end)
+    );
   }
 }
 

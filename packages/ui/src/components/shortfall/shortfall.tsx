@@ -26,6 +26,7 @@ import { useLocale } from "@/locale/locale";
 
 import { FanFoot, fanWidth, LyingFan, StandingFan } from "./fan";
 import { endWith, gapOf, settled, type Step } from "./gap";
+import { KeyRing } from "./keys";
 import { LyingMeasure, MeasureFoot, measureWidth, StandingMeasure } from "./measure";
 import { Readable, sayRest, type ShortfallPart, type ShortfallWords, type View } from "./view";
 
@@ -35,10 +36,20 @@ export type ShortfallStep = {
   /** What the step is, in the reader's words: „Gutscheine auf die Startseite setzen“. */
   name: string;
   /**
-   * What it brings at most, in the unit of `from` and `to`. `null` where nobody knows: it is then said
-   * to be unknown, never drawn as nought.
+   * What it brings, in the unit of `from` and `to`. `null` where nobody knows: it is then said to be
+   * unknown, never drawn as nought.
    */
   value: number | null;
+  /**
+   * What kind of amount that is, which is the word before it:
+   * - `most` (the default): no more than that, „bis 148 €“.
+   * - `about`: an estimate, that may be passed as well, „etwa 40 €“. A sum with one of these is an
+   *   estimate too: what stays missing is then „etwa“ so much, no longer „mindestens“, and where they
+   *   just reach the goal it is „etwa“ up to it, no longer „genau“.
+   */
+  kind?: "most" | "about";
+  /** The language of `name`, where it is not the page's: „en“ for the title of an English song. */
+  lang?: string;
   /** Stays the same while the steps change; the name when left out, which then has to be the only one. */
   key?: string;
 };
@@ -129,6 +140,13 @@ const DrawnContext = createContext<{
 const Aside = ({ plot }: { plot: PlotScale }) => useContext(DrawnContext).column(plot);
 const Under = ({ className }: { className: string }) => useContext(DrawnContext).foot(className);
 
+/** What its parts share while it stands: what is read, and which keys there are. */
+const Shares = ({ children }: { children: ReactNode }) => (
+  <KeyRing>
+    <Readable>{children}</Readable>
+  </KeyRing>
+);
+
 /** The narrowest box the wide column stands in: alone (`LEAST_WIDE` in `fan.tsx`), and beside a chart. */
 const wide = {
   fan: { column: "hidden @min-[18rem]:block", slim: "@min-[18rem]:hidden" },
@@ -179,10 +197,12 @@ export function Shortfall({
   const picked = useMemo(() => new Set(chosen), [chosen]);
   const steps = useMemo(
     () =>
-      given.map(({ key, name, value }): Step => ({
+      given.map(({ key, name, value, kind, lang }): Step => ({
         key: key ?? name,
         name,
         value: Number.isFinite(value) ? value : null,
+        kind,
+        lang,
       })),
     [given],
   );
@@ -244,9 +264,9 @@ export function Shortfall({
         className={cn("@container min-w-0 shortfall-pixels", quieter, className)}
         {...props}
       >
-        <Readable>
+        <Shares>
           {variant === "fan" ? <LyingFan view={view} /> : <LyingMeasure view={view} />}
-        </Readable>
+        </Shares>
       </div>
     );
   }
@@ -296,13 +316,13 @@ export function Shortfall({
           } as CSSProperties
         }
       >
-        <Readable>
+        <Shares>
           {column({
             domain: domain ?? [reversed ? Math.max(from, to) : Math.min(from, to), top],
             height,
           })}
           {foot("mt-3")}
-        </Readable>
+        </Shares>
       </div>
     );
   }
@@ -314,11 +334,11 @@ export function Shortfall({
       className={cn(plotAsideBox, "min-w-0 shortfall-pixels", className)}
       {...props}
     >
-      <Readable>
+      <Shares>
         <DrawnContext value={{ column, foot }}>
           <PlotAsideProvider value={aside}>{children}</PlotAsideProvider>
         </DrawnContext>
-      </Readable>
+      </Shares>
     </div>
   );
 }

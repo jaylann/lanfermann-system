@@ -20,7 +20,18 @@ import {
 import { LocaleProvider } from "@/locale/locale";
 
 import { Shortfall, type ShortfallProps } from "./shortfall";
-import { cases, course, estimatedFrom, euro, measures, month, stepsOf, usual } from "./story-data";
+import {
+  cases,
+  course,
+  dozen,
+  estimated,
+  estimatedFrom,
+  euro,
+  measures,
+  month,
+  stepsOf,
+  usual,
+} from "./story-data";
 
 const more = '[data-slot="shortfall-more"]:visible';
 const chip = '[data-slot="shortfall-chip"]:visible';
@@ -273,6 +284,89 @@ export const SeveralLying: Story = {
         defaultPicked={["s1", "s3", "s9"]}
       />
     </div>
+  ),
+};
+
+/**
+ * A dozen steps, half of them small, in boxes from a wide card down to a slim column. It is one drawing
+ * in the page, of which each width takes its own chips and its own numbers.
+ */
+export const EveryWidth: Story = {
+  parameters: { visual: { viewport: { width: 1200, height: 980 } } },
+  render: () => (
+    <div className="flex flex-col gap-10">
+      {[1120, 760, 520, 340, 190].map((width) => (
+        <div key={width} style={{ width }} className="max-w-full">
+          <Shortfall
+            {...studio}
+            label={`Was bis zum Ziel fehlt, ${width} px`}
+            steps={dozen}
+            defaultPicked={["s2", "s8"]}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * A word per step (`kind`): „bis“ for what it brings at most, „etwa“ for an estimate. A sum with an
+ * estimate in it is one, and what stays missing with all steps is then no least. `lang` says what
+ * language a step's name is in.
+ */
+export const Estimates: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 480 } } },
+  render: () => (
+    <div className="flex flex-col gap-10">
+      <Shortfall {...studio} steps={estimated} defaultPicked={["e1", "e2"]} />
+      <Shortfall
+        {...studio}
+        steps={estimated}
+        defaultPicked={["e2"]}
+        label="Was bis zum Ziel fehlt, als Maß"
+        variant="measure"
+      />
+    </div>
+  ),
+};
+
+/** Beside a step nobody can size „etwa“ stands at the figure, and estimates that just reach the goal do so „etwa“. */
+export const EstimatesHardCases: Story = {
+  parameters: { visual: { viewport: { width: 960, height: 520 } } },
+  render: () => (
+    <div className="grid w-max grid-cols-[repeat(2,26rem)] gap-x-10">
+      {[
+        { name: "Mit einem unbekannten", more: { value: null } },
+        { name: "Reicht genau", more: { value: 2820 } },
+      ].map(({ name, more }) => {
+        const steps = [...estimated, { key: "e5", name: "Kurs für Familien", ...more }];
+        return (
+          <div key={name} className="flex flex-col gap-6">
+            <div className="text-xs text-fg-muted">{name}</div>
+            <Shortfall
+              {...studio}
+              steps={steps}
+              label={`${name}, stehend`}
+              orientation="vertical"
+              domain={[4000, 9000]}
+              height={300}
+            />
+            <Shortfall {...studio} steps={steps} label={`${name}, liegend`} />
+          </div>
+        );
+      })}
+    </div>
+  ),
+};
+
+export const EstimatesBesideAChart: Story = {
+  parameters: { visual: { viewport: wide } },
+  render: () => (
+    <ChartCard>
+      <Shortfall {...studio} steps={estimated} defaultPicked={["e1", "e2"]} orientation="vertical">
+        <Course />
+      </Shortfall>
+    </ChartCard>
   ),
 };
 
@@ -605,6 +699,58 @@ export const MeasureOtherMonth: Story = {
   render: () => <NewData variant="measure" />,
 };
 
+const moving = (element: Element | null | undefined, ...properties: string[]) =>
+  element
+    ?.getAnimations()
+    .some((each) => properties.includes((each as CSSTransition).transitionProperty)) ?? false;
+
+/** As a test: with other data every part moves on from where it stood, and what is new fades in. */
+export const MovesOn: Story = {
+  render: () => (
+    <div className="flex w-[588px] flex-col gap-10">
+      <NewData />
+      <NewData variant="measure" />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    const lying = (drawing: string) =>
+      [...canvasElement.querySelectorAll(`[data-slot="shortfall-${drawing}"]`)].at(-1)!;
+    const change = async (index: number) => {
+      canvas.getAllByRole("button", { name: "Anderer Monat" })[index]!.click();
+      await new Promise(requestAnimationFrame);
+    };
+
+    await step("Five places of the fan's bar and its end become six", async () => {
+      const fan = lying("fan");
+      await expect(inSight(fan, "piece")).toHaveLength(5);
+      await change(0);
+      const pieces = inSight(fan, "piece");
+      await expect(pieces).toHaveLength(6);
+      for (const { parentElement } of pieces)
+        await expect(moving(parentElement, "clip-path")).toBe(true);
+      const bands = inSight(fan, "band");
+      await expect(bands.map((band) => moving(band, "clip-path"))).toEqual([
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+      ]);
+      await expect(bands.slice(-2).every((band) => moving(band, "opacity"))).toBe(true);
+    });
+
+    await step("The small steps of the measure keep one piece, whichever they are", async () => {
+      const measure = lying("measure");
+      await expect(inSight(measure, "piece")).toHaveLength(5);
+      await change(1);
+      const pieces = inSight(measure, "piece");
+      await expect(pieces).toHaveLength(5);
+      for (const piece of pieces) await expect(moving(piece, "clip-path")).toBe(true);
+    });
+  },
+};
+
 /** Both drawings in English, whatever the page speaks: every word but the steps' own names. */
 export const English: Story = {
   parameters: { visual: { viewport: { width: 1080, height: 760 } } },
@@ -757,7 +903,10 @@ export const MeasureKeyboard: Story = {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     await expect(nameIn(canvasElement)).toMatch(/^Kurs am Mittwochabend .* bis 61\s€$/);
-    await expect(inSight(canvasElement, "piece")[0]).toHaveAttribute("data-lit");
+    // Drawn first, whatever its place in the page: the others keep theirs, and so slide aside.
+    const lit = inSight(canvasElement, "piece").filter((piece) => piece.hasAttribute("data-lit"));
+    await expect(lit).toHaveLength(1);
+    await expect(getComputedStyle(lit[0]!).getPropertyValue("--from")).toMatch(/0% \+ 0px/);
 
     // Another width has a layout, and so a key, of its own: a list never stays open without its key.
     await userEvent.keyboard("{Enter}");
@@ -793,4 +942,193 @@ export const StepGone: Story = {
     canvas.getByRole("button", { name: "Weniger Schritte" }).focus();
     await waitFor(() => expect(nameIn(canvasElement)).toBe(""));
   },
+};
+
+/** A pick opens a pane with the step beside the part, whose box is then narrower. */
+function WithAPane({ takesFocus = false }: { takesFocus?: boolean }) {
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const step = dozen.find(({ key }) => key === picked.at(-1));
+  return (
+    <div className="flex items-start gap-6" style={{ width: 960 }}>
+      <Shortfall
+        {...studio}
+        steps={dozen}
+        picked={picked}
+        onPickedChange={(now) => setPicked(now.filter((key) => !picked.includes(key)))}
+        className="flex-1"
+      />
+      {step && (
+        <Card className="flex w-88 shrink-0 flex-col items-start gap-4 p-5">
+          <Heading level={2} size="label">
+            {step.name}
+          </Heading>
+          <Button size="sm" autoFocus={takesFocus}>
+            Angehen
+          </Button>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/**
+ * As a test: where the pressed key has no place in the narrower box, the focus goes to the key that has
+ * its step now, and never to the page.
+ */
+export const FocusStays: Story = {
+  parameters: { visual: { viewport: { width: 1000, height: 260 } } },
+  render: () => <WithAPane />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const wide = canvas.getByRole("button", { name: /^Frühbucherpreis nennen, bis/ });
+    const behind = /^\d weitere Schritte, bis .*, 1 davon gewählt$/;
+
+    await step("A step whose chip goes is handed to the key it is behind now", async () => {
+      wide.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(wide).not.toBeVisible());
+      const now = canvas.getByRole("button", { name: behind });
+      await waitFor(() => expect(now).toHaveFocus());
+    });
+
+    await step(
+      "Taken back there, the box is wide again, and the focus on its own chip",
+      async () => {
+        await userEvent.keyboard("{Enter}");
+        const row = await screen.findByRole("menuitemcheckbox", { name: /Frühbucherpreis nennen/ });
+        await waitFor(() => expect(document.activeElement?.closest('[role="menu"]')).toBeTruthy());
+        while (!row.hasAttribute("data-highlighted")) await userEvent.keyboard("{ArrowDown}");
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+        await waitFor(() => expect(wide).toHaveFocus());
+      },
+    );
+
+    await step("So does a pick from the list, as its key has others behind it then", async () => {
+      const more = inSight(canvasElement, "more")[0]!;
+      more.focus();
+      await userEvent.keyboard("{Enter}");
+      const row = await screen.findByRole("menuitemcheckbox", { name: /Telefonnummer oben/ });
+      await waitFor(() => expect(document.activeElement?.closest('[role="menu"]')).toBeTruthy());
+      while (!row.hasAttribute("data-highlighted")) await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await expect(more).not.toBeVisible();
+      await waitFor(() => expect(canvas.getByRole("button", { name: behind })).toHaveFocus());
+    });
+  },
+};
+
+/** As a test: a pane that takes the focus itself keeps it. */
+export const FocusTaken: Story = {
+  render: () => <WithAPane takesFocus />,
+  play: async ({ canvas, userEvent }) => {
+    const wide = canvas.getByRole("button", { name: /^Frühbucherpreis nennen, bis/ });
+    wide.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(wide).not.toBeVisible());
+    // Long enough for a watch that still ran to have moved it.
+    await new Promise((done) => setTimeout(done, 200));
+    await expect(canvas.getByRole("button", { name: "Angehen" })).toHaveFocus();
+  },
+};
+
+/** New data as a page would fetch it: so many steps, told from outside, as a click would close a list. */
+const fetched = new EventTarget();
+const fetchSteps = (count: number) =>
+  fetched.dispatchEvent(new CustomEvent("steps", { detail: count }));
+
+const nine = stepsOf([420, 380, 340, 300, 260, 220, 180, 140, 100]).map((each, index) =>
+  index === 5 ? { ...each, name: "Open studio on the first Friday", lang: "en" } : each,
+);
+
+function FetchedSteps() {
+  const [count, setCount] = useState(nine.length);
+  useEffect(() => {
+    const take = (event: Event) => setCount((event as CustomEvent<number>).detail);
+    fetched.addEventListener("steps", take);
+    return () => fetched.removeEventListener("steps", take);
+  }, []);
+  return (
+    <div style={{ width: 360 }}>
+      <Shortfall {...studio} steps={nine.slice(0, count)} defaultPicked={[]} />
+    </div>
+  );
+}
+
+/**
+ * As a test: new data leaves an open list open and the focus where it is, however many steps are behind
+ * the key then. Where the key itself goes, the focus goes to the one that has a step of it.
+ */
+export const ListStaysOpen: Story = {
+  render: () => <FetchedSteps />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const key = () => inSight(canvasElement, "more")[0] as HTMLElement;
+    const inList = () => document.activeElement?.closest('[role="menu"]');
+    const rows = () => screen.getAllByRole("menuitemcheckbox").length;
+    const more = key();
+
+    await step("Six steps in the list become five, and then three", async () => {
+      more.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(inList()).toBeTruthy());
+      const list = inList();
+      await expect(rows()).toBe(6);
+      const row = screen.getByRole("menuitemcheckbox", { name: /^Open studio/ });
+      await expect(row.querySelector('[lang="en"]')).toHaveTextContent("Open studio");
+      for (const [count, behind] of [
+        [8, 5],
+        [6, 3],
+      ] as const) {
+        fetchSteps(count);
+        await waitFor(() => expect(rows()).toBe(behind));
+        await expect(key()).toBe(more);
+        await expect(inList()).toBe(list);
+      }
+    });
+
+    await step("Closed, the key has the focus, and keeps it", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(more).toHaveFocus());
+      fetchSteps(8);
+      await waitFor(() => expect(more).toHaveTextContent("5 weitere"));
+      await expect(more).toHaveFocus();
+    });
+
+    const fourth = { name: /^Ferienkurs für Kinder/ };
+    await step("With four steps each has a chip, and the focus goes to the fourth", async () => {
+      fetchSteps(4);
+      await waitFor(() => expect(canvas.getByRole("button", fourth)).toHaveFocus());
+    });
+
+    await step("So it does where the list was open", async () => {
+      fetchSteps(9);
+      await waitFor(() => expect(key()).toBeVisible());
+      key().focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(inList()).toBeTruthy());
+      fetchSteps(4);
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await waitFor(() => expect(canvas.getByRole("button", fourth)).toHaveFocus());
+    });
+  },
+};
+
+/** A last step as small as a hair keeps its piece at every width, on a phone and on a wide page. */
+export const TinyLast: Story = {
+  parameters: { visual: { viewport: { width: 1140, height: 420 } } },
+  render: () => (
+    <div className="flex flex-col gap-10">
+      {[342, 1080].map((width) => (
+        <div key={width} style={{ width }}>
+          <Shortfall
+            {...studio}
+            from={4000}
+            to={8000}
+            steps={stepsOf([400, 300, 200, 100, 2])}
+            defaultPicked={["s5"]}
+          />
+        </div>
+      ))}
+    </div>
+  ),
 };

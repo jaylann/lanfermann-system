@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type Dispatch,
   type FocusEvent,
+  Fragment,
   type PointerEvent,
   type ReactNode,
   type SetStateAction,
@@ -19,8 +20,9 @@ import { tabular, textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 import type { Messages } from "@/locale/messages";
 
-import { amountOf, BAR, endWith, type Gap, type Step, sumOf } from "./gap";
+import { amountOf, BAR, endWith, type Gap, isAbout, type Step, sumOf } from "./gap";
 import { css, px, stretch } from "./shapes";
+import { type Look, tiered, variants } from "./tiers";
 
 /** The font sizes its words stand in, in px: `text-xs`, `text-sm` and, the figure of a line, `text-lg`. */
 export const TYPE = { xs: 12, sm: 13.5, lg: 20 } as const;
@@ -31,8 +33,11 @@ export type ShortfallWords = Messages["shortfall"];
 /** What a `Shortfall` can leave out, as something beside it says it already (`omit`). */
 export type ShortfallPart = "goal" | "missing" | "rest" | "end";
 
-/** What is read: a piece or a chip by its key, and the steps it stands for. */
-type Reading = { key: string; steps: readonly Step[] };
+/**
+ * What is read: a piece or a chip by its key, and the steps it stands for. `by` is the element that reads
+ * it, where several stand for the same place, each at a width of its own.
+ */
+type Reading = { key: string; steps: readonly Step[]; by?: object };
 
 const ReadingContext = createContext<Reading | null>(null);
 const OnReadContext = createContext<Dispatch<SetStateAction<Reading | null>>>(() => {});
@@ -61,29 +66,57 @@ export function useReading({ steps }: Pick<View, "steps">): Reading | null {
   return now.length > 0 ? { key: read.key, steps: now } : null;
 }
 
-/** Ends the reading of a piece or chip that goes: the browser then says nothing about leaving it. */
-export function useReadToTheEnd(key: string) {
+/**
+ * Ends the reading of a piece or chip that goes: the browser then says nothing about leaving it. With `by`
+ * only what that element has read, as others stand for the same place at other widths.
+ */
+export function useReadToTheEnd({ key, by }: Pick<Reading, "key" | "by">) {
   const onRead = useContext(OnReadContext);
-  useEffect(() => () => onRead((read) => (read?.key === key ? null : read)), [key, onRead]);
+  useEffect(
+    () => () =>
+      onRead((read) => (read?.key === key && (by === undefined || read.by === by) ? null : read)),
+    [key, by, onRead],
+  );
 }
 
 /** Reads a piece or chip while the mouse is over it; a finger that lands on something picks it. */
-export function useReadsOver({ key, steps }: Reading) {
+export function useReadsOver({ key, steps, by }: Reading) {
   const onRead = useContext(OnReadContext);
   return {
     onPointerEnter: (event: PointerEvent) => {
-      if (event.pointerType === "mouse") onRead({ key, steps });
+      if (event.pointerType === "mouse") onRead({ key, steps, by });
     },
     onPointerLeave: () => onRead(null),
   };
 }
 
+/** Which steps these are, for `variants`. */
+export const idOf = (steps: readonly Step[]) => JSON.stringify(steps.map(({ key }) => key));
+
+/**
+ * Laid into a piece or band that stands for others of the steps at other widths: the one of the width
+ * there is says which. The pointer enters it after the part it lies in, so this is what counts.
+ */
+export function ReadsWithin({ at }: { at: readonly (Reading | undefined)[] }) {
+  const found = variants(at, ({ steps }) => idOf(steps));
+  if (found.length < 2) return null;
+  return found.map(({ key, item, at: where }) => (
+    <ReadsOver key={key} read={item} at={where.map((read) => read && {})} />
+  ));
+}
+
+function ReadsOver({ read, at }: { read: Reading; at: readonly (Look | undefined)[] }) {
+  return (
+    <span className="absolute inset-0 shortfall-tiered" {...tiered(at)} {...useReadsOver(read)} />
+  );
+}
+
 /** The same while the keyboard is on it: a finger leaves the focus on what it pressed, and has gone. */
-export function useReadsFocus({ key, steps }: Reading) {
+export function useReadsFocus({ key, steps, by }: Reading) {
   const onRead = useContext(OnReadContext);
   return {
     onFocus: ({ currentTarget }: FocusEvent<HTMLElement>) => {
-      if (currentTarget.matches(":focus-visible")) onRead({ key, steps });
+      if (currentTarget.matches(":focus-visible")) onRead({ key, steps, by });
     },
     onBlur: () => onRead(null),
   };
@@ -150,13 +183,18 @@ export function Amount({
   );
 }
 
-/** What steps bring together, at most: „bis 148 €“, or that nobody knows. */
-export function brought(view: View, steps: readonly Step[]): string {
-  const { words } = view;
-  if (steps.every(({ value }) => value === null)) return words.unknown;
-  const sum = sumOf(steps);
-  return sum > 0 ? `${words.upTo} ${writeFar(view, sum)}` : writeFar(view, 0);
-}
+/**
+ * What stands before what steps bring together: „bis“, or „etwa“ where one of them is an estimate, so
+ * that their sum is no limit either. Nothing before nought.
+ */
+export const boundOf = ({ words }: Pick<View, "words">, steps: readonly Step[]): string =>
+  sumOf(steps) > 0 ? `${isAbout(steps) ? words.about : words.upTo} ` : "";
+
+/** What steps bring together: „bis 148 €“, or that nobody knows. */
+export const brought = (view: View, steps: readonly Step[]): string =>
+  steps.every(({ value }) => value === null)
+    ? view.words.unknown
+    : boundOf(view, steps) + writeFar(view, sumOf(steps));
 
 /** The same for a name that is only heard. */
 export const spoken = (view: View, steps: readonly Step[]): string =>
@@ -167,11 +205,10 @@ export const spoken = (view: View, steps: readonly Step[]): string =>
 /** The same as it is seen. */
 export function Brings({ view, steps }: { view: View; steps: readonly Step[] }) {
   if (steps.every(({ value }) => value === null)) return <i>{view.words.unknown}</i>;
-  const sum = sumOf(steps);
   return (
     <span className="whitespace-nowrap">
-      {sum > 0 && `${view.words.upTo} `}
-      <Amount view={view} value={sum} far />
+      {boundOf(view, steps)}
+      <Amount view={view} value={sumOf(steps)} far />
     </span>
   );
 }
@@ -184,14 +221,22 @@ export const moreOf = ({ words }: View, count: number, full = false) =>
   `${count} ${count === 1 ? words.moreOne : words.more}${full ? ` ${count === 1 ? words.step : words.steps}` : ""}`;
 
 /** The names of steps in one sentence, the first `most` of them and how many there are besides. */
-export function namesOf(view: View, steps: readonly Step[], most: number): string {
+export function namesOf(view: View, steps: readonly Step[], most: number): ReactNode {
   // One more than fits takes the place that would only say so.
   const shown = steps.length === most + 1 && most > 1 ? steps : steps.slice(0, most);
   const more = steps.length - shown.length;
-  return view.names.format([
-    ...shown.map(({ name }) => name),
-    ...(more > 0 ? [moreOf(view, more)] : []),
-  ]);
+  const names = [...shown.map(({ name }) => name), ...(more > 0 ? [moreOf(view, more)] : [])];
+  let place = 0;
+  return view.names.formatToParts(names).map(({ type, value }, index) => {
+    const lang = type === "element" ? shown[place++]?.lang : undefined;
+    return lang === undefined ? (
+      <Fragment key={index}>{value}</Fragment>
+    ) : (
+      <span key={index} lang={lang}>
+        {value}
+      </span>
+    );
+  });
 }
 
 /**
@@ -236,34 +281,47 @@ export function sayRest(view: Omit<View, "said">): Said {
   });
   if (gap.state === "reached")
     return plain(words.reached, words.reachedBy, `${words.reachedBy}, ${words.goal}`);
-  if (gap.state === "exact")
-    return plain(words.enough, words.enoughFor, `${words.enoughFor} ${words.of}`);
-  if (gap.state === "over") {
-    const text = `${words.upTo} ${writeFar(view, gap.rest)}`;
-    const figure = (
-      <>
-        {words.upTo} <Amount view={view} value={gap.rest} far />
-      </>
-    );
-    return { ...plain(text, words.above, `${words.aboveGoal} ${words.of}`), figure };
+  if (gap.state === "exact") {
+    // From an estimate nothing is exact.
+    const to = isAbout(steps) ? words.roughly(words.enoughFor) : words.enoughFor;
+    return plain(words.enough, to, `${to} ${words.of}`);
   }
+  const amount = (bound = ""): Pick<Said, "figure" | "text"> => ({
+    figure: (
+      <>
+        {bound}
+        <Amount view={view} value={gap.rest} far />
+      </>
+    ),
+    text: bound + writeFar(view, gap.rest),
+  });
+  if (gap.state === "over")
+    return {
+      ...plain("", words.above, `${words.aboveGoal} ${words.of}`),
+      ...amount(boundOf(view, steps)),
+    };
+  const known = gap.total > 0 && steps.some(({ value }) => value === null);
   const said =
     gap.total <= 0
       ? words.missing
-      : steps.some(({ value }) => value === null)
+      : known
         ? words.missingKnown
         : steps.length === 1
           ? words.missingOne
           : words.missingAll;
-  const fit = isOnePlace(view, gap.rest) ? words.onePlace : (text: string) => text;
+  const fit = (text: string) => {
+    // It is at least so much only where every step brings at most what it says.
+    const told = isAbout(steps) ? words.roughly(text) : text;
+    return isOnePlace(view, gap.rest) ? words.onePlace(told) : told;
+  };
   return {
     under: fit(said.under),
     brief: fit(said.brief),
     before: fit(said.before),
     short: fit(said.short),
     least: fit(said.least),
-    figure: <Amount view={view} value={gap.rest} far />,
-    text: writeFar(view, gap.rest),
+    // Those words name no least, as nobody knows what the others bring: so it stands at the figure.
+    ...amount(known && isAbout(steps) ? `${words.about} ` : ""),
     behind: "",
     goal: undefined,
   };
@@ -373,7 +431,8 @@ export function Figure({
   children: ReactNode;
 }) {
   // A digit keeps room at its left, which would set the figure in from its words.
-  const digits = view.gap.state === "open";
+  const { gap, said } = view;
+  const digits = gap.state === "open" && said.text === writeFar(view, gap.rest);
   return (
     <>
       <div
@@ -383,7 +442,7 @@ export function Figure({
           narrow ? ["text-lg", digits && "-ms-px"] : ["text-xl", digits && "-ms-0.5"],
         )}
       >
-        {view.said.figure}
+        {said.figure}
       </div>
       <div className={cn("text-balance text-fg-muted", narrow ? "text-xs" : "text-sm")}>
         {children}
@@ -417,11 +476,12 @@ export const travels =
 /**
  * The entrance of what new data brings, while the others move to make place: it fades in where it will
  * stand. What was there from the start stands still, also where a new width shows it for the first
- * time, so this is asked when the element comes in and not by its place in the page.
+ * time, so this is asked when the element comes in and not by its place in the page. `tiers` says at
+ * which widths a lying part has it (`tiered`): new data brings it to a width by changing these.
  */
-export function useEntrance({ live }: View): string | undefined {
-  const [late] = useState(live);
-  return late ? "starting:opacity-0" : undefined;
+export function useEntrance({ live }: View, tiers?: string): string | undefined {
+  const [first] = useState({ live, tiers });
+  return first.live || first.tiers !== tiers ? "starting:opacity-0" : undefined;
 }
 
 /** A `translate` that puts the middle of a line of text at a level, in px from the top. */
