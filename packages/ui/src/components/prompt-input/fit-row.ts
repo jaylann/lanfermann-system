@@ -17,10 +17,12 @@ export const MOST_PARTS = 6;
  * Keeps a prompt's row to its width: writes into `data-gone` what has given way, for the styles of
  * the row to read (the `prompt-…` variants in assistant.css). As little goes as it takes, in this
  * order: `label` the words of the price, `names` the names on the chips, `tight` the keys' chevrons
- * and some padding, `chips` all of them into the + key, `picture` the outline before the settings,
- * `part-…` the parts of their summary from the last to the first (the outline then stands for them
- * again), `cut` the model's name down to a few letters, `name` all of it where it has a picture,
- * and `least` what padding is left. A wider row never shows less than a narrower one.
+ * and some padding, `picture` the outline before the settings (their first part says the same),
+ * `chips` all of them into the + key, `part-…` the parts of the settings' summary from the last to
+ * the third, `short` the model's name down to a width it can still be told by, the last two parts
+ * (the outline then stands for them again), `cut` the name down to a few letters, `name` all of it
+ * where it has a picture, and `least` what padding is left. A wider row never shows less than a
+ * narrower one, but for the name between `short` and `cut`: it takes what room a part has left.
  *
  * `onGone` hears of every change. Returns how to stop.
  *
@@ -68,8 +70,10 @@ export function fitRow(row: HTMLElement, onGone?: (gone: string) => void): () =>
     row.querySelectorAll("[data-part]").forEach((part) => {
       parts = Math.max(parts, Number(part.getAttribute("data-part")));
     });
-    steps = ["label", "names", "tight", "chips", "picture"];
-    for (let part = parts; part > 0; part--) steps.push("part-" + part);
+    steps = ["label", "names", "tight", "picture", "chips"];
+    for (let part = parts; part > 2; part--) steps.push("part-" + part);
+    steps.push("short");
+    for (let part = Math.min(parts, 2); part > 0; part--) steps.push("part-" + part);
     steps.push("cut");
     if (row.querySelector('[data-slot="select-value-pictures"]')) steps.push("name");
     steps.push("least");
