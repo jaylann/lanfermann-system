@@ -61,7 +61,8 @@ function heightMoving(box: HTMLElement) {
  * halo) would be cut for the length of the move and come back at its end: give it room inside
  * the block and take the room back outside, `className="-my-5" contentClassName="py-5"`. To
  * the sides nothing is cut. From rest it does
- * not animate the first height, a resize of the window, or a height that something inside is
+ * not animate the first height, that of a block that was hidden and is shown (a sheet whose
+ * content waits in the page), a resize of the window, or a height that something inside is
  * already animating (an opening `Collapsible`): then it simply follows.
  * Already on its way, it takes a new height as its goal from where it stands. Under reduced
  * motion it always follows.
@@ -75,8 +76,11 @@ export function Grow({ className, contentClassName, children, ref, ...props }: G
     const inner = content.current;
     if (!outer || !inner) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    /** Whether the page leaves the block out (`display: none` on it or around it). */
+    const leftOut = () => outer.getClientRects().length === 0;
     /** The content's height when it was last measured. */
     let height = inner.offsetHeight;
+    let hidden = leftOut();
     /**
      * The frame in which the window last changed its size. The browser runs the resize event and
      * then the size observers in the same frame, so a measure in that frame was caused by the
@@ -98,13 +102,21 @@ export function Grow({ className, contentClassName, children, ref, ...props }: G
     // Called after layout and before paint: the box already has the content's new height, and
     // is set back to where it stood before anyone sees it.
     const observer = new ResizeObserver(() => {
+      if (leftOut()) {
+        // It has no height to stand at or to come from until it is shown.
+        hidden = true;
+        rest();
+        return;
+      }
+      const shownNow = hidden;
+      hidden = false;
       const nextHeight = inner.offsetHeight;
       const moving = outer.dataset.moving !== undefined;
       // Mid-move the box stands where its transition has brought it.
       const from = moving ? outer.getBoundingClientRect().height : height;
       // A window being resized reflows everything at once; easing each step would lag behind.
       const resizing = frame() === resizedIn;
-      const follow = reduced.matches || resizing || movingInside(inner);
+      const follow = reduced.matches || resizing || shownNow || movingInside(inner);
       height = nextHeight;
       if (Math.abs(nextHeight - from) < 0.5) {
         if (moving) rest();

@@ -2185,7 +2185,7 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **Grow** is a block whose height follows what it holds: when a step joins, an answer arrives
   or a panel is swapped, it eases to the new height and what stands below moves with it. It
   goes around the part that changes, one per part and never one inside another; at rest it is
-  a plain block that clips nothing.
+  a plain block that clips nothing. What was hidden and is shown stands at its height at once.
 - **HoverCard** shows what stands behind a link before it is followed: a sheet that grows out
   of the link and hangs from its start. It opens under a pointer that rests on the link, or
   with the keyboard on it, never on a touch screen, and assistive tech does not go through it:
