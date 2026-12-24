@@ -422,6 +422,8 @@ const german = {
     noLimits: "ohne Grenzen",
     /** Under a value that is not final yet. */
     counting: "läuft noch",
+    /** Heard before why a figure is not held against the limits: „nicht bewertet: anders gemessen“. */
+    unrated: "nicht bewertet",
   },
   /** What is missing to a goal, and what the open steps would fill of it (`Shortfall`). */
   shortfall: {
@@ -1731,6 +1733,7 @@ export const en: Messages = {
     noLimit: "no limit",
     noLimits: "no limits",
     counting: "still counting",
+    unrated: "not rated",
   },
   shortfall: {
     goal: "Goal",

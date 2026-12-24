@@ -15,7 +15,9 @@ import {
   degrees,
   delivery,
   hard,
+  labs,
   millimetres,
+  onlyNorth,
   parts,
   rooms,
   roomWords,
@@ -104,6 +106,78 @@ export const States: Story = {
     <Sheet title="Was sein kann">
       <WithinLimits aria-label="Was sein kann" data={hard} sources={["Geplant", "Gezählt"]} />
     </Sheet>
+  ),
+};
+
+const labSources = ["Labor Nord", "Labor Süd"] as const;
+
+/**
+ * Each source says for itself why it has no figure (`missing`), and a figure that was measured in
+ * another way than the limits were made for stands there with its reason, neither judged nor drawn
+ * (`unrated`). The other source's figure keeps its verdict.
+ */
+export const PerSource: Story = {
+  name: "Per source",
+  parameters: { visual: { viewport: { width: 760, height: 520 } } },
+  render: () => (
+    <Sheet title="Blutwerte vom 3. November">
+      <WithinLimits
+        aria-label="Blutwerte vom 3. November"
+        data={labs}
+        sources={labSources}
+        words={bloodWords}
+      />
+    </Sheet>
+  ),
+};
+
+/** The same on a phone, in both forms: a reason breaks before the names of the rows do. */
+export const PerSourcePhone: Story = {
+  name: "Per source, phone",
+  parameters: { visual: { viewport: { width: 390, height: 1200 } } },
+  render: () => (
+    <div className="flex flex-col gap-5">
+      {(["default", "compact"] as const).map((variant) => (
+        <Sheet key={variant} title="Blutwerte vom 3. November">
+          <WithinLimits
+            aria-label={`Blutwerte, ${variant}`}
+            data={labs}
+            sources={labSources}
+            words={bloodWords}
+            variant={variant}
+          />
+        </Sheet>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * A list of one source under one of two: with `mark="ring"` the first source stays the ring where it
+ * stands alone, also where a figure still counts.
+ */
+export const OneSource: Story = {
+  name: "One source",
+  parameters: { visual: { viewport: { width: 760, height: 640 } } },
+  render: () => (
+    <div className="flex flex-col gap-5">
+      <Sheet title="Blutwerte aus beiden Laboren">
+        <WithinLimits
+          aria-label="Blutwerte aus beiden Laboren"
+          data={labs.slice(0, 2)}
+          sources={labSources}
+          words={bloodWords}
+        />
+      </Sheet>
+      <Sheet title="Nur aus dem Labor Nord">
+        <WithinLimits
+          aria-label="Nur aus dem Labor Nord"
+          data={onlyNorth}
+          mark="ring"
+          words={bloodWords}
+        />
+      </Sheet>
+    </div>
   ),
 };
 
@@ -555,7 +629,7 @@ export const Narrowing: Story = {
       const box = list.getBoundingClientRect();
       if (list.scrollWidth > list.clientWidth) faults.push(`${name}: scrolls sideways`);
       // „Durchschnittliche“ alone is wider than the least a name is given.
-      const whole = name?.startsWith("Lieferdienst")
+      const whole = /^(Lieferdienst|Langer Grund)/.test(name ?? "")
         ? '[data-slot="within-limits-source"], [data-slot="within-limits-name"]'
         : '[data-slot="within-limits-source"]';
       for (const box of list.querySelectorAll(whole)) {
@@ -593,4 +667,45 @@ export const Narrowing: Story = {
     }
     await expect(faults).toEqual([]);
   },
+};
+
+/** As a test: the same with a word per source, a reason under a figure, and one source alone. */
+export const NarrowingPerSource: Story = {
+  name: "Narrowing, per source",
+  parameters: { visual: { skip: true } },
+  render: () => (
+    <div className="flex flex-col gap-5">
+      {[248, 280, 318, 345, 390, 520, 640, 700, 960].map((width) => (
+        <div key={width} style={{ width }} lang="de" className="flex flex-col gap-5">
+          {(["default", "compact"] as const).map((variant) => (
+            <WithinLimits
+              key={variant}
+              aria-label={`Je Labor, ${variant} bei ${width}`}
+              data={labs}
+              sources={labSources}
+              variant={variant}
+            />
+          ))}
+          <WithinLimits aria-label={`Ein Labor bei ${width}`} data={onlyNorth} mark="ring" />
+        </div>
+      ))}
+      {/* A reason longer than its column, with soft hyphens and without: it gives way, not the names. */}
+      {[280, 310, 340, 390, 600, 640, 660, 680, 700, 760, 960].map((width) => (
+        <div key={width} style={{ width }} lang="de" className="flex flex-col gap-5">
+          {["Normalbereichsabweichung", "Normal\u00ADbereichs\u00ADabweichung am Morgen"].map(
+            (reason, index) => (
+              <WithinLimits
+                key={index}
+                aria-label={`Langer Grund ${index} bei ${width}`}
+                data={labs.map((item) => ({ ...item, unrated: item.unrated && reason }))}
+                sources={labSources}
+                variant={index === 0 ? "default" : "compact"}
+              />
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  ),
+  play: Narrowing.play,
 };

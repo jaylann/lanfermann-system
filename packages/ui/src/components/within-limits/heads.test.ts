@@ -41,6 +41,10 @@ describe("the heads of a WithinLimits", () => {
     expect(room({ figures: ["5 €", "2.400.000 €"] })).not.toBe(plain);
     expect(room({ verdicts: ["schlecht", "viel zu hoch"] })).not.toBe(plain);
     expect(room({ missing: ["zu wenige Messungen"] })).not.toBe(plain);
+    // A reason has its mark before it, as a verdict has, and breaks at a width of its own.
+    const reasoned = room({ reasons: ["anders gemessen"] });
+    expect(reasoned).toMatch(/min\(var\(--reason\), \d\.\d+rem\)/);
+    expect(plain).not.toContain("--reason");
     // The widest of each kind is what counts.
     expect(room({ figures: ["8 Std.", "5 Std."] })).toBe(plain);
   });
