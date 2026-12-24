@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useState } from "react";
-import { expect, fireEvent, userEvent, within } from "storybook/test";
+import { type ReactNode, useEffect, useState } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
@@ -382,7 +384,7 @@ export const AtLeast: Story = {
 /** Too small for its days, with and without how many it would take (`needs={false}`). */
 export const WithoutNeeds: Story = {
   name: "Without needs",
-  parameters: board(1440, 540),
+  parameters: board(1440, 600),
   render: () => (
     <div className="grid w-full gap-5">
       <div className="grid w-full items-start gap-5 md:grid-cols-2">
@@ -397,7 +399,7 @@ export const WithoutNeeds: Story = {
 /** What the caller knows of chance, as narrow as a phone. */
 export const KnownOnAPhone: Story = {
   name: "Known on a phone",
-  parameters: board(390, 3180),
+  parameters: board(390, 3290),
   render: () => (
     <div className="grid w-full gap-5">
       <Sheet of={wandering} {...places} />
@@ -484,6 +486,47 @@ export const KeyboardAtLeast: Story = {
     await expect(live).toHaveTextContent(
       "Bis 8. Nov., Tag 28: +12,6 % bisher, mindestens ±5 % durch Zufall möglich",
     );
+  },
+};
+
+function Hydrated({ onReady, children }: { onReady: () => void; children: ReactNode }) {
+  useEffect(onReady, [onReady]);
+  return children;
+}
+
+/** What a server writes is what stays, wide and narrow: nothing of it is measured or judged anew. */
+export const FromTheServer: Story = {
+  name: "From the server",
+  render: () => (
+    <div className="grid justify-items-start gap-6">
+      <div data-host className="w-[820px] max-w-full" />
+      <div data-host className="w-[358px]" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const host of canvasElement.querySelectorAll<HTMLElement>("[data-host]"))
+      for (const of of [wandering, hasty, judged, least, beyondLeast]) {
+        const [ready, failed] = [fn(), fn()];
+        const page = (
+          <Hydrated onReady={ready}>
+            <Expectation label={of.title} today={eveningOf(of)} drawIn={false} {...dataOf(of)} />
+            <ExpectationRow {...dataOf(of)} />
+          </Hydrated>
+        );
+        host.innerHTML = renderToString(page);
+        const drawn = () =>
+          [...host.querySelectorAll("p, li, svg, [data-slot]")].map((part) => {
+            const { left, top, width, height } = part.getBoundingClientRect();
+            return [part.textContent, ...[left, top, width, height].map(Math.round)].join(" ");
+          });
+        const before = drawn();
+        const root = hydrateRoot(host, page, { onRecoverableError: failed });
+        await waitFor(() => expect(ready).toHaveBeenCalled());
+        await expect(drawn()).toEqual(before);
+        await expect(failed).not.toHaveBeenCalled();
+        root.unmount();
+        host.innerHTML = "";
+      }
   },
 };
 
