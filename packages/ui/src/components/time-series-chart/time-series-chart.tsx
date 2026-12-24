@@ -61,7 +61,7 @@ import {
   stripHeight,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { type ChartMarker, flagLook, placeMarkers, spokenOf } from "@/internal/chart/markers";
+import { type ChartMarker, flagLook, placeMarkers, sayMarked } from "@/internal/chart/markers";
 import { type Shape, useMorph } from "@/internal/chart/morph";
 import {
   areaPath,
@@ -1196,11 +1196,10 @@ export function TimeSeriesChart<Row>({
       // „Klickrate: Nichts zu messen“: words in the place of a value are set off from the name.
       .map((row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`)
       .join(", ");
-    const marked = places.at(index).map(spokenOf);
     return sayParts([
       `${momentAt(index)}: ${values}`,
       sayDetails(lines?.[index] ?? []),
-      marked.length > 0 ? `${words.markers}: ${marked.join(", ")}` : undefined,
+      ...sayMarked(places.at(index), words.markers),
     ]);
   };
   // The table's links: Enter on a point follows the one of its only linked marker.

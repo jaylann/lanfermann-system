@@ -120,7 +120,7 @@ export type ReadoutContent = {
   rows?: readonly ReadoutRow[];
   details?: readonly ReadoutDetail[];
   notes?: readonly ReadoutNote[];
-  /** Under the notes, where some are left out: „3 weitere“. */
+  /** Under the notes of what happened, where some are left out: „3 weitere“. */
   more?: string;
 };
 
@@ -142,6 +142,9 @@ function Body({
   const words = widest || namesWrap ? "wrap-anywhere" : "whitespace-nowrap";
   const keyed = rows?.some((row) => row.mark !== "none") ?? false;
   const alone = !rows && details.length === 0 && notes.length === 0;
+  // The count is of what happened, so it stands before the periods that are only keyed.
+  const counted = notes.findLastIndex(({ ground }) => !ground);
+  const rest = more !== undefined && <li className="text-xs text-fg-muted">{more}</li>;
   return (
     <div className="px-2.5 pt-1.5 pb-2">
       {title !== undefined && (
@@ -256,9 +259,10 @@ function Body({
                 {/* At the sheet's edge: in the words a figure would read as part of them. */}
                 <MarkValue of={note} className="ml-auto pl-1" />
               </li>
+              {index === counted && rest}
             </Fragment>
           ))}
-          {more !== undefined && <li className="text-xs text-fg-muted">{more}</li>}
+          {counted < 0 && rest}
         </ul>
       )}
     </div>

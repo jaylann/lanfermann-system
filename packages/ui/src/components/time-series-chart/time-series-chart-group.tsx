@@ -54,7 +54,7 @@ import {
   planStrip,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { hasFlag, placeMarkers, spokenOf } from "@/internal/chart/markers";
+import { hasFlag, placeMarkers, sayMarked } from "@/internal/chart/markers";
 import { Readout, type ReadoutContent, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
@@ -585,7 +585,7 @@ export function TimeSeriesChartGroup({
       sayParts([
         `${moments[index]}: ${values.join(", ")}`,
         read && `${read.days}: ${read.own.label ?? words.nothingNoted}`,
-        marked.length > 0 ? `${words.markers}: ${marked.map(spokenOf).join(", ")}` : undefined,
+        ...sayMarked(marked, words.markers),
       ]),
     );
   };

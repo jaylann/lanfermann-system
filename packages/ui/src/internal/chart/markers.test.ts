@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { type ChartMarker, flagLook, hasFlag, placeMarkers, stretchEnd } from "./markers";
+import {
+  type ChartMarker,
+  flagLook,
+  hasFlag,
+  placeMarkers,
+  sayMarked,
+  stretchEnd,
+} from "./markers";
 import { type ChartClock, type TimeInterval, toTime } from "./time";
 
 /** The clock of a chart read where the test runs. */
@@ -265,6 +272,25 @@ describe("spans", () => {
     const places = placeMarkers([mark("2026-11-12", { until: "bald" })], tenDays, local("day"));
     expect(places.spans).toEqual([]);
     expect(flagsOf(places)).toEqual([[2, ["2026-11-12"]]]);
+  });
+});
+
+describe("what the keys say of a day", () => {
+  const release = mark("2026-11-12", { kind: "Release", label: "Version 2.3", value: "+620 €" });
+  const interview = mark("2026-11-12", { label: "Interview" });
+  const period = mark("2026-11-10", { until: "2026-11-19", label: "Zeitraum", flag: false });
+
+  it("sets a period without a flag apart from what happened", () => {
+    expect(sayMarked([release, interview, period], "Ereignisse")).toEqual([
+      "Ereignisse: Release: Version 2.3 (+620 €), Interview",
+      "Zeitraum",
+    ]);
+  });
+
+  it("names the period alone where nothing happened, and nothing of an empty day", () => {
+    expect(sayMarked([period], "Ereignisse")).toEqual(["Ereignisse: Zeitraum"]);
+    expect(sayMarked([interview], "Ereignisse")).toEqual(["Ereignisse: Interview"]);
+    expect(sayMarked([], "Ereignisse")).toEqual([]);
   });
 });
 
