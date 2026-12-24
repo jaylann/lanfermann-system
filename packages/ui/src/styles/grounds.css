@@ -53,6 +53,8 @@
   /* UI layer */
   --lf-raised: #ffffff; /* face of a neutral fitting (secondary button, thumb) */
   --lf-raised-pressed: #f2f2f7;
+  --lf-opening: #ffffff; /* face of a card that opens as a whole, a large key */
+  --lf-opening-pressed: #f2f2f7;
   --lf-sheet: #ffffff; /* face of a floating sheet (menu, popover, dialog) */
   --lf-key: #24232f; /* face of the committed action (primary button): charcoal under a gloss */
   --lf-key-hover: #2e2d3a;
@@ -102,6 +104,8 @@
 
   --lf-raised: #ffffff;
   --lf-raised-pressed: #f2f2f7;
+  --lf-opening: #ffffff;
+  --lf-opening-pressed: #f2f2f7;
   --lf-sheet: #ffffff;
   --lf-key: #24232f;
   --lf-key-hover: #2e2d3a;
@@ -152,6 +156,8 @@
 
   --lf-raised: #272632;
   --lf-raised-pressed: #1d1c28;
+  --lf-opening: #272632;
+  --lf-opening-pressed: #21202c;
   --lf-sheet: #272632;
   --lf-key: #fbfbfd;
   --lf-key-hover: #ffffff;
@@ -204,6 +210,8 @@
 
   --lf-raised: #6e60d8;
   --lf-raised-pressed: #5244c2;
+  --lf-opening: #5244c2;
+  --lf-opening-pressed: #5244c2;
   --lf-sheet: #4a3db6; /* a deeper Indigo, so the ground's white text still reads on it */
   --lf-key: #24232f;
   --lf-key-hover: #2e2d3a;
@@ -271,6 +279,8 @@
 
   --lf-raised: #2f2e3a;
   --lf-raised-pressed: #25242f;
+  --lf-opening: #2f2e3a;
+  --lf-opening-pressed: #292834;
   --lf-sheet: #2f2e3a;
   --lf-key: #fbfbfd;
   --lf-key-hover: #ffffff;
@@ -334,6 +344,8 @@
 
   --lf-raised: #2d2b40;
   --lf-raised-pressed: #252336;
+  --lf-opening: #2d2b40;
+  --lf-opening-pressed: #29273a;
   --lf-sheet: #2d2b40;
   --lf-key: #fbfbfd;
   --lf-key-hover: #ffffff;
@@ -377,6 +389,8 @@
   --lf-surface-quiet: #4033a4;
   --lf-raised: #5a4ec4;
   --lf-raised-pressed: #4033a4;
+  --lf-opening: #4e42b6;
+  --lf-opening-pressed: #463aac;
   --lf-sheet: #392d98;
   --lf-tint: #4033a4;
   --lf-disabled: #4033a4;
@@ -399,6 +413,8 @@
   --color-surface-quiet: var(--lf-surface-quiet);
   --color-raised: var(--lf-raised);
   --color-raised-pressed: var(--lf-raised-pressed);
+  --color-opening: var(--lf-opening);
+  --color-opening-pressed: var(--lf-opening-pressed);
   --color-sheet: var(--lf-sheet);
   --color-trough: var(--lf-trough);
   --color-well: var(--lf-well);

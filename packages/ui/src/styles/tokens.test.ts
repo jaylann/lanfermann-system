@@ -133,6 +133,18 @@ function mixOklab(hue: string, base: string, share: number): string {
   return fromOklab([at(0), at(1), at(2)]);
 }
 
+/** A translucent `rgb(r g b / a)` laid over a hex, as the two are seen. */
+function laidOver(base: string, wash: string | undefined): string {
+  const [, r, g, b, alpha] = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(wash ?? "")!.map(Number);
+  const below = Number.parseInt(base.slice(1), 16);
+  return `#${[r!, g!, b!]
+    .map((channel, at) =>
+      Math.round(channel * alpha! + ((below >> (16 - at * 8)) & 255) * (1 - alpha!)),
+    )
+    .map((channel) => channel.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 const css =
   read("./grounds.css") +
   read("./status.css") +
@@ -187,6 +199,12 @@ const pairs: [string, string, number][] = [
   // A symbol on a raised plate (a raised `IconTile`, a menu's `Tile`): decoration, a mark.
   ["text-muted", "raised", MARK],
   ["text", "raised-pressed", TEXT],
+  // A card that opens as a whole, up and down; its gloss and its light are tested below.
+  ...["opening", "opening-pressed"].flatMap((face): [string, string, number][] => [
+    ["text", face, TEXT],
+    ["text-body", face, TEXT],
+    ["text-muted", face, TEXT],
+  ]),
   ["text", "sheet", TEXT],
   ["text-muted", "sheet", TEXT],
   // Segment labels sit on the trough, card footers on the well.
@@ -365,18 +383,8 @@ describe("ground tokens", () => {
   // the face its words stand on is the two mixed (`dangerRow` in menu.tsx).
   it.each([...byScope.keys()])("a highlighted danger row reads on %s", (scope) => {
     const tokens = byScope.get(scope)!;
-    const wash = tokens.get("--lf-danger-soft")!;
-    const hover = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(tokens.get("--lf-hover") ?? "");
-    expect(hover, `--lf-hover on ${scope}`).not.toBeNull();
-    const alpha = Number(hover![4]);
-    const base = Number.parseInt(wash.slice(1), 16);
-    const face = [base >> 16, (base >> 8) & 255, base & 255]
-      .map((channel, index) =>
-        Math.round(Number(hover![index + 1]) * alpha + channel * (1 - alpha)),
-      )
-      .map((channel) => channel.toString(16).padStart(2, "0"))
-      .join("");
-    expect(contrast(tokens.get("--lf-danger")!, `#${face}`)).toBeGreaterThanOrEqual(TEXT);
+    const face = laidOver(tokens.get("--lf-danger-soft")!, tokens.get("--lf-hover"));
+    expect(contrast(tokens.get("--lf-danger")!, face)).toBeGreaterThanOrEqual(TEXT);
   });
 
   // A chosen watermark card (`choiceCardWatermark`): its words stand on the surface under a wash
@@ -400,6 +408,19 @@ describe("ground tokens", () => {
       const colour = resolve(tokens, text)!;
       expect(contrast(colour, wash), `${text} on the wash`).toBeGreaterThanOrEqual(TEXT);
     }
+  });
+
+  // The words of a card that opens stand on its gloss, at its strongest here, and under the
+  // pointer on the light as well; there the quiet ones step up to the body colour.
+  it.each(SCOPES)("the words of a card that opens read on its gloss on $ground, $mode", (scope) => {
+    const tokens = byScope.get(label(scope))!;
+    const depth = tokensFor(scope.ground, scope.mode, depthCss, "--depth-");
+    const glossy = laidOver(resolve(tokens, "--lf-opening")!, depth.get("--depth-opening-gloss"));
+    for (const text of ["--lf-text", "--lf-text-body", "--lf-text-muted"])
+      expect(contrast(resolve(tokens, text)!, glossy), text).toBeGreaterThanOrEqual(TEXT);
+    const lit = laidOver(glossy, depth.get("--depth-opening-light"));
+    for (const text of ["--lf-text", "--lf-text-body"])
+      expect(contrast(resolve(tokens, text)!, lit), `${text}, lit`).toBeGreaterThanOrEqual(TEXT);
   });
 
   // A value written in a `HeatGrid` cell stands on a step of the heat scale: the hue (series 1,

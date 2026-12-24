@@ -1,0 +1,348 @@
+/*
+ * A card, or a row of one, that opens as a whole: a `Card` with a `CardLink` in it (Justin,
+ * 2026-12-23, #614). The card is a large key. It is raised under a key's gloss, a soft light
+ * follows the pointer over it, and pressed it goes down as a whole and stays down until its page is
+ * there. It keeps its size and its place throughout. The face is `depth-opening` (depth.css).
+ *
+ * The link's words are the title and its area is the whole card (its `::after`), so a new tab, the
+ * address and a screen reader's list of links are those of any link. What the card shows is read
+ * off that link by `:has()`, never off the card's own `:hover`: a second key over the area lights
+ * and presses nothing but itself.
+ *
+ * The area lies under everything in the card, and only what can be pressed takes the pointer:
+ * words and drawings let it through to the link, whatever layers they are made of, and a key keeps
+ * its press, wherever it stands.
+ *
+ * How a part learns of it: only the card and the row ask with `:has()`, and all they set is on
+ * themselves, the custom properties `--opening-*`. The parts read those. A part styled through the
+ * card's `:has()` would have the browser style the whole card again with every change in it, and a
+ * long list of rows over and over. A part whose card does not open finds nothing set, and
+ * `revert-layer` leaves it as it is; to give way to utilities as well, such a rule stands outside
+ * the layers.
+ *
+ * Which card a link belongs to: the nearest one. A card that holds rows or other cards which open
+ * is no key itself; a `CardLink` in its own title is then a link in text, underlined.
+ */
+
+/* Where the pointer is, written on every move (`followPointer`), and what the box under a drawing
+   takes: each is for one other element, which says `inherit`. */
+@property --light-x {
+  syntax: "*";
+  inherits: false;
+}
+@property --light-y {
+  syntax: "*";
+  inherits: false;
+}
+@property --card-body-face {
+  syntax: "*";
+  inherits: false;
+}
+@property --card-body-corner {
+  syntax: "*";
+  inherits: false;
+}
+
+@utility opening-card {
+  /* The sign of a row or a card in a card that opens is not told by that one. */
+  --opening-sign: 0;
+  &:has([data-slot="card-link"]):not(
+      :has(
+        [data-slot="card"] [data-slot="card-link"],
+        [data-slot="card-row"] [data-slot="card-link"]
+      )
+    ) {
+    @apply opening-area depth-opening;
+    background-color: var(--lf-opening);
+    --surface-below: var(--depth-opening-below);
+    transition-property: box-shadow, background-color, --opening-gloss;
+    transition-duration: var(--transition-duration-spring-seat);
+    transition-timing-function: var(--ease-spring-seat);
+
+    /* The light under the pointer, a choice card's (`followPointer`), under the words. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      --light-x: inherit;
+      --light-y: inherit;
+      /* It thins out towards its edge: on a card wider than a choice card its rim would show. */
+      background-image: radial-gradient(
+        240px circle at var(--light-x, 50%) var(--light-y, 50%),
+        var(--depth-opening-light),
+        color-mix(in srgb, var(--depth-opening-light) 52%, transparent) 30%,
+        color-mix(in srgb, var(--depth-opening-light) 16%, transparent) 55%,
+        transparent 80%
+      );
+      opacity: 0;
+      transition: opacity var(--transition-duration-spring-settle) var(--ease-spring-settle);
+      @media (forced-colors: active) {
+        display: none;
+      }
+    }
+
+    @media (hover: hover) {
+      &:has([data-slot="card-link"]:hover) {
+        &::before {
+          opacity: 1;
+        }
+        @media (forced-colors: active) {
+          outline-color: Highlight;
+        }
+      }
+    }
+
+    /* With a drawing on top the face begins under it, and so does its gloss: the box that holds
+       the rest draws it (below). */
+    &:has(> [data-slot="card-picture"]:not(:last-child)) {
+      background-image: none;
+      --card-body-face: var(--opening-face);
+    }
+    &:has(> [data-slot="card-picture"]) {
+      @apply depth-opening-over;
+      &::after {
+        transition-property: box-shadow;
+        transition-duration: inherit;
+        transition-timing-function: inherit;
+      }
+    }
+
+    /* Down: under a press, and for as long as the page is on its way. */
+    &:has(
+      [data-slot="card-link"]:is(:active, [aria-busy="true"]),
+      [data-slot="card-link"] [aria-busy="true"]
+    ) {
+      @apply depth-opening-pressed;
+      background-color: var(--lf-opening-pressed);
+      transition-duration: var(--transition-duration-spring-snap);
+      transition-timing-function: var(--ease-spring-snap);
+      &::before {
+        opacity: 0;
+      }
+      &:has(> [data-slot="card-picture"]) {
+        @apply depth-opening-over-pressed;
+      }
+    }
+
+    &:has([data-slot="card-link"]:focus-visible) {
+      outline: 2px solid var(--lf-accent);
+      outline-offset: 2px;
+      @media (forced-colors: active) {
+        outline-color: Highlight;
+      }
+    }
+
+    /* A brand's two colours give quiet words that read on its bare ground, not on a gloss too. */
+    [data-ground-custom] & {
+      --opening-quiet: var(--lf-text-body);
+    }
+  }
+}
+@layer base {
+  /* The one box under a drawing. No `card-picture + *`: a sibling rule has the browser look at
+     everything that follows whenever anything is put into a page. */
+  [data-slot="card"]:has(> [data-slot="card-picture"]) {
+    --card-body-corner: var(--radius-xl);
+  }
+  [data-slot="card"] > :last-child:not(:first-child) {
+    --card-body-face: inherit;
+    --card-body-corner: inherit;
+    background-image: var(--card-body-face, revert-layer);
+    border-end-start-radius: var(--card-body-corner, revert-layer);
+    border-end-end-radius: var(--card-body-corner, revert-layer);
+  }
+  /* Its first and last row take the card's corners from it. */
+  [data-slot="card"] > :has(> [data-slot="card-row"]) {
+    border-radius: inherit;
+  }
+}
+
+/* A row of a card is a line and no object: it stays flat and answers with a wash. */
+@utility opening-row {
+  --opening-sign: 0;
+  &:has([data-slot="card-link"]) {
+    @apply opening-area;
+    transition: background-color var(--transition-duration-spring-snap) var(--ease-spring-snap);
+
+    @media (hover: hover) {
+      &:has([data-slot="card-link"]:hover) {
+        background-color: var(--lf-hover);
+      }
+    }
+    /* While its page is on the way the wash stays. */
+    &:has(
+      [data-slot="card-link"]:is(:active, [aria-busy="true"]),
+      [data-slot="card-link"] [aria-busy="true"]
+    ) {
+      background-color: var(--lf-hover);
+      /* Further in than the ring of the focus, as at the card. */
+      @media (forced-colors: active) {
+        outline: 2px solid Highlight;
+        outline-offset: -5px;
+      }
+    }
+    &:has([data-slot="card-link"]:active) {
+      background-image: linear-gradient(var(--lf-hover), var(--lf-hover));
+    }
+    &:has([data-slot="card-link"]:focus-visible) {
+      outline: 2px solid var(--lf-accent);
+      outline-offset: -2px;
+      @media (forced-colors: active) {
+        outline-color: Highlight;
+      }
+    }
+  }
+  /* In a corner of the card its wash and its ring take the card's corner. */
+  [data-slot="card"] > :first-child > &:first-child {
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+  }
+  [data-slot="card"] > :last-child > &:last-child {
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+  }
+}
+
+/* What a card and a row that open share: what their parts need to know. */
+@utility opening-area {
+  /* These weigh nothing: a card that is `sticky` or placed stays so. */
+  :where(&) {
+    position: relative;
+    isolation: isolate;
+    pointer-events: none;
+  }
+  /* The link: its area, and neither underline nor ring of its own. */
+  --opening-area: "";
+  --opening-line: none;
+  --opening-ink: currentColor;
+  /* What can be pressed; and one that is disabled answers with nothing. */
+  --opening-key: auto;
+  --opening-still-wash: transparent;
+  --opening-still-scale: 1;
+  --opening-sign: 1;
+  --opening-words: color var(--opening-pace, var(--transition-duration-spring-seat))
+    var(--opening-ease, var(--ease-spring-seat));
+
+  &:has([data-slot="card-link"]:is(:hover, :active, :focus-visible)) {
+    --opening-lead: 0 0;
+    --opening-shaft: 1;
+    --opening-pace: var(--transition-duration-spring-snap);
+    --opening-ease: var(--ease-spring-snap);
+  }
+  /* Quiet words would sink into the light, the darker face and the wash (3.6:1 on Indigo), so they
+     step up with them. */
+  @media (hover: hover) {
+    &:has([data-slot="card-link"]:hover) {
+      --opening-quiet: var(--lf-text-body);
+    }
+  }
+  &:has(
+    [data-slot="card-link"]:is(:active, [aria-busy="true"]),
+    [data-slot="card-link"] [aria-busy="true"]
+  ) {
+    --opening-quiet: var(--lf-text-body);
+  }
+  /* While its page is on the way a spinner stands in the arrow's place. */
+  &:has([data-slot="card-link"][aria-busy="true"], [data-slot="card-link"] [aria-busy="true"]) {
+    --opening-busy: 1;
+    --opening-spinner: block;
+    --opening-arrow-goes: var(--transition-duration-spring-leave) var(--ease-spring-leave);
+    --opening-spinner-comes: var(--transition-duration-spring-settle) var(--ease-spring-settle);
+  }
+}
+
+[data-slot="card-link"] {
+  color: var(--opening-ink, revert-layer);
+  text-decoration-line: var(--opening-line, revert-layer);
+  outline-style: var(--opening-line, revert-layer);
+  -webkit-tap-highlight-color: transparent;
+  /* `::after`: a selection drawn into the card from above takes the title in Chromium, which a
+     `::before` would leave out. */
+  &::after {
+    content: var(--opening-area, none);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+}
+
+@layer components {
+  /* What can be pressed, played or typed into. */
+  :where(.opening-card, .opening-row)
+    :where(
+      a,
+      button,
+      input,
+      select,
+      textarea,
+      label,
+      summary,
+      iframe,
+      audio,
+      video[controls],
+      [contenteditable],
+      [role="button"],
+      [tabindex]
+    ) {
+    pointer-events: var(--opening-key, revert-layer);
+  }
+  /* Quiet words only: a second key answers for itself. */
+  :where(.opening-card, .opening-row) .text-fg-muted:not(:where(button, button *)) {
+    --lf-text-muted: var(--opening-quiet, revert-layer);
+    transition: var(--opening-words, revert-layer);
+  }
+  /* A ground of its own in the card (a slide in its picture) lies over the light. */
+  :where(.opening-card) :where([data-theme], [data-slide-ground]) {
+    --opening-quiet: initial;
+  }
+}
+
+/* A key that is disabled or busy lets the pointer through by its own class: here that would press
+   the card, which nobody meant (twice on „Nicht mehr vorschlagen“, and the page opens). It takes
+   the press, and a quiet key answers with nothing. */
+:where(.opening-card, .opening-row)
+  :is(a, button, input, select, textarea, [role], [tabindex]):is(
+    :disabled,
+    [data-disabled],
+    [aria-disabled="true"]
+  ) {
+  pointer-events: var(--opening-key, revert-layer);
+  --lf-hover: var(--opening-still-wash, revert-layer);
+  --motion-press-scale: var(--opening-still-scale, revert-layer);
+}
+
+/* The sign's chevron becomes an arrow with the card's link. An `ActionArrow` does so by itself, but
+   only inside the link: here it is told. At rest, on a touch screen and with less motion it is as
+   everywhere. */
+[data-slot="card-sign"] {
+  opacity: var(--opening-sign, 0);
+  & [data-part] {
+    translate: var(--opening-lead, revert-layer);
+    scale: var(--opening-shaft, revert-layer);
+    opacity: var(--opening-shaft, revert-layer);
+    transition-duration: var(--opening-pace, revert-layer);
+    transition-timing-function: var(--opening-ease, revert-layer);
+  }
+  & [data-slot="action-arrow"] {
+    opacity: calc(1 - var(--opening-busy, 0));
+    transition: opacity
+      var(--opening-arrow-goes, var(--transition-duration-spring-settle) var(--ease-spring-settle));
+  }
+  /* Drawn only while it is needed, and until it has faded: at rest nothing turns unseen. */
+  & [data-slot="spinner"] {
+    display: var(--opening-spinner, none);
+    opacity: var(--opening-busy, 0);
+    transition:
+      opacity
+        var(
+          --opening-spinner-comes,
+          var(--transition-duration-spring-leave) var(--ease-spring-leave)
+        ),
+      display var(--transition-duration-spring-leave) allow-discrete;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
