@@ -16,6 +16,11 @@ export type ImpactWords = {
   sum: string;
   /** At the line all of it is held against: „wie üblich“. Short, as it stands beside the stair. */
   usual: string;
+  /**
+   * Between the count of the steps that have no words in the stair and what they came to: „13 weitere
+   * Stufen mit zusammen +840 €“.
+   */
+  steps: (count: number) => string;
   /** After the count of what moved nothing: beside what did („andere“), and where nothing did. */
   others: (count: number) => string;
   events: (count: number) => string;

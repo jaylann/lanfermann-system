@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
-import type { ImpactEvent } from "./impact";
+import { type ImpactEvent, readImpact } from "./impact";
 import { ImpactFan } from "./impact-fan";
 import { ImpactStairs } from "./impact-stairs";
 import { years } from "./story-data";
@@ -276,10 +276,72 @@ describe("ImpactStairs", () => {
     expect(text(<ImpactStairs {...args} data={[]} events={events} />)).toContain("Neue Fotos");
   });
 
-  it("leaves room over the plot for a fall from the highest step, and only there", () => {
-    const stairs = (year: keyof typeof years) => html(<ImpactStairs {...years[year]} {...args} />);
-    expect(stairs("topped")).toMatch(/h-\(--y\)[^>]*style="--y-0:0px[^>]*--y-10:24px/);
-    expect(stairs("year")).not.toContain("h-(--y)");
+  describe("where not every step has words", () => {
+    const stairs = (year: keyof typeof years, more: object = {}) =>
+      html(<ImpactStairs {...years[year]} {...args} {...more} />);
+    const plain = (markup: string) =>
+      markup
+        .replace(/<[^>]+>/g, "")
+        .replace(/[\u00a0\u202f]/g, " ")
+        .trim();
+    /** The lines that say how many have none: one for each set of them, each with the tiers it hides in. */
+    const linesOf = (markup: string) => {
+      const [, trigger = ""] =
+        /data-slot="impact-bare-trigger"[^>]*>(.*?)<\/button>/.exec(markup) ?? [];
+      return trigger
+        .split('<span data-lost="')
+        .slice(1)
+        .map((line) => {
+          const lost = line.slice(0, line.indexOf('"')).split(" ").map(Number);
+          return { lost, said: plain(line.slice(line.indexOf(">") + 1)) };
+        });
+    };
+
+    it("says how many have none and what they came to, so that all that is read adds up", () => {
+      const markup = stairs("fifteen");
+      const { moved } = readImpact(years.fifteen.data, years.fifteen.events, { zone: "UTC" });
+      const named = [...markup.matchAll(/<li data-event="(\d+)"([^>]*)>/g)].map(
+        ([, key, more]) => ({
+          amount: moved.find((event) => event.key === Number(key))!.amount,
+          tiers: (/data-named="([^"]*)"/.exec(more!)?.[1] ?? "").split(" ").map(Number),
+        }),
+      );
+      expect(named).toHaveLength(15);
+      const lines = linesOf(markup);
+      for (let tier = 6; tier < 13; tier++) {
+        const shown = lines.filter(({ lost }) => !lost.includes(tier));
+        const bare = named.filter(({ tiers }) => !tiers.includes(tier));
+        expect(shown).toHaveLength(1);
+        const [, count, sum] = /^(\d+)weitere Stufen mit zusammen ([+−][\d.]+) €$/.exec(
+          shown[0]!.said,
+        )!;
+        expect(Number(count)).toBe(bare.length);
+        expect(Number(sum!.replace("−", "-").replace(".", ""))).toBe(
+          bare.reduce((all, { amount }) => all + amount, 0),
+        );
+      }
+      // A narrow figure has a list with all of them.
+      expect(
+        lines.every(({ lost }) => [0, 1, 2, 3, 4, 5].every((tier) => lost.includes(tier))),
+      ).toBe(true);
+    });
+
+    it("says nothing where every step has its words, at any width", () => {
+      for (const year of ["year", "falls", "one", "still"] as const)
+        expect(stairs(year)).not.toContain("impact-bare");
+    });
+
+    it("hides what they came to as every other amount", () => {
+      const said = (more: object) => linesOf(stairs("fifteen", more))[0]!.said;
+      expect(said({ masked: true })).toMatch(/weitere Stufen mit zusammen [+−].*Ausgeblendet$/);
+      expect(said({ masked: true, maskSign: true })).not.toMatch(/[+−]/);
+      expect(said({ words: { steps: () => "ohne Namen" } })).toMatch(/ohne Namen [+−]/);
+    });
+
+    it("leaves room over the plot for a fall from the highest step, and only there", () => {
+      expect(stairs("topped")).toMatch(/h-\(--y\)[^>]*style="--y-0:0px[^>]*--y-10:24px/);
+      expect(stairs("year")).not.toContain("h-(--y)");
+    });
   });
 
   it("finds new places where the amounts are written longer", () => {

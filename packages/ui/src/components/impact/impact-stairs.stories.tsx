@@ -70,6 +70,33 @@ export const AfterTheTop: Story = {
   parameters: { visual: { viewport: { width: 1240, height: 660 } } },
 };
 
+/** Fifteen steps, of which half have words: a line says how many have none, and what they came to. */
+export const Fifteen: Story = {
+  args: years.fifteen,
+  parameters: {
+    visual: {
+      viewport: { width: 1240, height: 660 },
+      motion: [{ name: "open", click: '[data-slot="impact-bare-trigger"]' }],
+    },
+  },
+};
+
+/** The line opens the steps it counts. */
+export const FifteenOpen: Story = {
+  name: "Fifteen, open",
+  args: years.fifteen,
+  parameters: { visual: { viewport: { width: 1240, height: 1080 } } },
+  render: (args) => {
+    const open = (box: HTMLDivElement | null) =>
+      box?.querySelector<HTMLElement>('[data-slot="impact-bare-trigger"]')?.click();
+    return (
+      <div ref={open}>
+        <ImpactStairs {...args} />
+      </div>
+    );
+  },
+};
+
 /** What each brought on its own day alone: steps as steep as a wall, some of them low. */
 export const Days: Story = { args: years.days };
 
@@ -109,7 +136,7 @@ export const MaskedWhole: Story = {
 /** Its own words, for a page that calls them something else. */
 export const Words: Story = {
   args: {
-    ...years.year,
+    ...years.fifteen,
     words: {
       answer: (moved, events) => `${moved} von ${events} Maßnahmen haben den Umsatz bewegt.`,
       together: () => "gegenüber einem Jahr ohne Maßnahmen",
@@ -536,6 +563,47 @@ export const Linked: Story = {
       // The focus leaves the first one: it was done before, and says nothing more.
       plotOf(stairs!).blur();
       await isLit(other);
+    });
+  },
+};
+
+/** The steps without words: a line opens them, and each lights its chip while it is pointed at. */
+export const Unnamed: Story = {
+  args: { ...years.fifteen, onActiveChange: fn() },
+  parameters: { visual: { viewport: { width: 1240, height: 660 } } },
+  render: (args) => (
+    <div style={{ width: 1160 }}>
+      <ImpactStairs {...args} />
+    </div>
+  ),
+  play: async ({ args, canvasElement, step }) => {
+    const trigger = canvasElement.querySelector<HTMLElement>('[data-slot="impact-bare-trigger"]')!;
+    const shown = [...canvasElement.querySelectorAll<HTMLElement>("li[data-event]")];
+    const bare = shown.filter(
+      (own) => own.querySelector('[data-slot="impact-words"]')!.getBoundingClientRect().width < 2,
+    );
+    await step("It counts those that have none here", async () => {
+      await expect(bare.length).toBeGreaterThan(0);
+      await expect(trigger).toHaveAccessibleName(
+        expect.stringMatching(
+          new RegExp(`^${bare.length}\\s*weitere Stufen mit zusammen [+−][\\d.]+\\s€$`),
+        ),
+      );
+    });
+    await step("Open, it has a row for each of them, which lights its chip", async () => {
+      await userEvent.click(trigger);
+      const rows = () =>
+        [...canvasElement.querySelectorAll('[data-slot="impact-bare-panel"] li')].filter((own) =>
+          own.checkVisibility(),
+        );
+      await waitFor(() => expect(rows()).toHaveLength(bare.length));
+      const [first] = rows();
+      await userEvent.hover(first!);
+      const key = Number(bare[0]!.dataset.event);
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([key]));
+      await expect(args.onActiveChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ key: `${key}` }),
+      );
     });
   },
 };

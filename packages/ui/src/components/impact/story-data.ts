@@ -300,6 +300,34 @@ const soldOut: More = [
   "Adventskalender ausverkauft",
   [-38, -46, -51, -44, -40, -36, -28],
 ];
+const small: readonly More[] = [
+  ["02-22", "content", "Newsletter mit einem Rezept für Espresso-Eis", "Newsletter", [62, 48, 35]],
+  [
+    "03-20",
+    "campaign",
+    "Offene Rösterei am ersten Frühlingstag",
+    "Offene Rösterei",
+    [174, 121, 58, 27],
+  ],
+  ["04-08", "roast", "Ostermischung in der blauen Dose", "Ostermischung", [44, 71, 66, 52, 23, 12]],
+  ["04-20", "change", "Warenkorb zwei Tage lang gestört", "Warenkorb gestört", [-61, -58, -31]],
+  [
+    "06-02",
+    "campaign",
+    "Paket für Büros ab fünf Kilo",
+    "Paket für Büros",
+    [96, 132, 118, 84, 61, 29],
+  ],
+  [
+    "07-20",
+    "change",
+    "Betriebsferien: eine Woche ohne Versand",
+    "Betriebsferien",
+    [-52, -63, -66, -58, -49, -37],
+  ],
+  ["09-12", "campaign", "Stand auf dem Herbstmarkt", "Herbstmarkt", [138, 87, 34]],
+  soldOut,
+];
 
 const main = thingsOf(entries, daysWith(allWaves, 11));
 export const years = {
@@ -329,6 +357,8 @@ export const years = {
   falls: yearOf(fallen(main)),
   /** Right after its highest step it falls once more. */
   topped: yearOf(withMore(main, [soldOut])),
+  /** Fifteen things moved it, large ones and small ones, up and down. */
+  fifteen: yearOf(withMore(main, small)),
   /** Four times as many things, and nineteen of them moved it. */
   many: yearOf(crowded(main)),
   /** Seen on a day in the spring: what the last of them brings is still growing. */

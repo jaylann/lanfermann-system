@@ -1087,6 +1087,9 @@ const german = {
     sum: "Summe",
     /** At the line all of it is held against. */
     usual: "wie üblich",
+    /** Between the count of the steps without words in the drawing and what they came to. */
+    steps: (count: number): string =>
+      count === 1 ? "weitere Stufe mit" : "weitere Stufen mit zusammen",
     /** After the count of what moved nothing: beside what did, and where nothing did. */
     others: (count: number): string => (count === 1 ? "anderes" : "andere"),
     events: (count: number): string => (count === 1 ? "Ereignis" : "Ereignisse"),
@@ -2209,6 +2212,7 @@ export const en: Messages = {
         : `${way === "less" ? "less" : "more"} than usual in total`,
     sum: "Sum",
     usual: "as usual",
+    steps: (count) => (count === 1 ? "more step of" : "more steps adding up to"),
     others: (count) => (count === 1 ? "other" : "others"),
     events: (count) => (count === 1 ? "event" : "events"),
     chance: (count) => `${count} within chance`,

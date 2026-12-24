@@ -446,6 +446,26 @@ function sumOf({ impact, language, sign, soFar, wayless, words }: View, value: n
   };
 }
 
+/** After the count of some steps: that there are so many more, and what they came to. */
+export function Some({
+  view,
+  events,
+  className,
+}: {
+  view: View;
+  events: readonly PlacedEvent[];
+  className?: string;
+}) {
+  const { words, soFar } = view;
+  return (
+    <span className={className}>
+      <span className="text-fg-body">{words.steps(events.length)}</span>{" "}
+      {events.some(({ own }) => own.incomplete) && `${soFar} `}
+      <Amount view={view} value={events.reduce((sum, { amount }) => sum + amount, 0)} plain />
+    </span>
+  );
+}
+
 /** What all of it came to. */
 export function Total({
   view,
@@ -496,6 +516,7 @@ export function MovedList({
   light,
   onRead,
   total,
+  twice = false,
   className,
 }: {
   view: View;
@@ -504,14 +525,35 @@ export function MovedList({
   onRead?: (event: PlacedEvent | null) => void;
   /** The last row adds them up. */
   total?: number;
+  /**
+   * In two columns, down the first and then the second: under a wide drawing an amount would stand the
+   * whole figure away from its name.
+   */
+  twice?: boolean;
   className?: string;
 }) {
   return (
-    <ul data-slot="impact-list" className={cn("border-t border-hairline", className)}>
+    <ul
+      data-slot="impact-list"
+      className={cn(
+        twice
+          ? "grid grid-flow-col grid-cols-2 grid-rows-(--rows) gap-x-10"
+          : "border-t border-hairline",
+        className,
+      )}
+      style={
+        twice
+          ? ({ "--rows": `repeat(${Math.ceil(events.length / 2)}, auto)` } as CSSProperties)
+          : undefined
+      }
+    >
       {events.map((event) => (
         <li
           key={event.id}
-          className={cn(row, total === undefined && "last:border-b-0")}
+          className={cn(
+            row,
+            twice ? "border-t border-b-0" : total === undefined && "last:border-b-0",
+          )}
           onPointerEnter={() => onRead?.(event)}
           onPointerLeave={() => onRead?.(null)}
         >
