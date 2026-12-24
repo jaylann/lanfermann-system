@@ -25,7 +25,7 @@ export const RateDates = memo(function RateDates({
   if (stretches.length > NAMED)
     return (
       <TimeLabels
-        ticks={timeTicks(start, end, clock)}
+        ticks={timeTicks(start, end, { ...clock, labels: { locale, centred: marked } })}
         {...{ start, end, locale, clock }}
         centred={marked}
         className="mt-3"
@@ -39,7 +39,7 @@ export const RateDates = memo(function RateDates({
       {daysUnder(course, first, locale).map(({ x, level, text }, index) => (
         <span
           key={index}
-          // `chart-ticks` knows two widths, and the smallest phones are one more.
+          // The smallest phones are one width more than `chart-ticks` knows.
           data-level={Math.max(0, level - 1)}
           className={cn(
             "absolute top-0 left-0 whitespace-nowrap",

@@ -234,13 +234,15 @@
 
 /*
  * The x-axis of a chart drops its finer marks as the chart narrows: every mark carries the
- * width it needs (`data-level`, see `src/internal/chart/time.ts`). A container query, not a
- * measurement, so the server draws the right marks and nothing changes on load.
+ * width it needs (`data-level`, see `src/internal/chart/time.ts`), and the wider ones at which others
+ * stand in its place (`data-skips`). A container query, not a measurement, so the server draws the
+ * right marks and nothing changes on load.
  */
 @utility chart-ticks {
   container-type: inline-size;
   & [data-level="1"],
-  & [data-level="2"] {
+  & [data-level="2"],
+  & [data-level="3"] {
     display: none;
   }
   @container (width >= 22rem) {
@@ -251,6 +253,26 @@
   @container (width >= 36rem) {
     & [data-level="2"] {
       display: block;
+    }
+  }
+  @container (width >= 48rem) {
+    & [data-level="3"] {
+      display: block;
+    }
+  }
+  @container (width >= 22rem) and (width < 36rem) {
+    & [data-skips~="1"] {
+      display: none;
+    }
+  }
+  @container (width >= 36rem) and (width < 48rem) {
+    & [data-skips~="2"] {
+      display: none;
+    }
+  }
+  @container (width >= 48rem) {
+    & [data-skips~="3"] {
+      display: none;
     }
   }
 }

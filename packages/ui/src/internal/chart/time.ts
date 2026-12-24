@@ -18,6 +18,8 @@
 import { calendarTimeOf, momentIn, momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
 import { dateFormatter as format, type TimeValue } from "@/lib/format";
 
+import { clearOf, showing, SHOWN_FROM, type Step, type TickLabels } from "./clear-ticks";
+
 // A moment as charts take it: the system's, so a chart and a `RelativeTime` read the same values.
 export { type TimeValue, toTime } from "@/lib/format";
 
@@ -246,9 +248,12 @@ export type TimeTick = {
   time: number;
   /**
    * How much room it needs to show: 0 shows at every width, 1 from a medium chart up, 2 only on
-   * a wide one. The coarser marks keep their place as the finer ones go.
+   * a wide one and 3 on a very wide one (`SHOWN_FROM` in `clear-ticks.ts`). The coarser marks keep
+   * their place as the finer ones go.
    */
-  level: 0 | 1 | 2;
+  level: 0 | 1 | 2 | 3;
+  /** The wider ones of these steps at which it makes room for the others, where there are any. */
+  skips?: (1 | 2 | 3)[];
   /** The kind of moment it marks, for its label. */
   unit: Level["unit"];
   /** Whether it is the first of the next coarser unit (a new day, month or year). */
@@ -262,6 +267,11 @@ export type TimeTickOptions = {
   counts?: [number, number, number];
   /** The zone `start` and `end` are in. */
   zone?: string;
+  /**
+   * The labels under a plot from `start` to `end`: their language, and whether each stands centred on
+   * its day (`TimeLabels`). Given, no two of them meet at any width.
+   */
+  labels?: { locale: Intl.LocalesArgument; centred?: boolean };
 };
 
 /**
@@ -271,50 +281,126 @@ export type TimeTickOptions = {
 export function timeTicks(
   start: number,
   end: number,
-  { interval = "day", counts = [8, 5, 3], zone }: TimeTickOptions = {},
+  { interval = "day", counts = [8, 5, 3], zone, labels }: TimeTickOptions = {},
 ): TimeTick[] {
   if (!(end > start)) return [];
   const span = end - start;
   const from = FINEST[interval];
 
-  // Count every level that could be wanted; skip the ones that would be thousands of marks.
+  // Every set that could be wanted, the finest first; not the ones that would be thousands of marks.
   const walked = new Map<Level["unit"], Mark[]>();
-  const sets: (Mark[] | undefined)[] = LEVELS.map((level, index) => {
-    if (index < from || span / level.typical > 400) return undefined;
+  const sets = LEVELS.slice(from).flatMap((level) => {
+    if (span / level.typical > 400) return [];
     const marks = walked.get(level.unit) ?? walk(level.unit, start, end, zone);
     walked.set(level.unit, marks);
-    return marks.filter((mark) => level.holds(mark));
+    return [{ level, marks: marks.filter((mark) => level.holds(mark)) }];
   });
-
-  /** The finest level with at most `count` marks, preferring one that shows at least two. */
-  const choose = (count: number) => {
-    let fallback = -1;
-    for (let index = from; index < LEVELS.length; index++) {
-      const size = sets[index]?.length;
-      if (size === undefined || size > count) continue;
-      if (size >= 2) return index;
-      if (size === 1 && fallback === -1) fallback = index;
-    }
-    return fallback === -1 ? LEVELS.length - 1 : fallback;
+  const tickOf = (mark: Mark, unit: Level["unit"]): TimeTick => ({
+    time: mark.time,
+    level: 0,
+    unit,
+    turn: unit === "hour" ? mark.dawn : unit === "year" ? false : newYear(mark),
+  });
+  const written: TickLabels | undefined = labels && {
+    at: (time) => (time - start) / span,
+    write: (tick) => tickLabel(tick, labels.locale, zone),
+    centred: labels.centred ?? false,
   };
 
-  const wide = choose(counts[0]);
-  const medium = Math.max(wide, choose(counts[1]));
-  const narrow = Math.max(medium, choose(counts[2]));
-  const marks = sets[wide] ?? [];
-  const unit = LEVELS[wide]!.unit;
-
-  return marks.map((mark) => {
-    let rank = wide;
-    while (rank + 1 < LEVELS.length && LEVELS[rank + 1]!.holds(mark)) rank++;
-    return {
-      time: mark.time,
-      level: rank >= narrow ? 0 : rank >= medium ? 1 : 2,
-      unit,
-      turn: unit === "hour" ? mark.dawn : unit === "year" ? false : newYear(mark),
+  /** The marks by their time, and the steps of width each shows at; the widest names the unit of all. */
+  const shown = new Map<number, { mark: Mark; steps: Step[] }>();
+  let unit: Level["unit"] | undefined;
+  let wanted = sets;
+  for (const [step, count] of [
+    [3, counts[0]],
+    [2, counts[0]],
+    [1, counts[1]],
+    [0, counts[2]],
+  ] as const) {
+    const clear = (set: MarkSet) => {
+      if (!written) return set;
+      const own = set.marks.map((mark) => ({ ...tickOf(mark, unit ?? set.level.unit), mark }));
+      const kept = clearOf(own, written, SHOWN_FROM[step]);
+      return kept && { ...set, marks: kept.map(({ mark }) => mark) };
     };
-  });
+    const chosen = chooseSet(wanted, count, clear);
+    if (!chosen) return [];
+    unit ??= chosen.level.unit;
+    // A narrower chart is never marked by finer days than a wider one.
+    wanted = wanted.slice(wanted.findIndex((set) => set.level === chosen.level));
+    for (const mark of chosen.marks)
+      shown.set(mark.time, { mark, steps: [step, ...(shown.get(mark.time)?.steps ?? [])] });
+  }
+  return [...shown.values()]
+    .sort((a, b) => a.mark.time - b.mark.time)
+    .map(({ mark, steps }) => showing(tickOf(mark, unit!), steps));
 }
+
+type MarkSet = { level: Level; marks: Mark[] };
+
+/**
+ * The finest set of at most `count` marks whose labels are `clear`, of those with two or more: one
+ * alone says no scale. Where only the room rules a finer one out, and this one has not half its marks,
+ * it is every second or third of the finer one. And so where none has two that are clear (a month has
+ * too many by its 5th, 10th, 15th … and one by its 15th).
+ */
+function chooseSet(
+  sets: readonly MarkSet[],
+  count: number,
+  clear: (set: MarkSet) => MarkSet | undefined,
+): MarkSet | undefined {
+  const roundest = sets.findLast(({ marks }) => marks.length > 0);
+  if (!roundest) return sets.at(-1);
+  const [round] = roundest.marks as [Mark];
+  const firstClear = (some: Iterable<MarkSet>, least: number) => {
+    for (const set of some) {
+      const kept = set.marks.length >= least && set.marks.length <= count ? clear(set) : undefined;
+      if (kept && kept.marks.length >= least) return kept;
+    }
+    return undefined;
+  };
+  const several = sets.filter(({ marks }) => marks.length >= 2);
+  const finest = several.find(({ marks }) => marks.length <= count);
+  const fit = firstClear(several, 2);
+  const size = fit?.marks.length ?? 1;
+  if (finest && size * 2 < finest.marks.length) {
+    const thinner = firstClear(everyNth(finest, round), size + 1);
+    if (thinner) return thinner;
+  }
+  if (fit) return fit;
+  for (const finer of several.toReversed()) {
+    const some = firstClear([...everyNth(finer, round), ...withoutAnEnd(finer)], 2);
+    if (some) return some;
+  }
+  return { ...roundest, marks: [round] };
+}
+
+/** Whether some of a set's marks still say each new year: its mark is the one that names the year. */
+const saysYears = ({ level, marks }: MarkSet, some: readonly Mark[]) =>
+  level.unit === "year" || marks.every((mark) => !newYear(mark) || some.includes(mark));
+
+/**
+ * Every second, third … of a set's marks: from the first or with `round` among them, whichever are more,
+ * then the others. Not every third of six hours, which would be another hour each day.
+ */
+function* everyNth(set: MarkSet, round: Mark): Generator<MarkSet> {
+  const { level, marks } = set;
+  const place = marks.findIndex(({ time }) => time === round.time);
+  for (let nth = 2; nth < marks.length; nth++) {
+    const step = nth * level.typical;
+    if (level.unit === "hour" && DAY % step !== 0 && step % DAY !== 0) continue;
+    const some = [place % nth, 0]
+      .map((first) => marks.filter((_, index) => index % nth === first))
+      .sort((a, b) => b.length - a.length);
+    for (const one of some) if (saysYears(set, one)) yield { level, marks: one };
+  }
+}
+
+/** A set without its last mark, or without its first. */
+const withoutAnEnd = (set: MarkSet): MarkSet[] =>
+  [set.marks.slice(0, -1), set.marks.slice(1)]
+    .filter((some) => saysYears(set, some))
+    .map((marks) => ({ ...set, marks }));
 
 /**
  * The label of an axis mark, short: „14:00“, „12. Nov.“, „Nov.“, „2026“. Where a mark turns

@@ -446,14 +446,6 @@ export function TimeSeriesChartGroup({
   const end = times.at(-1) ?? 0;
   const xs = time?.xs ?? NO_TIMES;
   const [left, right] = [time?.start ?? 0, time?.end ?? 0];
-  const ticks = useMemo(
-    // Whole weeks end where the next one begins, which has no point and so no name.
-    () =>
-      whole
-        ? timeTicks(left, right - 1, { ...clock, counts: MONTHS })
-        : timeTicks(left, right, clock),
-    [left, right, clock, whole],
-  );
   const flagged = (markers ?? []).some(hasFlag);
   const keyed = useMemo(() => keyMarkers(markers, hidden), [markers, hidden]);
   const places = useMemo(() => placeMarkers(keyed, times, clock), [keyed, times, clock]);
@@ -490,6 +482,18 @@ export function TimeSeriesChartGroup({
     if (!early) return planStrip(places, { times, xs, clock }, look, language);
     return planStrip(placeMarkers(keyed, early.times, early.clock), early, look, language);
   }, [look, early, places, times, xs, clock, keyed, language]);
+  // Under a strip the dates stand centred on their days; those over the list never do.
+  const centred = strip !== undefined;
+  const [ticks, listTicks] = useMemo(() => {
+    const mark = (centred: boolean) =>
+      // Whole weeks end where the next one begins, which has no point and so no name.
+      timeTicks(left, whole ? right - 1 : right, {
+        ...clock,
+        ...(whole && { counts: MONTHS }),
+        labels: { locale: language, centred },
+      });
+    return [mark(centred), mark(false)];
+  }, [left, right, clock, whole, language, centred]);
 
   // --- the day being read ---------------------------------------------------------------------
 
@@ -958,7 +962,7 @@ export function TimeSeriesChartGroup({
         {listed.length > 0 && (
           // Narrow, the list follows the first chart, whose chips it explains, with dates of its own.
           <TimeLabels
-            ticks={ticks}
+            ticks={listTicks}
             start={left}
             end={right}
             locale={language}
@@ -972,7 +976,7 @@ export function TimeSeriesChartGroup({
           end={right}
           locale={language}
           clock={clock}
-          centred={strip !== undefined}
+          centred={centred}
           className={cn(whole && "chart-group-foot", "mt-2")}
         />
         {headed && (

@@ -3,6 +3,7 @@
 import { type CSSProperties, memo, type PointerEvent, useMemo } from "react";
 
 import { TimeLabels } from "@/components/time-series-chart/time-labels";
+import { clearTicks } from "@/internal/chart/clear-ticks";
 import {
   forcedBetween,
   forcedBox,
@@ -23,7 +24,6 @@ import { dotted } from "@/internal/chart/usual-marks";
 import { textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 
-import { clearTicks } from "./clear-ticks";
 import { directionOf, type PlacedEvent } from "./impact";
 import { Folded, Others } from "./impact-others";
 import {
@@ -59,6 +59,9 @@ import {
   wideHeight,
 } from "./stairs-labels";
 import { levelsOf, stairs, type Step } from "./stairs-shape";
+
+/** From which widths of the plot, in px, its marks of time show each level: it is never narrower. */
+const TICKS_FROM = [280, 352, 576] as const;
 
 export type ImpactStairsProps = ImpactProps;
 
@@ -134,8 +137,12 @@ export function ImpactStairs({
     () =>
       clearTicks(
         timeTicks(frame.start, frame.end - 1, { ...clock, counts: [12, 6, 4] }),
-        frame.at,
-        (tick) => tickLabel(tick, language, clock.zone),
+        {
+          at: frame.at,
+          write: (tick) => tickLabel(tick, language, clock.zone),
+          centred: true,
+        },
+        TICKS_FROM,
       ),
     [frame, clock, language],
   );
