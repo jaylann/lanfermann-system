@@ -53,6 +53,80 @@ describe.each(both)("%s", (_, Impact) => {
     }
   });
 
+  it("hides the signs with the amounts where the page wants that, and says which way none went", () => {
+    const own = (more: object, year: keyof typeof years = "year") => (
+      <Impact {...years[year]} {...args} {...more} />
+    );
+    // Without `masked` there is nothing to hide.
+    expect(html(own({ maskSign: true }))).toBe(html(own({})));
+    for (const element of [
+      own({ masked: true, maskSign: true }),
+      <MaskProvider key="provided" masked>
+        {own({ maskSign: true })}
+      </MaskProvider>,
+    ]) {
+      const [said, markup] = [text(element), html(element)];
+      expect(said).not.toMatch(/[+−±]/);
+      expect(said).not.toContain("als üblich");
+      // Of the sum it says that it is one, and not that all of it was as usual.
+      expect(said).not.toMatch(/Ausgeblendet zusammen/);
+      expect(said).toContain("Ausgeblendet Summe");
+      // The colour of an amount would say it too.
+      const amounts = [...markup.matchAll(/data-slot="impact-amount" class="([^"]*)"/g)];
+      expect(amounts.length).toBeGreaterThan(8);
+      for (const [, classes] of amounts)
+        expect(classes).not.toMatch(/text-(success|danger|accent)/);
+    }
+    // With its sign it stays as it was, also where the amounts are too small to have one.
+    expect(text(own({ masked: true }))).toContain("zusammen mehr als üblich");
+  });
+
+  it("keeps a step out of the count that has a name and is no event of the page", () => {
+    const unnoted = years.year.events.findIndex(({ label }) => label === undefined);
+    const named = (more: Partial<ImpactEvent>) =>
+      text(
+        <Impact
+          {...years.year}
+          {...args}
+          events={years.year.events.map((event, at) =>
+            at === unnoted ? { ...event, label: "Nur im Kassenbuch", ...more } : event,
+          )}
+        />,
+      );
+    expect(named({})).toContain("7 von 43 Ereignissen haben etwas bewegt.");
+    const said = named({ uncounted: true });
+    expect(said).toContain("6 von 42 Ereignissen haben etwas bewegt.");
+    // It keeps its name and its part of the sum.
+    expect(said).toContain("Nur im Kassenbuch");
+    expect(said).toContain("+172 €");
+    expect(said).toContain("+4.300 €");
+  });
+
+  it("takes words of the caller's own and keeps the others", () => {
+    const own = {
+      answer: (moved: number, events: number) => `${moved} von ${events} Maßnahmen haben gezogen.`,
+      together: () => "in Summe",
+      nothingNoted: "Ohne Notiz",
+      soFar: "Stand heute",
+      one: { chance: "nicht zu unterscheiden" },
+      after: { day: (count: number) => `Tag ${count}` },
+    };
+    const said = text(<Impact {...years.year} {...args} words={own} />);
+    expect(said).toContain("6 von 42 Maßnahmen haben gezogen.");
+    expect(said).toContain("+4.300 € in Summe");
+    expect(said).toContain("Ohne Notiz");
+    expect(said).not.toContain("Nichts vermerkt");
+    // The others are the kit's.
+    expect(said).toContain("an denselben Tagen wie ein anderes");
+    if (Impact === ImpactFan) {
+      expect(said).toContain("nicht zu unterscheiden");
+      expect(said).toContain("Tag 14");
+    }
+    expect(text(<Impact {...years.growing} {...args} words={own} />)).toContain(
+      "Stand heute +731 €",
+    );
+  });
+
   it("speaks English", () => {
     const said = text(
       <LocaleProvider locale="en">

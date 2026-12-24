@@ -4,6 +4,8 @@ import { expect, fn, userEvent, waitFor } from "storybook/test";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/card/card";
 
+import type { ImpactActive } from "./impact";
+import { ImpactFan } from "./impact-fan";
 import { ImpactStairs } from "./impact-stairs";
 import { years } from "./story-data";
 import { Reached } from "./story-reached";
@@ -97,6 +99,27 @@ export const Incomplete: Story = { args: years.growing };
 
 /** Figures hidden: what was more than what stays, and nothing of how much. */
 export const Masked: Story = { args: { masked: true } };
+
+/** The signs hidden as well: no amount says which way it went, and the sum only that it is one. */
+export const MaskedWhole: Story = {
+  name: "Masked, signs too",
+  args: { masked: true, maskSign: true },
+};
+
+/** Its own words, for a page that calls them something else. */
+export const Words: Story = {
+  args: {
+    ...years.year,
+    words: {
+      answer: (moved, events) => `${moved} von ${events} Maßnahmen haben den Umsatz bewegt.`,
+      together: () => "gegenüber einem Jahr ohne Maßnahmen",
+      usual: "ohne Maßnahme",
+      nothingNoted: "Ohne Eintrag",
+      others: () => "weitere Maßnahmen",
+    },
+  },
+  parameters: { visual: { viewport: { width: 1240, height: 660 } } },
+};
 
 /** For a page that keeps to one hue. */
 export const Accent: Story = { args: { colors: "accent" } };
@@ -357,6 +380,162 @@ export const Touch: Story = {
     await step("A press beside the drawing lets go", async () => {
       send(document.body, "pointerdown", { pointerType: "touch" });
       await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+    });
+  },
+};
+
+/** What the page is told: which event is read, by its own key, and null when none is any longer. */
+export const Told: Story = {
+  args: { onActiveChange: fn() },
+  render: function Told({ events, ...args }) {
+    const [all, setAll] = useState(true);
+    const keyed = events.map((event, at) => ({ ...event, key: `e${at}` }));
+    return (
+      <>
+        <button type="button" onClick={() => setAll(false)}>
+          Fernsehen streichen
+        </button>
+        <ImpactStairs
+          {...args}
+          events={all ? keyed : keyed.filter(({ label }) => label !== television)}
+        />
+      </>
+    );
+  },
+  play: async ({ args, canvas, canvasElement, step }) => {
+    const { events } = years.year;
+    const key = keyOf(years.year, television);
+    const told = () =>
+      (args.onActiveChange as unknown as ReturnType<typeof fn>).mock.calls.map(
+        ([active]) => (active as ImpactActive | null)?.key ?? null,
+      );
+    const user = userEvent.setup();
+    const move = (target: Element) =>
+      send(target, "pointermove", { ...at(target), pointerType: "mouse" });
+    const leave = () =>
+      send(plotOf(canvasElement), "pointerout", {
+        pointerType: "mouse",
+        relatedTarget: document.body,
+      });
+
+    await step("The pointer: once for each it comes to, and once when it leaves", async () => {
+      const target = canvasElement.querySelector(chip(key))!;
+      move(target);
+      await waitFor(() => expect(told()).toEqual([`e${key}`]));
+      move(target);
+      leave();
+      await waitFor(() => expect(told()).toEqual([`e${key}`, null]));
+      await expect(args.onActiveChange).toHaveBeenCalledWith(
+        expect.objectContaining({ event: { ...events[key]!, key: `e${key}` } }),
+      );
+    });
+
+    await step("A notch says all that happened on its day", async () => {
+      const notch = [...canvasElement.querySelectorAll("[data-notch]")].find((own) =>
+        own.checkVisibility({ visibilityProperty: true }),
+      )!;
+      move(notch);
+      await waitFor(() =>
+        expect(args.onActiveChange).toHaveBeenLastCalledWith(
+          expect.objectContaining({ key: "e0", events: [{ ...events[0]!, key: "e0" }] }),
+        ),
+      );
+      leave();
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+    });
+
+    await step("The keys, and Escape", async () => {
+      const before = told().length;
+      await user.click(canvas.getByRole("group"));
+      plotOf(canvasElement).focus();
+      await user.keyboard("{ArrowRight}{ArrowRight}{ArrowLeft}{ArrowLeft}{Escape}");
+      const [shop, roasts] = ["shop", "roestungen"].map(
+        (href) => `e${events.findIndex((event) => event.href === `#${href}`)}`,
+      );
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+      // The first arrow back leads to the first one, the second nowhere: nobody is told twice.
+      await expect(told().slice(before)).toEqual([shop, roasts, shop, null]);
+    });
+
+    await step("A finger, until it presses somewhere else", async () => {
+      const target = canvasElement.querySelector(chip(key))!;
+      send(target, "pointerdown", { ...at(target), pointerType: "touch" });
+      send(target, "pointerout", { pointerType: "touch", relatedTarget: document.body });
+      await waitFor(() => expect(told().at(-1)).toBe(`e${key}`));
+      send(document.body, "pointerdown", { pointerType: "touch" });
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+    });
+
+    await step("One that goes while it is read", async () => {
+      const target = canvasElement.querySelector(chip(key))!;
+      move(target);
+      await waitFor(() => expect(told().at(-1)).toBe(`e${key}`));
+      canvas.getByRole("button", { name: "Fernsehen streichen" }).click();
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+    });
+  },
+};
+
+/** A stair and a fan share what is read: one of them is read at a time, and the other has it lit. */
+export const Linked: Story = {
+  parameters: { visual: { viewport: { width: 1240, height: 1200 } } },
+  render: function Linked(args) {
+    const [active, setActive] = useState<ImpactActive | null>(null);
+    const shared = { ...args, active: active?.key, onActiveChange: setActive };
+    return (
+      <div className="flex flex-col gap-10">
+        <ImpactStairs {...shared} />
+        <ImpactFan {...shared} summary={null} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement, step }) => {
+    const [stairs, fan] = canvasElement.querySelectorAll<HTMLElement>("figure");
+    const key = keyOf(years.year, television);
+    const other = keyOf(years.year, "Verbrauchermagazin: Testsieger unter zwölf Hofröstereien");
+    const current = (root: HTMLElement) =>
+      new Set(
+        [...root.querySelectorAll<HTMLElement>('[data-event] [aria-current="true"]')].map((own) =>
+          Number(own.closest<HTMLElement>("[data-event]")!.dataset.event),
+        ),
+      );
+    const isLit = async (own: number | null) => {
+      const lit = new Set(own === null ? [] : [own]);
+      await waitFor(() => expect([current(stairs!), current(fan!)]).toEqual([lit, lit]));
+    };
+    const press = (root: HTMLElement, own: number) => {
+      const target = [...root.querySelectorAll(`[data-event="${own}"] [data-mark]`)].find((one) =>
+        one.checkVisibility(),
+      )!;
+      send(target, "pointerdown", { ...at(target), pointerType: "touch" });
+    };
+
+    await step("What a finger reads in one is lit in both, and read in that one", async () => {
+      press(stairs!, key);
+      await isLit(key);
+      await expect(stairs!.querySelector("[data-shown]")).not.toBeNull();
+      await expect(fan!.querySelector("[data-shown]")).toBeNull();
+    });
+
+    await step("Pressed in the other, the first one lets go and blanks nothing", async () => {
+      press(fan!, other);
+      await isLit(other);
+      await expect(stairs!.querySelector("[data-shown]")).toBeNull();
+    });
+
+    await step("The keys in one, then the pointer in the other", async () => {
+      plotOf(stairs!).focus();
+      await userEvent.keyboard("{Home}");
+      await isLit(keyOf(years.year, "Online-Shop mit Versand am selben Tag eröffnet"));
+      const row = [...fan!.querySelectorAll(`[data-event="${other}"] [data-mark]`)].find((one) =>
+        one.checkVisibility(),
+      )!;
+      send(row, "pointermove", { ...at(row), pointerType: "mouse" });
+      await isLit(other);
+      await expect(stairs!.querySelector("[data-shown]")).toBeNull();
+      // The focus leaves the first one: it was done before, and says nothing more.
+      plotOf(stairs!).blur();
+      await isLit(other);
     });
   },
 };

@@ -1080,6 +1080,11 @@ const german = {
       way === "even"
         ? "zusammen wie üblich"
         : `zusammen ${way === "less" ? "weniger" : "mehr"} als üblich`,
+    /**
+     * The same where nothing may say which way it went. A noun, as „zusammen“ would read on into the
+     * „wie üblich“ that may stand right under it.
+     */
+    sum: "Summe",
     /** At the line all of it is held against. */
     usual: "wie üblich",
     /** After the count of what moved nothing: beside what did, and where nothing did. */
@@ -2202,6 +2207,7 @@ export const en: Messages = {
       way === "even"
         ? "as usual in total"
         : `${way === "less" ? "less" : "more"} than usual in total`,
+    sum: "Sum",
     usual: "as usual",
     others: (count) => (count === 1 ? "other" : "others"),
     events: (count) => (count === 1 ? "event" : "events"),

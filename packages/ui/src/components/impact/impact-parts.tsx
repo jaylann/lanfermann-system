@@ -32,12 +32,16 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import {
+  calledOf,
   directionOf,
+  type ImpactActive,
   type ImpactDay,
   type ImpactEvent,
   type PlacedEvent,
   readImpact,
 } from "./impact";
+import type { Linked } from "./impact-reading";
+import { impactWords, type OwnImpactWords } from "./impact-words";
 
 /** What an `ImpactStairs` and an `ImpactFan` take alike. */
 export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
@@ -79,10 +83,23 @@ export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   active?: string | null;
   /**
+   * Told which event is read, by the pointer, a finger or the keys, and null when none is any longer.
+   * Two figures may share one state through this and `active`: then only one of them is read at a time.
+   */
+  onActiveChange?: (active: ImpactActive | null) => void;
+  /**
    * Hides the amounts behind glyphs. Their signs and the drawing stay: they say what was more than
    * what, and nothing of its size. Left out, it follows the nearest `MaskProvider`.
    */
   masked?: boolean;
+  /**
+   * Hides the signs with the amounts, and their colour, for a page that hides an amount whole. The sum
+   * then says „Summe“ and not which way it went. The drawing stays as it is, which way a step goes
+   * with it. Without `masked` it does nothing.
+   */
+  maskSign?: boolean;
+  /** The figure's own words, for one worded without a `LocaleProvider`, or for what it is about. */
+  words?: OwnImpactWords;
   /** Whether the drawing draws itself in once. */
   drawIn?: boolean;
   /** The language of dates and amounts. By default that of the nearest `LocaleProvider`. */
@@ -103,13 +120,17 @@ export function useImpact({
   better,
   colors,
   masked: maskedProp,
+  maskSign = false,
+  words: wordsProp,
   locale,
   timeZone,
   onEventClick,
   active,
+  onActiveChange,
   ...figure
 }: Omit<ImpactProps, "label" | "summary" | "drawIn" | "className">) {
   const { messages, tag } = useLocale();
+  const words = useMemo(() => impactWords(messages, wordsProp), [messages, wordsProp]);
   const zone = useZone(timeZone);
   const masked = useMasked(maskedProp);
   const language = locale ?? tag;
@@ -121,8 +142,12 @@ export function useImpact({
   const view = useMemo(() => {
     const write = signedFormat(language, format);
     const unit = maskUnit(language, format);
-    const sign = (amount: number) => (write(amount) === write(0) ? "" : amount < 0 ? "−" : "+");
-    const { until, nothingNoted, soFar } = messages.charts;
+    /** Whether it is hidden which way an amount went: then nothing says it, no word and no colour. */
+    const wayless = masked && maskSign;
+    const sign = (amount: number) =>
+      wayless || write(amount) === write(0) ? "" : amount < 0 ? "−" : "+";
+    const { until } = messages.charts;
+    const { nothingNoted, soFar } = words;
     const { clock, frame } = impact;
     const { spans } = frame;
     // The times of the frame are the chart's own: days of the calendar, whatever zone they are read in.
@@ -135,9 +160,8 @@ export function useImpact({
       return daysText(from, to, { ...{ until, withYear }, zone: clock.zone, locale: language });
     };
     return {
-      ...{ impact, masked, unit, sign, colors, better, onEventClick, soFar },
-      ...{ messages, language },
-      words: messages.impact,
+      ...{ impact, masked, wayless, unit, sign, colors, better, onEventClick, soFar },
+      ...{ messages, language, words },
       /** An amount with its sign, in words that hold nothing of it where it is hidden. */
       said: (amount: number) =>
         masked ? `${sign(amount)} ${messages.masked.hidden}`.trim() : write(amount),
@@ -150,17 +174,13 @@ export function useImpact({
       dayOf: ({ time }: PlacedEvent) => days(time, time),
       daysOf: ({ from, to }: PlacedEvent) => days(spans[from]![0], spans[to]![1] - 1),
       /** What came of one that has no amount. */
-      verdictOf: ({ result }: PlacedEvent) =>
-        result === "moved"
-          ? undefined
-          : result === "chance"
-            ? messages.timeline.chance
-            : messages.impact.one[result],
+      verdictOf: ({ result }: PlacedEvent) => (result === "moved" ? undefined : words.one[result]),
     };
-  }, [impact, masked, language, format, better, colors, onEventClick, messages]);
+  }, [impact, masked, maskSign, language, format, better, colors, onEventClick, messages, words]);
   const at =
-    active == null ? -1 : events.findIndex(({ key }, place) => (key ?? `${place}`) === active);
-  return { view, active: at === -1 ? null : at, figure };
+    active == null ? -1 : events.findIndex((own, key) => calledOf({ own, key }) === active);
+  const linked: Linked = { active: active ?? null, onActiveChange };
+  return { view, active: at === -1 ? null : at, linked, figure };
 }
 
 export type View = ReturnType<typeof useImpact>["view"];
@@ -206,7 +226,7 @@ export function Amount({
     >
       {masked ? (
         <>
-          {/* Which way it went stays, or the colour alone would say it. */}
+          {/* Which way it went stays, or the colour alone would say it: without the one it has none. */}
           {sign(value)}
           <MaskedValue unit={unit} />
           <span className="sr-only">{messages.masked.hidden}</span>
@@ -225,20 +245,22 @@ export const SoFar = ({ view, event }: { view: View; event: PlacedEvent }) =>
 /** The font size of the words, in px: `text-sm`. */
 export const TEXT = 13.5;
 
-/** That of a sum, in px: `text-lg`. */
-const LARGE = 20;
+/** That of a sum, and of what stands under it, in px: `text-lg` and `text-xs`. */
+const [LARGE, SMALL] = [20, 12];
 
 /**
  * About how wide an `Amount` is, in px, on its own or in a column of them (`tabular-nums`). Of one that
  * is hidden it says nothing.
  */
 export function amountWidth(
-  { masked, unit, write }: View,
+  { masked, wayless, unit, write }: View,
   amount: number,
   { size = TEXT, column = false } = {},
 ): number {
   // A glyph is as wide as an N.
-  const text = masked ? `+${unit.before}${"N".repeat(MASK_LENGTH)}${unit.after}` : write(amount);
+  const text = masked
+    ? `${wayless ? "" : "+"}${unit.before}${"N".repeat(MASK_LENGTH)}${unit.after}`
+    : write(amount);
   return textWidth(column ? tabular(text) : text, size);
 }
 
@@ -412,8 +434,10 @@ export function WholeName({ view, event }: { view: View; event: PlacedEvent }) {
 }
 
 /** What a sum is called, and whether it may still grow: with one of its parts it does. */
-function sumOf({ impact, language, sign, soFar, words }: View, value: number) {
-  const name = words.together(sign(value) === "" ? "even" : directionOf(value));
+function sumOf({ impact, language, sign, soFar, wayless, words }: View, value: number) {
+  const name = wayless
+    ? words.sum
+    : words.together(sign(value) === "" ? "even" : directionOf(value));
   return {
     name,
     /** At the start of a row. */
@@ -455,7 +479,9 @@ export function Total({
           className={wide ? undefined : "text-lg leading-6"}
         />
       </div>
-      <div className="text-xs text-fg-muted">{name}</div>
+      <div className={cn("text-xs text-fg-muted", textWidth(name, SMALL) > room && "text-wrap")}>
+        {name}
+      </div>
     </div>
   );
 }

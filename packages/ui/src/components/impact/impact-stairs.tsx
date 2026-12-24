@@ -82,7 +82,7 @@ export function ImpactStairs({
   className,
   ...props
 }: ImpactStairsProps) {
-  const { view, active, figure } = useImpact(props);
+  const { view, active, linked, figure } = useImpact(props);
   const { impact, words, language } = view;
   const { moved, others, sums, total, frame, clock } = impact;
   const flat = moved.length === 0;
@@ -144,6 +144,7 @@ export function ImpactStairs({
   const { read, onRead, said, plot } = useReading(view, {
     order: moved,
     keys: "across",
+    linked,
     markAt: marksAt,
   });
   const [first] = read ? eventsOf(view, read) : [];

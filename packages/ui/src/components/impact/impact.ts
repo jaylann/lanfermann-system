@@ -73,6 +73,25 @@ export type ImpactEvent = {
   href?: string;
   /** What it brings is still growing: its line ends in dots, and its figure says „bisher“. */
   incomplete?: boolean;
+  /**
+   * It is drawn, named and part of the sum, and none of the events the answer counts („6 von 42
+   * Ereignissen“): for a step the page has a name for without showing it as an event of its own.
+   */
+  uncounted?: boolean;
+};
+
+/**
+ * What is read in the figure: the caller's own objects. `key` is what `active` takes, in this figure or
+ * in another one of the same events.
+ */
+export type ImpactActive = {
+  key: string;
+  event: ImpactEvent;
+  /**
+   * All that are read together, `event` the first of them: the mark of a day stands for everything
+   * that happened on it.
+   */
+  events: readonly ImpactEvent[];
 };
 
 /** An event in its place among the days. */
@@ -110,6 +129,9 @@ export type Impact = {
   told: number;
   unnoted: number;
 };
+
+/** What the page calls an event, as `active` has it: its key, else its place in the list. */
+export const calledOf = ({ own, key }: Pick<PlacedEvent, "own" | "key">) => own.key ?? `${key}`;
 
 export const directionOf = (amount: number): Direction => (amount < 0 ? "less" : "more");
 
@@ -197,14 +219,15 @@ export function readImpact(
   const sums = beyond.map((off, day) => (total += own.has(day) ? (off ?? 0) : 0));
   // Nobody knows of it and nobody counted it: nothing happened there that could be said.
   const noted = others.filter(({ own }) => own.label !== undefined);
-  const told = moved.filter(({ own }) => own.label !== undefined).length;
+  const counted = ({ own }: PlacedEvent) => own.label !== undefined && !own.uncounted;
+  const told = moved.filter(counted).length;
   return {
     ...{ clock, frame, moved, sums, total, told },
     // What a day of theirs brought that belongs to another is not their doing.
     others: noted
       .map((event) => ({ ...event, ...added(event.from, event.to, own) }))
       .toSorted((a, b) => a.time - b.time || a.key - b.key),
-    events: told + noted.length,
-    unnoted: moved.length - told,
+    events: told + noted.filter(counted).length,
+    unnoted: moved.filter(({ own }) => own.label === undefined).length,
   };
 }

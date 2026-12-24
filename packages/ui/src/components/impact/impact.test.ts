@@ -84,6 +84,20 @@ describe("readImpact", () => {
     expect({ events, told, unnoted }).toEqual({ events: 3, told: 1, unnoted: 1 });
   });
 
+  it("leaves out of the count what the page doesn't show as an event, and keeps its name and amount", () => {
+    const impact = read(days(9, 8, 7, 6), [
+      moved(1),
+      moved(2, 2, { uncounted: true }),
+      { at: at(3), result: "chance", label: "still" },
+      { at: at(4), result: "chance", label: "leise", uncounted: true },
+    ]);
+    const { events, told, unnoted, total } = impact;
+    // It is named, so nobody says that nothing is noted for it.
+    expect({ events, told, unnoted, total }).toEqual({ events: 2, told: 1, unnoted: 0, total: 17 });
+    expect(impact.moved.map(({ own }) => own.label)).toEqual(["ab 1", "ab 2"]);
+    expect(impact.others).toHaveLength(2);
+  });
+
   it("keeps an event outside the days, without a place on them", () => {
     const { others, events } = read(days(1, 2), [
       { at: "2026-05-01", result: "unknown", label: "später" },

@@ -84,6 +84,12 @@ export const Incomplete: Story = { args: years.growing };
 /** Figures hidden: what was more than what stays, and nothing of how much. */
 export const Masked: Story = { args: { masked: true } };
 
+/** The signs hidden as well: no amount says which way it went, and the sum only that it is one. */
+export const MaskedWhole: Story = {
+  name: "Masked, signs too",
+  args: { masked: true, maskSign: true },
+};
+
 /** For a page that keeps to one hue. */
 export const Accent: Story = { args: { colors: "accent" } };
 
