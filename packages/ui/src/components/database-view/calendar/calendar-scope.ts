@@ -61,6 +61,8 @@ export type CalendarScope = {
   renderMark: ((item: DatabaseItem, context: DatabaseCalendarMarkContext) => ReactNode) | undefined;
   /** Whether the page keeps an entry in sight on a full day (`keeps`). */
   keeps: (entry: CalendarEntry) => boolean;
+  /** Whether a phone's month keeps an entry's mark in sight on a full day (`markWarns`). */
+  markWarns: (entry: CalendarEntry) => boolean;
   /** Whether a record may be made at a day or a moment. */
   takes: (at: string) => boolean;
   /** Whether a record may be moved at all (`can.move`, a property that is written here). */

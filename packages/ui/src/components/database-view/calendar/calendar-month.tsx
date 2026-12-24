@@ -501,10 +501,10 @@ function MonthCell({
  * (`marksOf`). The columns of the smallest screens (under 48px) close the marks up.
  */
 function DayMarks({ entries }: { entries: readonly CalendarEntry[] }) {
-  const { mark, keeps } = useCalendarScope();
+  const { mark, keeps, markWarns } = useCalendarScope();
   const optionOf = ({ item }: CalendarEntry) =>
     mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
-  const { shown, more } = marksOf(entries, optionOf, keeps);
+  const { shown, more } = marksOf(entries, optionOf, keeps, markWarns);
   return (
     <div
       aria-hidden

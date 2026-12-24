@@ -3117,7 +3117,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   before the words of the view's own face, at 14px; whatever it is, it keeps to that square, and
   the view's ring stands in one as wide beside it, so the words of all entries start on one line.
   Which two stand on a full day stays the option's to say, so a failure is not lost behind
-  pictures, as long as the page leaves the failure its red mark (Claude, 2026-12-23, #546).
+  pictures, as long as the page leaves the failure its red mark (Claude, 2026-12-23, #546), and
+  until the page says more, with the two below.
   A page keeps the entry its composer has open in sight on a full day (`calendarKeeps`, a test per
   record): a line in a month's cell, a lane in the hours, a mark under a phone's day before the red
   one, and „+n“ counts the others. It stands in its place by its time, so opening one that is drawn
@@ -3132,6 +3133,20 @@ Every component belongs to one of the four matters, and takes its treatment from
   lane at the far right (an entry would change sides as it is opened, and „+n“ would lose its
   place), and over the others as the draft lies (what stands at the same time, and „+n“, would be
   covered) (picked overnight 2026-12-24, Justin to confirm; #617).
+  A page says whose mark warns (`calendarMarkWarns`, a yes or no per record), since the option does
+  not tell a slot that nobody confirmed from the others held. It is for a phone's month alone,
+  which keeps that mark in sight on a full day, in its place by its time, as it does a red one and
+  a kept one. The order: a kept one, one that warns, a red one, one of another option. Only one
+  of the two marks is held for a warning, or a second would hide what fell through on a day that
+  warns already. With „+10“ and more one mark is left, the first of that order. The price: a red
+  one is counted behind „+11“ where a warning stands, and a warning where the composer is open on
+  that day. A yes or no and not a weight: a weight would need a place for red and for a kept one on
+  its scale. The view draws no warning of its own, and the day's list and what is read aloud stay
+  as they are. Not taken: the warning always first (quicker to scan, but red and kept ones do not
+  go first, so the row would have two rules, and it would no longer say when), and the warning at
+  the day's number (the only one with room for both beside „+11“, but it leaves the entries it
+  belongs to, lies over today's disc, touches the edge of a day at 320px, and changes places
+  between three entries and four) (picked overnight 2026-12-24, Justin to confirm; #610).
   M, W, D and T answer from anywhere on the page, as F and „/“ raise the search dock, and rest
   where the dock's do: in a field, a menu, a list, a dialog, a drawer, a sheet, until that is
   closed. They also rest in a part with letters of its own (a tree, a select's key), in another

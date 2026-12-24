@@ -14,12 +14,19 @@ const OPTIONS: Record<string, DatabaseOption> = {
  * A day written as a letter per entry: which places keep their mark, and what „+n“ counts. The
  * entries at `kept`, counted from 1, are the page's to keep in sight.
  */
-function day(letters: string, ...kept: number[]) {
+const day = (letters: string, ...kept: number[]) => named(letters, { kept });
+
+/** The same with the places the page keeps, and those whose mark it says warns. */
+function named(
+  letters: string,
+  { kept = [], warned = [] }: { kept?: number[]; warned?: number[] },
+) {
   const entries = [...letters].map((letter, place) => ({ letter, place }));
   const { shown, more } = marksOf(
     entries,
     ({ letter }) => OPTIONS[letter],
     ({ place }) => kept.includes(place + 1),
+    ({ place }) => warned.includes(place + 1),
   );
   return [...shown.map(({ letter, place }) => `${letter}${place + 1}`), `+${more}`].join(" ");
 }
@@ -65,6 +72,36 @@ describe("marksOf", () => {
     expect(day("p!ppp", 3, 4, 5)).toBe("p3 p4 +3");
     // One mark beside a count of two digits is the kept one's.
     expect(day("pppppppppp!p", 12)).toBe("p12 +11");
+  });
+
+  it("shows one that warns before the others of its option, and before a red one", () => {
+    expect(named("ppppp", { warned: [5] })).toBe("p1 p5 +3");
+    expect(named("ppepp", { warned: [5] })).toBe("e3 p5 +3");
+    expect(named("pp!pp", { warned: [5] })).toBe("!3 p5 +3");
+    expect(named("!pp!p", { warned: [4] })).toBe("p2 !4 +3");
+    // The day warns once: a second one leaves its place to a red one, or to another option.
+    expect(named("p!ppp", { warned: [3, 4, 5] })).toBe("!2 p3 +3");
+    expect(named("ppepp", { warned: [1, 2] })).toBe("p1 e3 +3");
+    expect(named("ppppp", { warned: [3, 4] })).toBe("p1 p3 +3");
+    // Where neither is there it stands as any other does.
+    expect(named("ppppp", { warned: [1, 2] })).toBe("p1 p2 +3");
+    // One mark beside a count of two digits is its own.
+    expect(named("pppppppppp!p", { warned: [12] })).toBe("p12 +11");
+    // A day that shows all its marks shows them as they stand.
+    expect(named("ppp", { warned: [3] })).toBe("p1 p2 p3 +0");
+  });
+
+  it("shows one that is kept and one that warns side by side", () => {
+    expect(named("p!ppp", { kept: [5], warned: [3] })).toBe("p3 p5 +3");
+    // Before a second one that is kept.
+    expect(named("ppppp", { kept: [1, 2], warned: [5] })).toBe("p1 p5 +3");
+    expect(named("ppppp", { kept: [5], warned: [1, 2] })).toBe("p1 p5 +3");
+    // The kept one warns itself: there is room for what stands beside one that warns.
+    expect(named("ppppp", { kept: [5], warned: [3, 5] })).toBe("p1 p5 +3");
+    expect(named("ppppp", { kept: [4, 5], warned: [4] })).toBe("p4 p5 +3");
+    expect(named("pp!pp", { kept: [5], warned: [5] })).toBe("!3 p5 +3");
+    // Where one mark is left it is the kept one's.
+    expect(named("pppppppppp!p", { kept: [12], warned: [1] })).toBe("p12 +11");
   });
 });
 
