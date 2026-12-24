@@ -227,7 +227,7 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * with nothing beside it (`alone`), in the plot where no stretch holds enough (`tooFew`) and between
    * two counts that are no share (`per`), what assistive
    * tech calls the plot and how its keys are explained (`chart`, `hint`), and the heads of the table
-   * (`period`, `share`, or `rate` where it is none, `counted`, `compared`, `markers`). Each one left
+   * (`period`, `share`, or `rate` where it is none, `counted`, `compared`, `details`, `markers`). Each one left
    * out is the provider's.
    */
   words?: Partial<RateChartWords>;
@@ -297,6 +297,7 @@ export function RateChart({
       tooFew: messages.ofHundred.tooFew,
       chart: messages.charts.chart,
       hint: messages.charts.hintValues,
+      details: messages.charts.details,
       markers: messages.charts.markers,
       ...wordsProp,
     }),

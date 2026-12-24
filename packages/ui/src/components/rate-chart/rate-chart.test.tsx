@@ -117,6 +117,31 @@ describe("the table behind a rate", () => {
     expect(fourth!.slice(1, 4)).toEqual(["10,6 %", "klar höher", "96 von 905 Besuchen"]);
   });
 
+  it("keeps a stretch that is only set off out of what happened", () => {
+    const period = {
+      at: "2026-02-20",
+      until: "2026-04-05",
+      label: "Zeitraum der Rechnung",
+      href: "#rechnung",
+      flag: false,
+    };
+    const alone = rows(draw({ markers: [period] }));
+    expect(alone[0]!.slice(4)).toEqual(["Weitere Angaben"]);
+    expect(alone.slice(1, 5).map((row) => row[4])).toEqual([
+      "",
+      "Zeitraum der Rechnung",
+      "Zeitraum der Rechnung",
+      "",
+    ]);
+    // Its link is in the table still, where Enter on the stretch finds it.
+    expect(draw({ markers: [period] })).toContain('href="#rechnung"');
+
+    const among = rows(draw({ markers: [period, { at: "2026-02-25", label: "Interview" }] }));
+    expect(among[0]!.slice(4)).toEqual(["Weitere Angaben", "Ereignisse"]);
+    expect(among[2]!.slice(4)).toEqual(["Zeitraum der Rechnung", "Interview"]);
+    expect(among[3]!.slice(4)).toEqual(["Zeitraum der Rechnung", ""]);
+  });
+
   it("keeps nought, not known, too few and still being counted apart", () => {
     const table = rows(draw({ data: holes, incomplete: true }));
     expect(table[2]!.slice(1)).toEqual(["–", "nicht bekannt", "–"]);

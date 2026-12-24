@@ -1489,7 +1489,8 @@ export const SpanWithoutAFlagRead: Story = {
         await expect(said()).toHaveTextContent(/^Do\., 19\. Nov\.: Umsatz .+ €$/);
         await expect(followed).toEqual([]);
         await userEvent.keyboard("{ArrowLeft}{Enter}");
-        await expect(said()).toHaveTextContent(/Ereignisse: Zeitraum des Berichts$/);
+        // By itself: it is a stretch that is set off, and nothing that happened.
+        await expect(said()).toHaveTextContent(/Umsatz .+ €\. Zeitraum des Berichts$/);
         await waitFor(() => expect(followed).toEqual(["#bericht"]));
       },
     );

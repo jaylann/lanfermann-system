@@ -381,6 +381,61 @@ export const TooFewRead: Story = {
   },
 };
 
+/** A span without a flag is only set off: nothing says that it happened, and its link is reached. */
+export const Period: Story = {
+  args: { onMarkerClick: fn((_marker, event: Event) => event.preventDefault()) },
+  render: (handlers) => (
+    <Rate
+      title={orderRate}
+      markers={[
+        {
+          at: "2026-04-13",
+          until: "2026-06-07",
+          label: "Zeitraum der Auswertung",
+          href: "#auswertung",
+          flag: false,
+        },
+      ]}
+      {...handlers}
+    />
+  ),
+  play: async ({ args, canvas, canvasElement, userEvent, step }) => {
+    const { onMarkerClick } = args as Record<string, ReturnType<typeof fn>>;
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+
+    await step("It is a ground alone, over the two stretches it covers", async () => {
+      await expect(shownOf(canvasElement, "time-series-chart-span")).toHaveLength(1);
+      await expect(shownOf(canvasElement, "time-series-chart-flag")).toHaveLength(0);
+    });
+
+    await step("The keys name it by itself, on its stretches only", async () => {
+      await userEvent.tab();
+      await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
+      await expect(said).toHaveTextContent(/von 905 Besuchen\. Zeitraum der Auswertung$/);
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+      await expect(said).toHaveTextContent(/^8\. Juni – 5\. Juli: .+ Besuchen$/);
+    });
+
+    await step("Enter follows its link", async () => {
+      await userEvent.keyboard("{ArrowLeft}{Enter}");
+      await waitFor(() => expect(onMarkerClick).toHaveBeenCalledOnce());
+      await expect(onMarkerClick!.mock.lastCall![0]).toMatchObject({ href: "#auswertung" });
+    });
+
+    await step("The table has it beside each stretch, and no column of events", async () => {
+      const heads = canvas.getAllByRole("columnheader").map((head) => head.textContent);
+      await expect(heads.at(-1)).toBe("Weitere Angaben");
+      await expect(heads).not.toContain("Ereignisse");
+      const cells = [...canvasElement.querySelectorAll("tbody tr")].map(
+        (row) => row.lastElementChild!.textContent,
+      );
+      await expect(cells.map((cell) => cell !== "")).toEqual(
+        shop.map((_, at) => at === 3 || at === 4),
+      );
+    });
+  },
+};
+
 /** The pointer reads and chooses a stretch, and opens what happened in it; so does a finger. */
 export const Pointer: Story = {
   args: { onActiveChange: fn(), onPointClick: fn() },

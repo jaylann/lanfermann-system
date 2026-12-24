@@ -287,8 +287,8 @@ describe("what the keys say of a day", () => {
     ]);
   });
 
-  it("names the period alone where nothing happened, and nothing of an empty day", () => {
-    expect(sayMarked([period], "Ereignisse")).toEqual(["Ereignisse: Zeitraum"]);
+  it("names a period by itself where nothing happened, and nothing of an empty day", () => {
+    expect(sayMarked([period], "Ereignisse")).toEqual(["Zeitraum"]);
     expect(sayMarked([interview], "Ereignisse")).toEqual(["Ereignisse: Interview"]);
     expect(sayMarked([], "Ereignisse")).toEqual([]);
   });

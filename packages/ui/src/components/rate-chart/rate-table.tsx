@@ -5,7 +5,7 @@ import { memo, type RefObject } from "react";
 import { MarkerCell } from "@/components/time-series-chart/marker-layer";
 import type { KeyedMarker } from "@/internal/chart/group";
 import type { OnMarkerClick } from "@/internal/chart/mark-chip";
-import type { MarkerPlaces } from "@/internal/chart/markers";
+import { hasFlag, type MarkerPlaces, periodsIn } from "@/internal/chart/markers";
 import { formatNumber } from "@/lib/format";
 
 import type { RateAnswerWords } from "./rate-answer";
@@ -14,7 +14,7 @@ import type { Course } from "./rate-reading";
 
 /** The heads of the table. */
 export type RateTableWords = Record<
-  "period" | "share" | "rate" | "counted" | "compared" | "markers",
+  "period" | "share" | "rate" | "counted" | "compared" | "details" | "markers",
   string
 >;
 
@@ -47,7 +47,8 @@ export const RateTable = memo(function RateTable({
   locale: string;
   onMarkerClick: OnMarkerClick | undefined;
 }) {
-  const marked = places.flags.length + places.spans.length > 0;
+  const marked = places.flags.length > 0;
+  const setOff = places.spans.some(({ marker }) => !hasFlag(marker));
   const count = (value: number) => formatNumber(value, { locale });
   return (
     // Hidden by a box around it: Safari draws a table's caption outside a hidden table.
@@ -60,6 +61,7 @@ export const RateTable = memo(function RateTable({
             <th scope="col">{share ? words.share : words.rate}</th>
             <th scope="col">{words.compared}</th>
             <th scope="col">{words.counted}</th>
+            {setOff && <th scope="col">{words.details}</th>}
             {marked && <th scope="col">{words.markers}</th>}
           </tr>
         </thead>
@@ -75,8 +77,17 @@ export const RateTable = memo(function RateTable({
               <td>
                 {one.whole === null ? "–" : (hidden ?? `${count(one.part!)} ${among(one.whole)}`)}
               </td>
+              {setOff && (
+                <MarkerCell
+                  markers={periodsIn(places.at(one.index))}
+                  onMarkerClick={onMarkerClick}
+                />
+              )}
               {marked && (
-                <MarkerCell markers={places.at(one.index)} onMarkerClick={onMarkerClick} />
+                <MarkerCell
+                  markers={places.at(one.index).filter(hasFlag)}
+                  onMarkerClick={onMarkerClick}
+                />
               )}
             </tr>
           ))}

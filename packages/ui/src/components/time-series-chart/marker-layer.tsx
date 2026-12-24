@@ -108,19 +108,25 @@ export function notesAt(
   }));
 }
 
-/** The markers of a point in the table, each one's link with it. */
+/**
+ * Some of the markers of a point in the table, each one's link with it, after what else the cell says
+ * (`also`).
+ */
 export function MarkerCell({
+  also = "",
   markers,
   onMarkerClick,
 }: {
+  also?: string;
   markers: readonly KeyedMarker[];
   onMarkerClick: OnMarkerClick | undefined;
 }) {
   return (
     <td>
+      {also}
       {markers.map((marker, order) => (
         <span key={marker.key}>
-          {order > 0 && ", "}
+          {(order > 0 || also !== "") && ", "}
           {marker.href ? (
             // Out of the tab order, as the table is unseen: the keyboard reaches it with Enter
             // on the plot, a screen reader in the table.

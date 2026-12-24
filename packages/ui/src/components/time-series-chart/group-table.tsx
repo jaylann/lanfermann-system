@@ -1,7 +1,7 @@
 import { memo, type MouseEvent, type RefObject } from "react";
 
 import type { GroupReading, KeyedMarker } from "@/internal/chart/group";
-import type { ChartMarker, MarkerPlaces } from "@/internal/chart/markers";
+import { type ChartMarker, hasFlag, type MarkerPlaces, periodsIn } from "@/internal/chart/markers";
 import type { ReadoutRow } from "@/internal/chart/readout";
 
 import { MarkerCell } from "./marker-layer";
@@ -31,6 +31,7 @@ export const GroupTable = memo(function GroupTable({
   ref,
   label,
   time,
+  detailsHead,
   markersHead,
   moments,
   charts,
@@ -39,8 +40,12 @@ export const GroupTable = memo(function GroupTable({
 }: {
   ref: RefObject<HTMLTableElement | null>;
   label: string;
-  /** The heads of the first and the last column; without the last the group has no markers. */
+  /**
+   * The heads of the first and the last columns; without `detailsHead` it has no period without a flag,
+   * without `markersHead` nothing that happened.
+   */
   time: string;
+  detailsHead: string | undefined;
   markersHead: string | undefined;
   /** Each moment written out, with its year. */
   moments: readonly string[];
@@ -62,6 +67,7 @@ export const GroupTable = memo(function GroupTable({
                 </th>
               )),
             )}
+            {detailsHead && <th scope="col">{detailsHead}</th>}
             {markersHead && <th scope="col">{markersHead}</th>}
           </tr>
         </thead>
@@ -75,8 +81,17 @@ export const GroupTable = memo(function GroupTable({
                   {row.usual && ` (${row.usual})`}
                 </td>
               ))}
+              {detailsHead && (
+                <MarkerCell
+                  markers={periodsIn(places?.at(index) ?? [])}
+                  onMarkerClick={onMarkerClick}
+                />
+              )}
               {markersHead && (
-                <MarkerCell markers={places?.at(index) ?? []} onMarkerClick={onMarkerClick} />
+                <MarkerCell
+                  markers={(places?.at(index) ?? []).filter(hasFlag)}
+                  onMarkerClick={onMarkerClick}
+                />
               )}
             </tr>
           ))}
