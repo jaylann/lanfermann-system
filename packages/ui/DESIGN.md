@@ -1572,8 +1572,9 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
   the same in every language: „0:42“, „12:05“, „1:02:03“, in whole seconds counted down. A
   player sets it beside the length („0:42 / 3:10“).
 - **A 0 is a 0** in a `DatabaseView` and in a funnel's rates (`Funnel`, `FunnelDoors`, `FunnelRiver`):
-  what would round to it is „< 0,01 %“. Only there so far; another chart or a sentence still writes
-  „0 %“ for the same number (#534, #547). A funnel's rate has the decimals it needs: none from 10 %,
+  what would round to it is „< 0,01 %“. A `SegmentedBar` says it in its accessible name, in words
+  („unter 1 %“, #627), since a „<“ is not always read out; the shares it prints, another chart and a
+  sentence still write „0 %“ for the same number (#534, #547). A funnel's rate has the decimals it needs: none from 10 %,
   one from 1 %, two below („0,08 %“). A step's `rateDecimals` says how many instead, exactly, as a
   `DatabaseView` number's `decimals` do, so a rate reads the same in the flow and in the table (#585).
 - **A percent is a share**: `formatPercent(0.38)` is „38 %“. A change carries its sign
