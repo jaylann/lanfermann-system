@@ -66,22 +66,23 @@ const starsAt = (items: readonly DatabaseItem[], id: string) =>
 
 describe("the group of a rating", () => {
   it("is its whole stars", () => {
-    expect(heldKeys(stars, 4)).toEqual(["4"]);
-    expect(heldKeys(stars, 4.05)).toEqual(["4"]);
-    expect(heldKeys(stars, 4.95)).toEqual(["4"]);
-    expect(heldKeys(stars, 5)).toEqual(["5"]);
+    expect(heldKeys(stars, review("a", 4))).toEqual(["4"]);
+    expect(heldKeys(stars, review("a", 4.05))).toEqual(["4"]);
+    expect(heldKeys(stars, review("a", 4.95))).toEqual(["4"]);
+    expect(heldKeys(stars, review("a", 5))).toEqual(["5"]);
   });
 
   it("is the one its drawing looks like, also where two decimals make it whole", () => {
-    expect(heldKeys(stars, 4.996)).toEqual(["5"]);
-    expect(heldKeys(stars, 9)).toEqual(["5"]);
-    expect(heldKeys({ ...stars, max: 10 }, 9)).toEqual(["9"]);
+    expect(heldKeys(stars, review("a", 4.996))).toEqual(["5"]);
+    expect(heldKeys(stars, review("a", 9))).toEqual(["5"]);
+    expect(heldKeys({ ...stars, max: 10 }, review("a", 9))).toEqual(["9"]);
   });
 
   it("is none without a rating, and one of its own for no whole star", () => {
-    for (const value of [null, undefined, Number.NaN]) expect(heldKeys(stars, value)).toEqual([]);
-    expect(heldKeys(stars, 0)).toEqual(["0"]);
-    expect(heldKeys(stars, 0.5)).toEqual(["0"]);
+    for (const value of [null, undefined, Number.NaN])
+      expect(heldKeys(stars, review("a", value))).toEqual([]);
+    expect(heldKeys(stars, review("a", 0))).toEqual(["0"]);
+    expect(heldKeys(stars, review("a", 0.5))).toEqual(["0"]);
   });
 });
 
@@ -322,8 +323,7 @@ describe("grouping by stars", () => {
   });
 
   it("names a group in words", () => {
-    const words = de.databaseView;
-    const names = groupsOf(stars).map((group) => sectionName({ ...group, items: [] }, words));
+    const names = groupsOf(stars).map((group) => sectionName(group, stars, de));
     expect(names).toEqual([
       "5 Sterne",
       "4 Sterne",
@@ -333,8 +333,8 @@ describe("grouping by stars", () => {
       "0 Sterne",
       "Ohne Angabe",
     ]);
-    expect(keyName(stars, "1", en.databaseView)).toBe("1 star");
-    expect(keyName(stars, "ohne", words)).toBe("ohne");
+    expect(keyName(stars, "1", en)).toBe("1 star");
+    expect(keyName(stars, "ohne", de)).toBe("ohne");
   });
 });
 

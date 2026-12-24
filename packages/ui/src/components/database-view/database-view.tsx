@@ -18,7 +18,7 @@ import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { sectionsToCreateIn, useAbilities } from "./abilities";
+import { abilitiesIn, sectionsToCreateIn, useAbilities } from "./abilities";
 import { daysInSight, isDay, monthFrom, monthWeeks, weekFrom } from "./calendar/calendar-time";
 import {
   type DatabaseDraft,
@@ -584,14 +584,15 @@ export function DatabaseView({
   // rebuild the state on every render. A test per record is keyed by itself, so what is drawn
   // asks the one just given (the database on screen's, a test over the page's own state).
   // Views are edited only where the page keeps them, unless the page says otherwise.
-  const can = useAbilities(canProp, onViewsChange !== undefined);
+  const allowed = useAbilities(canProp, onViewsChange !== undefined);
+  const groupProperty = propertyById(properties, view.groupBy);
+  const can = useMemo(() => abilitiesIn(allowed, groupProperty), [allowed, groupProperty]);
   const [draft, setDraft] = useState<DatabaseDraft | null>(null);
   const started = draft?.section;
   const { sections, hidden } = useMemo(
     () => sectionsToCreateIn(can, visible, properties, view, started),
     [can, visible, properties, view, started],
   );
-  const groupProperty = propertyById(properties, view.groupBy);
 
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -1087,7 +1088,10 @@ export function DatabaseView({
     ],
   );
 
-  const { props: detailsProps, ...valueDetails } = useValueDetails(view.type === "board");
+  const { props: detailsProps, ...valueDetails } = useValueDetails(
+    view.type === "board",
+    onOpen !== undefined,
+  );
 
   return (
     <DatabaseViewContext value={state}>

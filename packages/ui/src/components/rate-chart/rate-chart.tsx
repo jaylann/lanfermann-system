@@ -15,7 +15,7 @@ import {
 
 import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
-import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
 import { ChartSheet, type Saying } from "@/components/time-series-chart/chart-sheet";
 import {
   followOnlyLink,
@@ -58,17 +58,21 @@ import { useLocale } from "@/locale/locale";
 import { RateAnswer, type RateAnswerWords } from "./rate-answer";
 import { RateDates } from "./rate-dates";
 import { periodOf } from "./rate-days";
-import { INSET } from "./rate-figures";
-import { RateGround, RateMark, RateMarks } from "./rate-marks";
+import { FEW, RateFew } from "./rate-few";
+import { figureWidth, INSET, struckBy } from "./rate-figures";
+import { RateGround, RateMark, RateMarks, RateTargetLine } from "./rate-marks";
 import {
   countingFrom,
   courseOf,
   directionOf,
+  isLevel,
   openFrom,
   placesOf,
   type RateStretch,
+  reaching,
   type Read,
   says,
+  tooFewIn,
 } from "./rate-reading";
 import { rateShape } from "./rate-shape";
 import { RateTable, type RateTableWords } from "./rate-table";
@@ -79,9 +83,17 @@ export type { RateStretch };
 export type RateChartWords = RateAnswerWords &
   RateTableWords & {
     alone: string;
+    per: string;
+    tooFew: string;
     chart: string;
     hint: string;
   };
+
+/**
+ * A moment or a span marked under the stretches (`markers`): what happened, or with `flag: false` a
+ * stretch that is only set off. The same as a `TimeSeriesChartMarker`, so one list serves both.
+ */
+export type RateChartMarker = ChartMarker;
 
 /** A stretch the pointer, a finger or the keys are on (`onActiveChange`), or chose (`onPointClick`). */
 export type RateChartActive = {
@@ -89,7 +101,7 @@ export type RateChartActive = {
   index: number;
   stretch: RateStretch;
   /** What happened in it: the caller's own objects, in the caller's order. */
-  markers: readonly ChartMarker[];
+  markers: readonly RateChartMarker[];
 };
 
 export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChange"> & {
@@ -104,14 +116,42 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   label: string;
   /**
    * What the share is of, in the form it takes after a number: „Besuchen“ gives „69 von 1.240
-   * Besuchen“ in the readout and in the table.
+   * Besuchen“ in the readout and in the table, and „69 bei 1.240 Besuchen“ with `share={false}`.
    */
   of: string;
   /**
-   * The usual share, 0 to 1, that every stretch is held against: the year before, a promised rate.
-   * Without it, or where it is no share, the share all stretches make together.
+   * Whether the counts are a share: each of `part` is one of `whole`, and counts once. Set it to
+   * `false` where one of them can bring several, or where some come from none of them: orders per
+   * visit, calls per customer, faults per machine, whether the rate is over 100 % already or not. Such
+   * counts swing further by chance than a share does, so the ground is wider, and more so the higher
+   * the rate; it may be over 100 %, and the words say „bei“ in place of „von“. The chart does not
+   * guess it from the counts, or its ground would change on the first day that holds more than its
+   * whole. To write 1,24 and not 124 %, give `format`.
    */
-  usual?: number;
+  share?: boolean;
+  /**
+   * The usual share that every stretch is held against. A number, 0 to 1, is taken as exact: a
+   * promised rate, a law's limit. Where it was counted itself (the year before, the four weeks before),
+   * give the counts, `{ part, whole }`: it is then as uncertain as they are few, the ground widens by
+   * that, and a stretch is clearly different just where a comparison of the two shares says so (the
+   * test of two shares on the angle scale, as good as one with a pooled share). Leave the stretches of
+   * `data` out of them.
+   *
+   * Without it, or where it can be no share, the share all stretches make together. Each of them is part
+   * of that, which pulls it a little towards every one, and the ground is a little wider than it has to
+   * be: 4 % with twelve stretches, 15 % with four, 41 % with two. So it rather says chance than clear;
+   * with only a few stretches, name the usual.
+   */
+  usual?: number | { part: number; whole: number };
+  /**
+   * A second level, as a quiet line with its name: a goal, a promised rate, the one a slider stands at.
+   * It judges nothing: what is clear is still held against the usual. Its name and its rate stand in
+   * the answer over the plot, after the line they are drawn with, and never in the plot, so give the
+   * `label` the form of `words.usual`, a word or three after the figure („Ziel“, „laut Vertrag“). The
+   * scale reaches to it. Where there is no answer, with one stretch alone or too few in all of them,
+   * there is no level either. A `TimeSeriesChart` takes the same.
+   */
+  target?: { value: number; label: string };
   /**
    * How sure it has to be before a stretch counts as clearly different: how many of a hundred
    * stretches that are as usual lie in their room. With 0.95 about one in twenty stands out by
@@ -141,14 +181,17 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   timeZone?: string;
   /** What one stretch stands for, where it names no `to`. Read from the data when left out. */
   interval?: TimeInterval;
-  /** The height of the plot in px; the answer over it and the dates under it come on top. */
+  /**
+   * The height of the plot in px; the answer over it and the dates under it come on top. Where no
+   * stretch holds enough to say anything it is 96 at the most, or as high as the sentence there.
+   */
   height?: number;
   /**
    * What happened when: each under the stretch that holds its day, with the symbol of its kind, and
    * in the readout, the table and the keys' announcement by its words. A `TimeSeriesChart` takes
    * the same ones.
    */
-  markers?: readonly ChartMarker[];
+  markers?: readonly RateChartMarker[];
   /**
    * How they stand in the strip under the plot. `chips`: a chip on every stretch something happened
    * in. `names` writes a name beside each (a marker's `short`, else its `label`), with its `value`
@@ -174,7 +217,7 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * Told which linked marker was followed, for an app that opens it in place
    * (`event.preventDefault()`), as in a `TimeSeriesChart`.
    */
-  onMarkerClick?: (marker: ChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
+  onMarkerClick?: (marker: RateChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
   /** Data is being fetched again: the chart keeps its picture, quieter, until it arrives. */
   pending?: boolean;
   /**
@@ -188,9 +231,11 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`: those of its answer
    * (`above`, `below`, `within`, `usual`, `few`, `unknown`, `counting`), what stands under a share
-   * with nothing beside it (`alone`), what assistive tech calls the plot and how its keys are
-   * explained (`chart`, `hint`), and the heads of the table (`period`, `share`, `counted`,
-   * `compared`, `markers`). Each one left out is the provider's.
+   * with nothing beside it (`alone`), in the plot where no stretch holds enough (`tooFew`) and between
+   * two counts that are no share (`per`), what assistive
+   * tech calls the plot and how its keys are explained (`chart`, `hint`), and the heads of the table
+   * (`period`, `share`, or `rate` where it is none, `counted`, `compared`, `details`, `markers`). Each one left
+   * out is the provider's.
    */
   words?: Partial<RateChartWords>;
 };
@@ -209,6 +254,11 @@ const NO_STRETCHES: readonly number[] = [];
  * does. A stretch counted on too few is a hollow ring on the usual line, one nobody counted a gap,
  * and one still being counted a dashed ring: none of them is a low share.
  *
+ * Where no stretch holds enough to be judged, a sentence says so in place of the plot, with what was
+ * counted in all of them; each is still read. A page can then make its stretches longer, months for
+ * weeks, until about four cases are expected in each of them, or word the sentence for its reader
+ * (`words.tooFew`).
+ *
  * There is no value axis: what is read is whether a share left its room, and the shares that did
  * are written. For the course of an amount, or of a rate whose level is the news, take a
  * `TimeSeriesChart`; for rates of things that are no course (countries, sources), a table.
@@ -220,7 +270,9 @@ export function RateChart({
   data,
   label,
   of,
+  share = true,
   usual,
+  target,
   confidence,
   better = "more",
   colors = "status",
@@ -249,8 +301,10 @@ export function RateChart({
   const words = useMemo(
     (): RateChartWords => ({
       ...messages.charts.rate,
+      tooFew: messages.ofHundred.tooFew,
       chart: messages.charts.chart,
       hint: messages.charts.hintValues,
+      details: messages.charts.details,
       markers: messages.charts.markers,
       ...wordsProp,
     }),
@@ -261,9 +315,18 @@ export function RateChart({
   const masked = useMasked(maskedProp);
   const [said, setSaid] = useSaid(masked);
 
+  // By their numbers, as counts are often written in place: another object on every render.
+  const [usualPart, usualWhole] = typeof usual === "object" ? [usual.part, usual.whole] : [usual];
   const read = useMemo(
-    () => courseOf(data, { usual, confidence, interval, zone }),
-    [data, usual, confidence, interval, zone],
+    () =>
+      courseOf(data, {
+        usual: usualWhole === undefined ? usualPart : { part: usualPart!, whole: usualWhole },
+        share,
+        confidence,
+        interval,
+        zone,
+      }),
+    [data, usualPart, usualWhole, share, confidence, interval, zone],
   );
   // By its number: `incomplete` is often written in place, another object on every render.
   const open = openFrom(read, incomplete);
@@ -351,6 +414,11 @@ export function RateChart({
   }, [mark, activeIndex, places]);
 
   const count = (value: number) => formatNumber(value, { locale: tag });
+  const joined = course.share ? messages.charts.of : words.per;
+  const among = useCallback(
+    (whole: number) => `${joined} ${formatNumber(whole, { locale: tag })} ${of}`,
+    [joined, of, tag],
+  );
   const rowsOf = (one: Read): ReadoutRow[] => {
     const row = (key: string, value: string, label: string): ReadoutRow => ({
       key,
@@ -361,9 +429,7 @@ export function RateChart({
       label,
     });
     const counted =
-      one.whole === null || masked
-        ? []
-        : [row("counted", count(one.part!), `${messages.charts.of} ${count(one.whole)} ${of}`)];
+      one.whole === null || masked ? [] : [row("counted", count(one.part!), among(one.whole))];
     if (!says(one))
       return [
         {
@@ -382,7 +448,13 @@ export function RateChart({
     const { others } = messages.charts;
     if (mark && mark.length > 1)
       return listNotes(
-        notesByDay(strip ? daysOf(strip, mark) : mark, places, momentAt, strip?.dayOf),
+        notesByDay(
+          strip ? daysOf(strip, mark) : mark,
+          places,
+          momentAt,
+          strip?.dayOf,
+          strip?.inOrder,
+        ),
         above !== undefined,
         others,
       );
@@ -390,7 +462,7 @@ export function RateChart({
     return {
       title: titleOf(one),
       rows: rowsOf(one),
-      ...listNotes(notesAt(index, places, strip?.dayOf), false, others),
+      ...listNotes(notesAt(index, places, strip?.dayOf, strip?.inOrder), false, others),
     };
   };
   const sentence = (one: Read) => {
@@ -541,9 +613,35 @@ export function RateChart({
           x: above ? (from + to) / 2 : before ? from : to,
           lit: lit.length > 0,
         };
+  const few = useMemo(() => tooFewIn(course), [course]);
+  // Also what the usual was counted on, which may be the fewer of the two.
+  const { usualCounts } = course;
+  const fewCounted =
+    !few || masked
+      ? []
+      : [
+          `${count(few.part)} ${among(few.whole)}`,
+          ...(usualCounts
+            ? [`${count(usualCounts.part)} ${joined} ${count(usualCounts.whole)} ${words.usual}`]
+            : []),
+        ];
   const drawn = height - INSET.top - INSET.bottom;
-  const shape = useMemo(() => rateShape(course, drawn), [course, drawn]);
-  const up = (share: number) => shareIn(share, course.domain);
+  const wide = useMemo(
+    () =>
+      figureWidth(
+        // A row of glyphs is as wide as so many digits, whatever it hides.
+        unit
+          ? [`${unit.before}${"0".repeat(MASK_LENGTH)}${unit.after}`]
+          : stretches.flatMap((one) => (directionOf(one) ? [write(one.share!)] : [])),
+      ),
+    [unit, stretches, write],
+  );
+  // Named in the answer: no answer, no level.
+  const goal = !few && target && isLevel(target.value, course) ? target : undefined;
+  const level = goal?.value;
+  const scaled = useMemo(() => reaching(course, level), [course, level]);
+  const shape = useMemo(() => rateShape(scaled, drawn, wide), [scaled, drawn, wide]);
+  const up = (share: number) => shareIn(share, scaled.domain);
   const only = stretches.find(({ share }) => share !== null);
 
   return (
@@ -557,7 +655,9 @@ export function RateChart({
         strip && "@container",
         className,
       )}
-      style={{ ...style, "--chart-height": `${height}px` } as CSSProperties}
+      style={
+        { ...style, "--chart-height": `${few ? Math.min(height, FEW) : height}px` } as CSSProperties
+      }
       {...props}
     >
       {!known ? (
@@ -580,15 +680,18 @@ export function RateChart({
         </p>
       ) : (
         <>
-          <RateAnswer
-            course={course}
-            better={better}
-            colors={colors}
-            words={words}
-            write={write}
-            masked={unit}
-            hidden={messages.masked.hidden}
-          />
+          {!few && (
+            <RateAnswer
+              course={course}
+              target={goal}
+              better={better}
+              colors={colors}
+              words={words}
+              write={write}
+              masked={unit}
+              hidden={messages.masked.hidden}
+            />
+          )}
           <div>
             {/* The ring of the plot goes round its marks and its dates as well. */}
             <div className="rounded-xs has-[>:focus-visible]:outline-2 has-[>:focus-visible]:outline-offset-4 has-[>:focus-visible]:outline-accent">
@@ -610,7 +713,9 @@ export function RateChart({
                 onKeyDown={onKeyDown}
                 onBlur={hide}
                 className={cn(
-                  "@container relative h-(--chart-height) touch-pan-y transition-opacity spring-settle select-none",
+                  "@container relative touch-pan-y transition-opacity spring-settle select-none",
+                  // The sentence in place of a course may need more (`RateFew`).
+                  !few && "h-(--chart-height)",
                   pending && "opacity-45",
                   onPointClick && "cursor-pointer",
                   // The readout may be taller than the plot: over the dates, under a page's bar.
@@ -618,13 +723,16 @@ export function RateChart({
                   "focus-visible:outline-hidden",
                 )}
               >
-                <RateGround
-                  course={course}
-                  shape={shape}
-                  better={better}
-                  colors={colors}
-                  drawIn={drawIn}
-                />
+                {!few && (
+                  <RateGround
+                    course={scaled}
+                    shape={shape}
+                    better={better}
+                    colors={colors}
+                    drawIn={drawIn}
+                  />
+                )}
+                {level !== undefined && <RateTargetLine at={up(level)} height={drawn} />}
                 {/* Over the ground, which would hide it, and under the line. */}
                 {active && (
                   <div
@@ -668,17 +776,30 @@ export function RateChart({
                     onMarkerClick={onMarkerClick}
                   />
                 )}
-                <RateMarks
-                  course={course}
-                  shape={shape}
-                  better={better}
-                  colors={colors}
-                  write={write}
-                  masked={unit}
-                  hushed={activeIndex !== null}
-                  drawIn={drawIn}
-                />
-                {active && one && (
+                {few ? (
+                  <RateFew
+                    sentence={words.tooFew}
+                    counted={fewCounted}
+                    hushed={activeIndex !== null}
+                  />
+                ) : (
+                  <RateMarks
+                    course={scaled}
+                    shape={shape}
+                    better={better}
+                    colors={colors}
+                    write={write}
+                    masked={unit}
+                    hushed={activeIndex !== null}
+                    struck={
+                      level === undefined
+                        ? ""
+                        : struckBy(up(level), shape.figures, up, drawn).join(" ")
+                    }
+                    drawIn={drawIn}
+                  />
+                )}
+                {active && one && !few && (
                   <div
                     key={`point-${active.entry}`}
                     aria-hidden
@@ -748,7 +869,7 @@ export function RateChart({
             course={course}
             places={places}
             label={label}
-            of={of}
+            among={among}
             words={words}
             write={write}
             hidden={hiddenValue}

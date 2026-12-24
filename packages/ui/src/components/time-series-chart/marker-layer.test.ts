@@ -63,4 +63,14 @@ describe("a period without a flag, on a day something happened on", () => {
     const five = ["A", "B", "C", "D", "E"];
     expect(said(five.map(period))).toEqual([five.slice(0, 3), "2 weitere"]);
   });
+
+  it("stands after what happened where the days are written, each of the two by its day", () => {
+    const places = placeMarkers(
+      keyMarkers([period("Mai"), { ...period("April"), at: "2026-05-06" }, ...events(2)]),
+      days,
+      chartClock(days, { zone: "UTC" }),
+    );
+    const turned = notesAt(2, places, undefined, (markers) => markers.toReversed());
+    expect(turned.map(({ label }) => label)).toEqual(["Ereignis 2", "Ereignis 1", "April", "Mai"]);
+  });
 });

@@ -20,6 +20,7 @@ import {
   type MarkerFlag,
   type MarkerPlaces,
   type MarkerSpan,
+  periodsIn,
   stretchEnds,
 } from "./markers";
 import { type ChartClock, crossesYear, shortLabel, spanLabel, unitStart } from "./time";
@@ -68,6 +69,12 @@ export type MarkStrip<M> = {
    * („5. Okt. – 1. Nov.“), or its own day where the point stands for longer („11. Juni“).
    */
   dayOf: (marker: M, index: number) => string | undefined;
+  /**
+   * The marks of a point as a list that dates them has them. A point that stands for weeks holds
+   * several days: they go by the day, and within one in the caller's order, which else would read
+   * „30. Okt., 9. Okt.“. On points of a day or less that is the order there is.
+   */
+  inOrder: (markers: readonly M[]) => readonly M[];
 };
 
 /**
@@ -138,9 +145,16 @@ function datesOf<M extends KeyedMarker>(
       ...{ locale, withDay, withYear, zone },
     });
   };
+  /** The day it is written with first, also where a span is given back to front. */
+  const dayFrom = ({ at, until }: M) => {
+    const ends = [at, until ?? at].map(read).filter(Number.isFinite);
+    return unitStart(Math.min(...ends), "day", zone);
+  };
   return {
     spans,
     years,
+    inOrder: (markers: readonly M[]) =>
+      long ? markers.toSorted((a, b) => dayFrom(a) - dayFrom(b)) : markers,
     written: (withYear: boolean) => (marker: M, index: number) =>
       lasted(marker, withYear) ??
       ownDay(marker, index, withYear) ??
@@ -150,7 +164,7 @@ function datesOf<M extends KeyedMarker>(
 }
 
 /** The days a press opens as a list (`useMarkList`), and how it says when on them something was. */
-export type ListedDays<M> = Pick<MarkStrip<M>, "flags" | "dayOf"> & {
+export type ListedDays<M> = Pick<MarkStrip<M>, "flags" | "dayOf" | "inOrder"> & {
   /** The periods without a flag a day lies in, where the list names them after what happened. */
   periodsAt?: (index: number) => readonly M[];
 };
@@ -161,10 +175,12 @@ export function raisedDays<M extends KeyedMarker>(
   points: StripPoints,
   locale?: string,
 ): ListedDays<M> {
+  const { dayOf, inOrder } = datesOf(places, points, locale);
   return {
     flags: places.flags,
-    dayOf: datesOf(places, points, locale).dayOf,
-    periodsAt: (index) => places.at(index).filter((marker) => !hasFlag(marker)),
+    dayOf,
+    inOrder,
+    periodsAt: (index) => periodsIn(places.at(index)),
   };
 }
 
@@ -177,7 +193,7 @@ export function planStrip<M extends KeyedMarker>(
 ): MarkStrip<M> {
   const { flags } = places;
   const { xs, before } = points;
-  const { spans, years, written, dayOf } = datesOf(places, points, locale);
+  const { spans, years, written, dayOf, inOrder } = datesOf(places, points, locale);
   const counts = ({ minor }: M) => !minor;
   const told = flags.flatMap((flag) => {
     const markers = flag.markers.filter(counts);
@@ -204,10 +220,11 @@ export function planStrip<M extends KeyedMarker>(
       : [{ tiers: EVERY_WIDTH, rows: 0, names: [] }],
     listed: named
       ? told.flatMap(({ index, markers }) =>
-          markers.map((marker) => ({ marker, date: written(years)(marker, index) })),
+          inOrder(markers).map((marker) => ({ marker, date: written(years)(marker, index) })),
         )
       : undefined,
     dayOf,
+    inOrder,
   };
 }
 

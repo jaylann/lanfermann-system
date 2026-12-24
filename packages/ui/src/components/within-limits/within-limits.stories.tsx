@@ -5,8 +5,21 @@ import { expect, within } from "storybook/test";
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { formatDuration } from "@/lib/format";
 
-import { blood, bloodWords, calm, degrees, delivery, hard, rooms, roomWords } from "./story-data";
+import {
+  blood,
+  bloodWords,
+  calls,
+  calm,
+  degrees,
+  delivery,
+  hard,
+  millimetres,
+  parts,
+  rooms,
+  roomWords,
+} from "./story-data";
 import { WithinLimits, type WithinLimitsItem } from "./within-limits";
 
 const meta = {
@@ -226,6 +239,110 @@ export const LongAmounts: Story = {
   ),
 };
 
+/**
+ * `variant="compact"`, for a pane: each row says where good is under its name, beside the verdict,
+ * and keeps its marks. With two sources and with one.
+ */
+export const Compact: Story = {
+  parameters: { visual: { viewport: { width: 400, height: 1000 } } },
+  render: () => (
+    <div className="flex flex-col gap-5">
+      <Sheet title="Lieferdienst im Oktober" width="w-[22.5rem]">
+        <WithinLimits
+          aria-label="Lieferdienst im Oktober"
+          data={delivery}
+          sources={deliverySources}
+          words={{ missing: "nicht erfasst" }}
+          variant="compact"
+        />
+      </Sheet>
+      <Sheet title="Temperaturen in der Nacht" width="w-[22.5rem]">
+        <WithinLimits
+          aria-label="Temperaturen in der Nacht"
+          data={rooms}
+          format={degrees}
+          words={roomWords}
+          variant="compact"
+        />
+      </Sheet>
+    </div>
+  ),
+};
+
+/** Compact where the pane has room for the plot beside the names: the same table, closer. */
+export const CompactWide: Story = {
+  name: "Compact, wide",
+  render: () => (
+    <Sheet title="Lieferdienst im Oktober">
+      <WithinLimits
+        aria-label="Lieferdienst im Oktober"
+        data={delivery}
+        sources={deliverySources}
+        words={{ missing: "nicht erfasst" }}
+        variant="compact"
+      />
+    </Sheet>
+  ),
+};
+
+/** Units `Intl` writes otherwise: a function writes every amount, here the kit's `formatDuration`. */
+export const Durations: Story = {
+  render: () => (
+    <Sheet title="Telefondienst der Praxis">
+      <WithinLimits
+        aria-label="Telefondienst der Praxis"
+        data={calls}
+        sources={["Im Mai", "Im Juni"]}
+        format={formatDuration}
+      />
+    </Sheet>
+  ),
+};
+
+/** Rounded, 25,104 mm would read as the limit it is past: such a figure keeps its decimals. */
+export const JustPastALimit: Story = {
+  name: "Just past a limit",
+  render: () => (
+    <Sheet title="Maße nach der Zeichnung">
+      <WithinLimits
+        aria-label="Maße nach der Zeichnung"
+        data={parts}
+        sources={["Erste Messung", "Zweite Messung"]}
+        format={millimetres}
+        words={{ over: "zu groß", under: "zu klein" }}
+      />
+    </Sheet>
+  ),
+};
+
+const longSources = ["Durchschnitt im Vorjahr", "Seit dem Umbau"] as const;
+
+/** Long names of the sources break before the names of the rows do. */
+export const LongSources: Story = {
+  name: "Long sources",
+  parameters: { visual: { viewport: { width: 760, height: 1165 } } },
+  render: () => (
+    <div className="flex flex-col gap-5" lang="de">
+      <Sheet title="Lieferdienst, nebeneinander" width="w-[42.5rem]">
+        <WithinLimits
+          aria-label="Lieferdienst, nebeneinander"
+          data={delivery}
+          sources={longSources}
+          words={{ missing: "nicht erfasst" }}
+        />
+      </Sheet>
+      <Sheet title="Lieferdienst, schmal" width="w-[22.5rem]">
+        <WithinLimits
+          aria-label="Lieferdienst, schmal"
+          data={delivery}
+          sources={longSources}
+          words={{ missing: "nicht erfasst" }}
+        />
+      </Sheet>
+    </div>
+  ),
+};
+
 /** Another month: the marks glide to where they now stand, and take the colour of it. */
 export const Changing: Story = {
   parameters: {
@@ -288,6 +405,17 @@ export const Keyboard: Story = {
   },
 };
 
+/** Ranges whose limits a function writes: nobody can shorten those. */
+const trips: WithinLimitsItem[] = [
+  {
+    name: "Rundfahrt",
+    other: 7200,
+    value: 10_500,
+    limits: { good: { from: 5400, to: 8100 }, fair: { from: 4500, to: 9900 } },
+  },
+  { name: "Pause", other: 1500, value: 1320, limits: { good: { from: 1200, to: 2100 } } },
+];
+
 const stocks: WithinLimitsItem[] = [
   {
     name: "Warenlager",
@@ -312,13 +440,33 @@ const stocks: WithinLimitsItem[] = [
   },
 ];
 
+/** One value just past a limit, with a unit of its own: what every kind of row says when narrow. */
+const kinds: WithinLimitsItem[] = [
+  ...delivery,
+  { name: "Lagerung", other: 6, value: 7.504, limits: { good: { to: 7.5 }, fair: { to: 12.5 } } },
+  {
+    name: "Umlagerung",
+    other: 40,
+    value: 130,
+    limits: { good: { to: 120 } },
+    format: (n) => `${n} Min.`,
+  },
+  {
+    name: "Rückläufer",
+    other: 0.05,
+    value: 0.02,
+    limits: { good: { from: 0.045 } },
+    format: { style: "percent", maximumFractionDigits: 1 },
+  },
+];
+
 /** As a test: nothing leaves its box and no two words meet, at every width a list is given. */
 export const Narrowing: Story = {
   parameters: { visual: { skip: true } },
   render: () => (
     <div className="flex flex-col gap-5">
-      {[260, 280, 320, 390, 520, 640, 700, 960].map((width) => (
-        <div key={width} style={{ width }} className="flex flex-col gap-5">
+      {[248, 260, 280, 300, 320, 330, 345, 390, 520, 640, 700, 960].map((width) => (
+        <div key={width} style={{ width }} lang="de" className="flex flex-col gap-5">
           <WithinLimits
             aria-label={`Zustände bei ${width}`}
             data={hard}
@@ -343,6 +491,29 @@ export const Narrowing: Story = {
             sources={["Geplant", "Gezählt"]}
             format={euro}
           />
+          {[calls, trips].map((data, index) => (
+            <WithinLimits
+              key={index}
+              aria-label={`Dauern ${index} bei ${width}`}
+              data={data}
+              sources={["Geplant", "Gemessen"]}
+              format={formatDuration}
+            />
+          ))}
+          <WithinLimits
+            aria-label={`Lieferdienst bei ${width}`}
+            data={kinds}
+            sources={longSources}
+          />
+          {[hard, blood, kinds].map((data, index) => (
+            <WithinLimits
+              key={index}
+              aria-label={`Eng ${index} bei ${width}`}
+              data={data}
+              sources={["Geplant", "Gezählt"]}
+              variant="compact"
+            />
+          ))}
         </div>
       ))}
     </div>
@@ -362,10 +533,46 @@ export const Narrowing: Story = {
       return found;
     };
     const faults: string[] = [];
+    /** Whether a word is torn: it stands on two lines, though it has room on one. */
+    const torn = (box: Element) => {
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement!;
+        // With a hyphen it is broken, and may be.
+        if (parent.closest(".sr-only, span[aria-hidden]")) continue;
+        if (getComputedStyle(parent).hyphens === "auto") continue;
+        for (const { index, 0: word } of node.textContent!.matchAll(/[\p{L}\d]+/gu)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          if (range.getClientRects().length > 1) return word;
+        }
+      }
+      return null;
+    };
     for (const list of canvasElement.querySelectorAll('[data-slot="within-limits"]')) {
       const name = list.querySelector("ul")!.ariaLabel;
       const box = list.getBoundingClientRect();
       if (list.scrollWidth > list.clientWidth) faults.push(`${name}: scrolls sideways`);
+      // „Durchschnittliche“ alone is wider than the least a name is given.
+      const whole = name?.startsWith("Lieferdienst")
+        ? '[data-slot="within-limits-source"], [data-slot="within-limits-name"]'
+        : '[data-slot="within-limits-source"]';
+      for (const box of list.querySelectorAll(whole)) {
+        const word = torn(box);
+        if (word) faults.push(`${name}: „${word}“ is torn`);
+      }
+      for (const tick of list.querySelectorAll('[data-slot="within-limits-tick"]')) {
+        const said = text(tick.nextElementSibling!);
+        if (said.length === 0) continue;
+        const line = tick.getBoundingClientRect().left;
+        const from = Math.min(...said.map(({ rect }) => rect.left));
+        const to = Math.max(...said.map(({ rect }) => rect.right));
+        // They begin at their tick, end at it or stand centred; a px is what a guess may be off by.
+        if (from < line - 1.5 && to > line + 1.5 && Math.abs((from + to) / 2 - line) > 1.5) {
+          faults.push(`${name}: „${said.map(({ words }) => words).join("")}“ lies across its tick`);
+        }
+      }
       for (const row of list.querySelectorAll("li")) {
         const words = text(row);
         for (const [index, one] of words.entries()) {

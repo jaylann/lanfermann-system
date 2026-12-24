@@ -2,6 +2,7 @@
 
 import { type CSSProperties, memo, useMemo } from "react";
 
+import { placeOf, threadInk, threadPath } from "@/internal/thread";
 import { cn } from "@/lib/cn";
 
 import { type LaidWords, laySliderMarks, type MarksLayout, OVER } from "./slider-marks-layout";
@@ -24,9 +25,6 @@ const STEP = 13;
 /** The tip of the arrow of a mark past the end, from the end, and the room it takes. */
 const TIP = 10;
 const PAST = 12;
-
-/** The whole pixel whose middle is nearest to the middle of a thumb that stands there. */
-const placeOf = (at: number) => `round(calc(${at * 100}% - 0.5px), 1px)`;
 
 /** What is lit changes with the thumb that arrives. */
 const paint = "transition-[stroke,fill] spring-snap";
@@ -91,17 +89,8 @@ function Thread({
 }: Omit<Pin, "x"> & { words: LaidWords; form: MarksLayout["form"]; height: string }) {
   // The middle of the pixel the mark stands on.
   const [x, to] = [from + 0.5, tie + 0.5];
-  const middle = (FALL.out + FALL.in) / 2;
   const begin = mark.beyond ? FROM.arrow : FROM.scale;
-  const look = cn(
-    paint,
-    here
-      ? lit
-      : cn(
-          "stroke-line",
-          disabled ? "forced-colors:stroke-[GrayText]" : "forced-colors:stroke-[CanvasText]",
-        ),
-  );
+  const look = cn(paint, here ? lit : cn(threadInk, disabled && "forced-colors:stroke-[GrayText]"));
   return (
     <svg
       width={1}
@@ -119,10 +108,7 @@ function Thread({
       {/* 16 units are 1rem: a path takes no other lengths. */}
       <svg width="1rem" height="1rem" viewBox="0 0 16 16" overflow="visible">
         {form !== "list" && x !== to && (
-          <path
-            d={`M${x} ${begin}V${FALL.out}C${x} ${middle} ${to} ${middle} ${to} ${FALL.in}V${FALL.end}`}
-            className={look}
-          />
+          <path d={threadPath(x, to, { begin, ...FALL })} className={look} />
         )}
         <Sign mark={mark} x={x} here={here} disabled={disabled} />
       </svg>

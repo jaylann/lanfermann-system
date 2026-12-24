@@ -318,6 +318,7 @@ export function MarkList({
   side = "over",
   box,
   label,
+  also,
   momentAt,
   rowsAt,
   onMarkerClick,
@@ -330,6 +331,8 @@ export function MarkList({
   box: () => DOMRect;
   /** What the listed things are called: the sheet's name („Ereignisse“). */
   label: string;
+  /** What the periods of a day are called, where they are listed after what happened (`periodsAt`). */
+  also?: string;
   /** A day written out. */
   momentAt: (index: number) => string;
   /**
@@ -433,11 +436,15 @@ export function MarkList({
                           : "mt-1.5 pointer-coarse:mt-0",
                       )}
                     >
-                      {markers.map(entry)}
+                      {said.days.inOrder(markers).map(entry)}
                     </ul>
                     {periods.length > 0 && (
-                      <ul data-slot="chart-list-periods" className={cn(entries, "mt-3")}>
-                        {periods.map(entry)}
+                      <ul
+                        data-slot="chart-list-periods"
+                        aria-label={also}
+                        className={cn(entries, "mt-3")}
+                      >
+                        {said.days.inOrder(periods).map(entry)}
                       </ul>
                     )}
                   </div>

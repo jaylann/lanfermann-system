@@ -56,8 +56,9 @@ export type ChartMarker = {
   /**
    * Whether a span has a flag where it begins: every one does unless this is `false`. Then it is
    * its ground alone, for a stretch that is only set off (the period a page is about) and whose
-   * first day is no event. The readout, the table and the keys name it as any span, after what
-   * happened on the day; its `href` is reached with Enter and in the table. Leave `quiet` off it: a
+   * first day is no event. So no word for events stands over it: the readout and the keys name it by
+   * itself, after what happened on the day, and the table with what else is to be said of each point
+   * („Weitere Angaben“). Its `href` is reached with Enter and in the table. Leave `quiet` off it: a
    * quiet ground is made to be found by its flag, and is hardly seen without one. Two such spans
    * that meet are one ground to the eye, unless one is `quiet` or has a `tone`. A moment always has
    * its flag.
@@ -187,18 +188,25 @@ export const spokenOf = ({ kind, label, value }: ChartMarker): string =>
 export const hasFlag = ({ until, flag }: ChartMarker) =>
   flag !== false || until === undefined || !Number.isFinite(momentIn(until));
 
+/** The periods without a flag among some markers: they are only set off, and nothing that happened. */
+export const periodsIn = <M extends ChartMarker>(markers: readonly M[]): M[] =>
+  markers.filter((marker) => !hasFlag(marker));
+
+/** Whether a chart has any such period, for the column its table has for them. */
+export const hasPeriods = ({ spans }: Pick<MarkerPlaces<ChartMarker>, "spans">): boolean =>
+  spans.some(({ marker }) => !hasFlag(marker));
+
 /**
  * What the keys say of the markers of a point: what happened after its `heading` („Ereignisse: …“),
- * and the periods without a flag in a part of their own, which are none of it. Alone, they are what
- * there is to say under it.
+ * and the periods without a flag by themselves, in a part of their own.
  */
 export function sayMarked(markers: readonly ChartMarker[], heading: string): string[] {
   const listed = (these: readonly ChartMarker[]) => these.map(spokenOf).join(", ");
-  const happened = markers.filter(hasFlag);
-  const over = markers.filter((marker) => !hasFlag(marker));
-  if (markers.length === 0) return [];
-  if (happened.length === 0 || over.length === 0) return [`${heading}: ${listed(markers)}`];
-  return [`${heading}: ${listed(happened)}`, listed(over)];
+  const [happened, periods] = [markers.filter(hasFlag), periodsIn(markers)];
+  return [
+    ...(happened.length > 0 ? [`${heading}: ${listed(happened)}`] : []),
+    ...(periods.length > 0 ? [listed(periods)] : []),
+  ];
 }
 
 /**
@@ -231,8 +239,7 @@ export function placeMarkers<M extends ChartMarker>(
   const spans: MarkerSpan<M>[] = [];
   const flags = new Map<number, { markers: M[]; moments: M[] }>();
   const byPoint: M[][] = times.map(() => []);
-  const flagless = markers.filter((marker) => !hasFlag(marker));
-  for (const marker of [...markers.filter(hasFlag), ...flagless]) {
+  for (const marker of [...markers.filter(hasFlag), ...periodsIn(markers)]) {
     const at = read(marker.at);
     if (!Number.isFinite(at)) continue;
     const until = marker.until === undefined ? Number.NaN : read(marker.until);

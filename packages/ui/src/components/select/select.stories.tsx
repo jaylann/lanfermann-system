@@ -19,6 +19,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
 import { STORY_PROVIDERS, StoryLogo, type StoryProvider } from "@/components/icon-tile/story-marks";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
 
 import {
   Select,
@@ -608,6 +609,39 @@ export const Keyboard: Story = {
       await expect(trigger).toHaveTextContent("Bäckerei");
       await expect(trigger).toHaveFocus();
     });
+  },
+};
+
+/** As a test: a tooltip at the trigger leaves it raised, and only its open list presses it. */
+export const TooltipLeavesItRaised: Story = {
+  render: () => (
+    <Select items={TRADES} modal={false}>
+      <Tooltip>
+        <TooltipTrigger render={<SelectTrigger aria-label="Gewerk" placeholder="Bitte wählen" />} />
+        <TooltipContent>Danach richten sich die Vorlagen</TooltipContent>
+      </Tooltip>
+      <SelectContent>
+        {TRADES.map((trade) => (
+          <SelectItem key={trade.value} value={trade.value}>
+            {trade.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("combobox", { name: "Gewerk" });
+    const ground = () => getComputedStyle(trigger).backgroundColor;
+    const raised = ground();
+
+    await userEvent.tab();
+    await waitFor(() => expect(screen.getByText("Danach richten sich die Vorlagen")).toBeVisible());
+    await Promise.all(trigger.getAnimations().map((running) => running.finished));
+    await expect(ground()).toBe(raised);
+
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(screen.getByRole("listbox")).toBeVisible());
+    await waitFor(() => expect(ground()).not.toBe(raised));
   },
 };
 

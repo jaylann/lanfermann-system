@@ -772,6 +772,7 @@ export { OtpField, type OtpFieldProps } from "./components/otp-field/otp-field";
 export { OutlierList, type OutlierListProps } from "./components/outliers/outlier-list";
 export { OutlierPlot, type OutlierPlotProps } from "./components/outliers/outlier-plot";
 export type { OutlierPart } from "./components/outliers/outliers";
+export type { OutlierPlotFrom } from "./components/outliers/plot-from";
 export type { OutlierWords } from "./components/outliers/use-outliers";
 export {
   PageHeader,
@@ -819,6 +820,7 @@ export type {
 export {
   PromptInput,
   PromptInputActions,
+  type PromptInputActionsProps,
   PromptInputAttach,
   PromptInputAttachments,
   type PromptInputAttachmentsProps,
@@ -853,6 +855,7 @@ export type { RankPlace, RankReach, RankSize } from "./components/rank/rank-layo
 export {
   RateChart,
   type RateChartActive,
+  type RateChartMarker,
   type RateChartProps,
   type RateChartWords,
   type RateStretch,
@@ -888,6 +891,7 @@ export {
   type SankeyWords,
 } from "./components/sankey/sankey";
 export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
+export type { ScoreRingChange } from "./components/score-ring/score-change";
 export { ScoreRing, type ScoreRingProps } from "./components/score-ring/score-ring";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
@@ -963,7 +967,11 @@ export {
   type UseSelectionOptions,
 } from "./components/selection/use-selection";
 export { Separator, type SeparatorProps } from "./components/separator/separator";
-export { SeriesSwatch, type SeriesSwatchProps } from "./components/series-swatch/series-swatch";
+export {
+  SeriesSwatch,
+  type SeriesSwatchProps,
+  type SeriesSwatchStepProps,
+} from "./components/series-swatch/series-swatch";
 export { Shimmer, type ShimmerProps } from "./components/shimmer/shimmer";
 export {
   Shortcut,
@@ -1281,6 +1289,7 @@ export {
 export {
   WithinLimits,
   type WithinLimitsArea,
+  type WithinLimitsFormat,
   type WithinLimitsItem,
   type WithinLimitsProps,
   type WithinLimitsWords,

@@ -181,6 +181,8 @@ describe("keepFitted", () => {
   let fontsReady: () => void;
   let ending: (() => void)[];
   const listeners = new Set<() => void>();
+  /** What listens to the page itself, by the event. */
+  const heard = new Map<string, () => void>();
   const keep = (name: FakeName) => {
     const end = keepFitted(name.fitted);
     ending.push(end);
@@ -195,6 +197,8 @@ describe("keepFitted", () => {
     vi.stubGlobal("getComputedStyle", (element: HTMLElement) => element.style);
     const ready = new Promise<void>((done) => (fontsReady = done));
     vi.stubGlobal("document", {
+      addEventListener: (type: string, listener: () => void) => heard.set(type, listener),
+      removeEventListener: (type: string) => heard.delete(type),
       fonts: {
         status: "loaded",
         ready,
@@ -283,10 +287,12 @@ describe("keepFitted", () => {
     expect(name.shown).toBe(cutAlone(NAMES[0]!, 20));
   });
 
-  it("listens for fonts only while a text is there", () => {
+  it("listens for fonts and for a copy only while a text is there", () => {
     const end = keep(fakeName(NAMES[0]!, 20));
     expect(listeners.size).toBe(1);
+    expect([...heard.keys()]).toEqual(["copy"]);
     end();
     expect(listeners.size).toBe(0);
+    expect(heard.size).toBe(0);
   });
 });

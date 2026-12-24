@@ -1,5 +1,6 @@
 import { fitName } from "@/components/attachment/kinds";
 
+import { copyWhole } from "./copy-whole";
 import { KeptWidths } from "./kept-widths";
 
 /** One text that is cut to its room: where it is measured, and who is told the cut. */
@@ -183,6 +184,9 @@ function fontsLoaded(): void {
   refit(members.values());
 }
 
+/** What is marked of any name is copied whole, also where it runs over many of them. */
+const onCopy = () => copyWhole(members.values());
+
 /** Fits what waits; called in the layout effects of the commit that `wake` asked for. */
 export function fitWaiting(): void {
   caller = undefined;
@@ -214,7 +218,11 @@ export function keepFitted(fitted: FittedText): () => void {
   // The web font changes every width while the computed font stays as it was, so its arrival
   // drops the kept widths: the font still on its way when the text is first drawn (`ready`), and
   // a face first asked for later, another weight or subset of letters (`loadingdone`).
-  if (members.size === 0) document.fonts?.addEventListener("loadingdone", fontsLoaded);
+  if (members.size === 0) {
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
+    // Before the page's own listeners, which may read what is marked.
+    document.addEventListener("copy", onCopy, true);
+  }
   members.set(member.room, member);
   rooms ??= new ResizeObserver((entries) =>
     refit(entries.flatMap(({ target }) => members.get(target) ?? [])),
@@ -236,7 +244,10 @@ export function keepFitted(fitted: FittedText): () => void {
     rooms?.unobserve(member.room);
     members.delete(member.room);
     for (const set of [waiting, refits, early]) set.delete(member);
-    if (members.size === 0) document.fonts?.removeEventListener("loadingdone", fontsLoaded);
+    if (members.size === 0) {
+      document.fonts?.removeEventListener("loadingdone", fontsLoaded);
+      document.removeEventListener("copy", onCopy, true);
+    }
     // It went before it could call (a parent took it away in the same commit): another does.
     if (caller === member) callOne();
   };

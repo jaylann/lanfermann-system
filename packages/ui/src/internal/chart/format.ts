@@ -63,6 +63,14 @@ function bandFor<Band extends { below?: number }>(
   return bands.find((each) => each.below === undefined || size < each.below) ?? bands.at(-1);
 }
 
+/** The options `value` is written with: its band's, or the one set there is. */
+export function optionsFor(
+  format: ChartNumberFormat | undefined,
+  value: number,
+): Intl.NumberFormatOptions {
+  return bandFor(bandsOf(format), value)?.options ?? {};
+}
+
 /** The options an axis starts from: the last band's, the one of the largest values. */
 export function axisFormat(format: ChartNumberFormat | undefined): Intl.NumberFormatOptions {
   return bandsOf(format).at(-1)?.options ?? {};

@@ -3,6 +3,7 @@
 import {
   type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type SyntheticEvent,
@@ -12,9 +13,10 @@ import {
 } from "react";
 
 import { HoverCard, HoverCardContent } from "@/components/hover-card/hover-card";
+import { cn } from "@/lib/cn";
 
 import { itemOfPlace, useDatabaseView } from "./database-view-context";
-import { showsValue } from "./database-view-value";
+import { hasReason, showsValue } from "./database-view-value";
 import { holdsEntries } from "./item-menu";
 import { propertyById, unknownOf } from "./model";
 import type { DatabaseItem, DatabaseProperty, DatabaseUnknown } from "./types";
@@ -32,10 +34,11 @@ type About = {
   /** The properties whose unknown value's word is cut where it stands: the sheet says it in full. */
   cut: string[];
   /**
-   * What opened it: a pointer on the value, or the keyboard's focus on the value or on the whole
-   * record. A record's keeps the focus where it is, so what the sheet says is read out.
+   * What opened it: a pointer on the value, a finger on an unknown one's word, or the keyboard's
+   * focus on the value or on the whole record. A record's keeps the focus where it is, so what the
+   * sheet says is read out.
    */
-  by: "pointer" | "value" | "record";
+  by: "pointer" | "finger" | "value" | "record";
 };
 
 /** How long a pointer or the focus rests before the sheet opens, and how long it stays after. */
@@ -79,7 +82,8 @@ export type ValueHint = { details: ReactNode } | DatabaseUnknown;
 /** The hint of a record's value: the details of one that is there, the reason of one unknown. */
 export function hintOf(property: DatabaseProperty, item: DatabaseItem): ValueHint | null {
   if (!showsValue(property, item.values[property.id])) {
-    return unknownOf(property, item) ?? null;
+    const unknown = unknownOf(property, item);
+    return unknown && hasReason(unknown) ? unknown : null;
   }
   const details = detailsOf(property, item);
   return details === null ? null : { details };
@@ -106,6 +110,57 @@ export const hintIds = (properties: readonly DatabaseProperty[]): string =>
 /** The ids of the properties a value stands for. */
 const idsOf = (value: HTMLElement): string[] => value.dataset.valueDetails?.split("\n") ?? [];
 
+/** A finger's room, in px, as every small control has it (`touch.css`). */
+const FINGER = 44;
+
+/** Where a press is: on what, and at which point of the window. */
+type Press = { target: EventTarget | null; clientX: number; clientY: number };
+
+/**
+ * The unknown value of a view whose word a finger is on: on the word itself or within a finger's
+ * room of it, since „k. A.“ is far smaller than that. What else the finger is on, another value or a
+ * key of its own, keeps its press; the key that holds the word itself does not. Nor is a finger on a
+ * word that lies out of sight there, under a table's pinned title.
+ */
+function wordUnder(view: Element, { target, clientX, clientY }: Press): HTMLElement | null {
+  if (!(target instanceof Element)) return null;
+  const record = target.closest("[data-selection-item]");
+  if (!record || !inView(record, view)) return null;
+  const on = target.closest("[data-value-details], a, button, input, label");
+  const words = record.querySelectorAll<HTMLElement>(
+    '[data-value-details] [data-slot="database-view-unknown"]',
+  );
+  for (const word of words) {
+    const value = word.closest<HTMLElement>("[data-value-details]")!;
+    if (on && record.contains(on) && !on.contains(word)) continue;
+    const { left, right, top, bottom } = word.getBoundingClientRect();
+    // The point of the word that is nearest to the finger.
+    const x = Math.min(Math.max(clientX, left + 1), right - 1);
+    const y = Math.min(Math.max(clientY, top + 1), bottom - 1);
+    const besideX = Math.max(0, (FINGER - (right - left)) / 2);
+    const besideY = Math.max(0, (FINGER - (bottom - top)) / 2);
+    const inside =
+      clientX >= left - besideX &&
+      clientX <= right + besideX &&
+      clientY >= top - besideY &&
+      clientY <= bottom + besideY;
+    if (inside && value.contains(document.elementFromPoint(x, y))) return value;
+  }
+  return null;
+}
+
+/** Where an event of the browser's own was, if it was a press at all. */
+function pressOf(event: Event): Press | null {
+  const at = "changedTouches" in event ? (event as TouchEvent).changedTouches[0] : event;
+  return at && "clientX" in at && "clientY" in at
+    ? { target: event.target, clientX: Number(at.clientX), clientY: Number(at.clientY) }
+    : null;
+}
+
+/** Whether any of the view's records is chosen. */
+const isChoosing = (view: HTMLElement) =>
+  view.querySelector('[data-selection-item][aria-selected="true"]') !== null;
+
 /** Whether the word in an unknown value's place has no room to be read whole. */
 function isCut(value: HTMLElement): boolean {
   const word = value.querySelector('[data-slot="database-view-unknown"]');
@@ -118,7 +173,8 @@ const isOpen = (value: HTMLElement) =>
 
 /**
  * The hints of a view's values: one sheet for all of them, opened by a pointer that rests on a
- * value and by the keyboard's focus that rests on a record, or on a value that is a key. `props`
+ * value, by a finger on the word of an unknown one, and by the keyboard's focus that rests on a
+ * record, or on a value that is a key. `opens` says whether the view's records open. `props`
  * go on the view's own element and hear for all of it: a table can hold hundreds of such values,
  * so a value only says that it has a hint (`data-value-details`, its property's id, or several as
  * `hintIds` writes them) and carries no listener. The rest goes to `ValueDetailsSheet`.
@@ -127,7 +183,7 @@ const isOpen = (value: HTMLElement) =>
  * nobody touches, and the browser reports a value under it: once the keyboard's focus has come to a
  * record, that counts for nothing until the mouse itself has moved.
  */
-export function useValueDetails(board: boolean) {
+export function useValueDetails(board: boolean, opens: boolean) {
   const [about, setAbout] = useState<About | null>(null);
   const [open, setOpen] = useState(false);
   const waits = useRef<{ pointer?: Timer; keys?: Timer }>({});
@@ -136,6 +192,10 @@ export function useValueDetails(board: boolean) {
   const seenAt = useRef<{ x: number; y: number } | null>(null);
   /** The keyboard's focus is on a record or a value, and the pointer has not moved to one since. */
   const keysLead = useRef(false);
+  /** The press that is under way is a finger's: a click by itself doesn't say so in every browser. */
+  const byFinger = useRef(false);
+  /** The value whose sheet stood open as that press began: the focus it moves may close it. */
+  const openAtPress = useRef<HTMLElement | null>(null);
 
   const stopWaiting = () => {
     clearTimeout(waits.current.pointer);
@@ -224,7 +284,33 @@ export function useValueDetails(board: boolean) {
         keysLead.current = false;
         close();
       },
+      onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
+        byFinger.current = event.pointerType === "touch";
+        openAtPress.current = open ? (about?.value ?? null) : null;
+      },
+      // The finger went on to scroll: no click comes of it.
+      onPointerCancelCapture: () => {
+        byFinger.current = false;
+      },
+      onClickCapture: (event: MouseEvent<HTMLElement>) => {
+        const finger = byFinger.current;
+        byFinger.current = false;
+        // A click a script or a screen reader makes (`detail` 0) is at no point of the page.
+        if (!finger || event.detail === 0) return;
+        const view = event.currentTarget;
+        const value = wordUnder(view, event);
+        if (!value) return;
+        // Without a record to open, its key is the only way a finger has to fill the value in, and
+        // once records are chosen there a tap goes on choosing.
+        if (!opens && (value.matches("button") || isChoosing(view))) return;
+        // Before the record or the key hears it: the press is the word's alone.
+        event.preventDefault();
+        event.stopPropagation();
+        if (openAtPress.current === value) close();
+        else show([value], "finger");
+      },
       onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => {
+        byFinger.current = false;
         // Enter opens the record, whose own details say the same, or what changes the value.
         if (event.key === "Enter" && (recordOf(event) ?? valueOf(event))) close();
         if (event.key !== "Escape" || event.nativeEvent.isComposing || !open) return;
@@ -325,9 +411,12 @@ function DetailsSheet({ about, open, close }: Omit<Sheet, "about"> & { about: Ab
         : // Its words start under the value's own.
           { anchor: about.value, sideOffset: 4, alignOffset: -8 })}
       // Nothing in it is to press, and it lies over the next records' values: a pointer that
-      // runs down a column goes through it and meets them. Where the window is too low for all of
-      // it, the end is cut and not the start.
-      className="pointer-events-none max-h-(--available-height) w-auto max-w-80 min-w-0 overflow-hidden rounded-lg p-3 text-sm"
+      // runs down a column goes through it and meets them, where a finger on it would open one of
+      // those records. Where the window is too low for all of it, the end is cut and not the start.
+      className={cn(
+        "max-h-(--available-height) w-auto max-w-80 min-w-0 overflow-hidden rounded-lg p-3 text-sm",
+        about.by !== "finger" && "pointer-events-none",
+      )}
     >
       <DetailsParts parts={parts} about={about} />
     </HoverCardContent>
@@ -339,8 +428,13 @@ export function ValueDetailsSheet({ about, open, close }: Sheet) {
   return (
     <HoverCard
       open={open}
-      onOpenChange={(next) => {
-        if (!next) close();
+      onOpenChange={(next, { event }) => {
+        if (next) return;
+        // A press on the word it stands under is the word's, whose click closes the sheet itself:
+        // closed here already, that click would open it again.
+        const view = about?.by === "finger" && about.value.closest('[data-slot="database-view"]');
+        const press = view ? pressOf(event) : null;
+        if (!view || !press || wordUnder(view, press) !== about.value) close();
       }}
     >
       {about && <DetailsSheet about={about} open={open} close={close} />}

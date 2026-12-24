@@ -55,7 +55,6 @@ import { useCalendar } from "./calendar/use-calendar";
 import { calendarSpans } from "./database-view-calendar-nav";
 import {
   CALENDAR_SECTION,
-  type DatabaseRecordWords,
   DatabaseSearchDockContext,
   DEFAULT_DOCK_KEYS,
   searchKeyOf,
@@ -70,9 +69,11 @@ import {
   ViewMenuEntries,
 } from "./database-view-switch";
 import {
+  alwaysSet,
   calendarOf,
   canDateBy,
   canGroupBy,
+  groupsOf,
   heldKeys,
   hideProperty,
   layoutPatch,
@@ -81,9 +82,18 @@ import {
   shownProperties,
   showProperty,
   starsOf,
+  unknownWords,
 } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
-import { keyName, nonModal, starChoices, StarCount } from "./parts";
+import {
+  BandChoice,
+  type GroupWords,
+  keyName,
+  nonModal,
+  sectionName,
+  starChoices,
+  StarCount,
+} from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
 import type { DatabaseFilter, DatabaseItem, DatabaseProperty, DatabaseViewType } from "./types";
 
@@ -158,11 +168,12 @@ export function DatabaseViewToolbarSpacer() {
 function valueName(
   property: DatabaseProperty,
   value: string | boolean | null,
-  words: Pick<DatabaseRecordWords, "yes" | "no" | "noValue" | "stars">,
+  messages: GroupWords,
 ): string {
+  const words = messages.databaseView;
   if (value === null) return words.noValue;
   if (typeof value === "boolean") return value ? words.yes : words.no;
-  return keyName(property, value, words);
+  return keyName(property, value, messages);
 }
 
 function AppliedChips() {
@@ -172,6 +183,7 @@ function AppliedChips() {
   const attach = host?.attach;
   // Here a kept search can be said: a dock that asks for the chip leaves out its pill.
   useLayoutEffect(() => attach?.("chips"), [attach]);
+  const { messages } = useLocale();
   const words = useRecordWords();
   // A search kept while its dock is closed is said here, once, where the dock asks for the chip
   // (`keptSearch`); by default its own pill says it.
@@ -210,7 +222,7 @@ function AppliedChips() {
       {filters.map((filter) => {
         const property = propertyById(properties, filter.property);
         if (!property) return null;
-        const names = filter.values.map((value) => valueName(property, value, words)).join(", ");
+        const names = filter.values.map((value) => valueName(property, value, messages)).join(", ");
         return (
           <Chip
             key={filter.property}
@@ -416,15 +428,19 @@ function Face({ name, src }: { name: string; src?: string }) {
 
 /**
  * The values one can filter a property by, each with what it shows in the menu. A rating's
- * „under one star“ is offered only where a record has it or the filter asks for it already.
+ * „under one star“ is offered only where a record has it or the filter asks for it already, and so
+ * are a number in no band and each word for one nobody knows.
  */
 function choicesOf(
   property: DatabaseProperty,
   items: readonly DatabaseItem[],
   held: DatabaseFilter["values"],
-  words: { yes: string; no: string; noValue: string },
+  messages: GroupWords,
   look: OptionChipLook,
 ): { value: string | boolean | null; label: ReactNode }[] {
+  const words = messages.databaseView;
+  /** The keys the records hold, with those the filter asks for. */
+  const inUse = () => new Set([...held, ...items.flatMap((item) => heldKeys(property, item))]);
   if (property.type === "checkbox") {
     return [
       { value: true, label: words.yes },
@@ -438,7 +454,8 @@ function choicesOf(
         value: option.id,
         label: <OptionChip option={option} look={look} />,
       })),
-      empty,
+      // Asked for already (a view kept from before), it stays, to be taken away.
+      ...(alwaysSet(property) && !held.includes(null) ? [] : [empty]),
     ];
   }
   if (property.type === "person") {
@@ -456,26 +473,62 @@ function choicesOf(
     ];
   }
   if (property.type === "rating") {
-    const none =
-      held.includes("0") ||
-      items.some((item) => heldKeys(property, item.values[property.id]).includes("0"));
     // What is chosen here are values, not the view's groups: the most stars first, whatever way
     // the view goes, so the list does not turn round under a hand that knows it.
     return [
       ...starChoices(property).map(({ id, label }) => ({ value: id, label })),
-      ...(none ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }] : []),
+      ...(inUse().has("0")
+        ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }]
+        : []),
       empty,
     ];
+  }
+  if (property.type === "number") {
+    const keys = inUse();
+    return groupsOf(property, null, unknownWords(keys))
+      .filter(({ key, onlyHeld }) => !onlyHeld || keys.has(key))
+      .map((group) => ({
+        value: group.key === NO_VALUE ? null : group.key,
+        label: <BandChoice section={group} property={property} />,
+      }));
   }
   return [];
 }
 
 /**
- * „Filter“: for each property of options, people, stars or a tick, the values a record must hold
- * one of. Applied, each stands as a chip under the toolbar.
+ * The entries of one property in the filter. Only drawn, and its records only asked, while its list
+ * is open.
+ */
+function FilterChoices({
+  property,
+  held,
+  onChange,
+}: {
+  property: DatabaseProperty;
+  held: DatabaseFilter["values"];
+  onChange: (values: DatabaseFilter["values"]) => void;
+}) {
+  const { items, look } = useDatabaseView("DatabaseViewFilter");
+  const { messages } = useLocale();
+  return choicesOf(property, items, held, messages, look.chips).map((choice) => (
+    <MenuCheckboxItem
+      key={String(choice.value)}
+      checked={held.includes(choice.value)}
+      onCheckedChange={(checked) =>
+        onChange(checked ? [...held, choice.value] : held.filter((value) => value !== choice.value))
+      }
+    >
+      {choice.label}
+    </MenuCheckboxItem>
+  ));
+}
+
+/**
+ * „Filter“: for each property of options, people, stars, banded numbers or a tick, the values a
+ * record must hold one of. Applied, each stands as a chip under the toolbar.
  */
 export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilterProps) {
-  const { view, properties, items, updateView, look } = useDatabaseView("DatabaseViewFilter");
+  const { view, properties, updateView } = useDatabaseView("DatabaseViewFilter");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const filters = view.filters ?? [];
@@ -503,22 +556,11 @@ export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilte
                 {property.label}
               </MenuSubTrigger>
               <MenuSubContent>
-                {choicesOf(property, items, held, words, look.chips).map((choice) => (
-                  <MenuCheckboxItem
-                    key={String(choice.value)}
-                    checked={held.includes(choice.value)}
-                    onCheckedChange={(checked) =>
-                      setFilter(
-                        property.id,
-                        checked
-                          ? [...held, choice.value]
-                          : held.filter((value) => value !== choice.value),
-                      )
-                    }
-                  >
-                    {choice.label}
-                  </MenuCheckboxItem>
-                ))}
+                <FilterChoices
+                  property={property}
+                  held={held}
+                  onChange={(values) => setFilter(property.id, values)}
+                />
               </MenuSubContent>
             </MenuSub>
           );
@@ -615,11 +657,6 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
   const group = propertyById(properties, view.groupBy);
   // A calendar is made of a span and a date property, not of groups.
   const calendar = useCalendar("DatabaseViewOptions");
-  const nameOf = (key: string) => {
-    if (!group) return key;
-    if (key === NO_VALUE) return words.noValue;
-    return keyName(group, key, words);
-  };
   return (
     <>
       <Menu defaultOpen={defaultOpen} {...nonModal}>
@@ -764,7 +801,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
                       })
                     }
                   >
-                    {nameOf(section.key)}
+                    {sectionName(section, group, messages)}
                     <span className="ms-auto ps-3 text-fg-muted tabular-nums">
                       {section.items.length}
                     </span>

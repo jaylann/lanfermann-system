@@ -15,6 +15,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { AttachmentVariantContext } from "@/components/attachment/attachment";
@@ -37,8 +38,10 @@ import { mergeRefs } from "@/lib/merge-refs";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
+import { fitRow, fitScript, type FittedRow } from "./fit-row";
 import { promptKey, TOUCH_ONLY } from "./keys";
 import {
+  ChipsCounted,
   PromptContext,
   type PromptContextValue,
   type PromptInputOption,
@@ -391,38 +394,88 @@ export function PromptInputTextarea({
   );
 }
 
+export type PromptInputActionsProps = ComponentProps<"div"> & {
+  /**
+   * The nonce of a Content Security Policy that allows inline scripts only with one, for the script
+   * that fits the server's row before the first paint. Without it such a page shows the row by a
+   * few fixed widths until React is there.
+   */
+  nonce?: string;
+};
+
 /**
  * The keys of the prompt, in one row that never becomes two: what can be added at its start
  * (`PromptInputAttach`, or `PromptInputMenu`), then a `ButtonGroup` with the model and its
  * settings (a `Select`, a `PromptInputSettings`), what has been set (`PromptInputChosen`), and at
  * its end what it costs (`PromptInputNote`) and send.
  *
- * Where it gets tight, things give way in this order: the words of the note, the names on the
- * chips, the chips themselves (into the + menu, which counts them), and last the model's name.
+ * Where it gets tight, things give way by the room there is, in this order: the words of the note,
+ * the names on the chips, the keys' chevrons, the chips themselves (into the + menu, which counts
+ * them), the settings from their last part to their first, and last the model's name. All of it is
+ * still read out. A key or a text of your own counts at its full width, and the parts above give
+ * way for it: keep it short, or let a text take what is left (`w-0 min-w-16 flex-1 truncate`).
  */
-export function PromptInputActions({ className, ...props }: ComponentProps<"div">) {
+export function PromptInputActions({
+  className,
+  children,
+  nonce,
+  ref,
+  ...props
+}: PromptInputActionsProps) {
+  const row = useRef<FittedRow>(null);
+  const [counted, setCounted] = useState(false);
+  // The script is part of the server's page alone: React would warn about one it never runs.
+  const served = useSyncExternalStore(noChange, inBrowser, onServer);
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    element.stopFitting?.();
+    element.stopFitting = undefined;
+    const hear = (gone: string) => setCounted(gone.includes("chips"));
+    hear(element.getAttribute("data-gone") ?? "");
+    return fitRow(element, hear);
+  }, []);
   return (
     <div
+      ref={mergeRefs(row, ref)}
       data-slot="prompt-input-actions"
       className={cn("touch-row", rowFitting, className)}
+      // `data-gone`, which the server's script writes before React is there.
+      suppressHydrationWarning
       {...props}
-    />
+    >
+      <ChipsCounted value={counted}>{children}</ChipsCounted>
+      {served ? (
+        <script
+          nonce={nonce}
+          // Its source, which the browser's build may write another way than the server's.
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: fitScript() }}
+        />
+      ) : null}
+    </div>
   );
 }
 
+const noChange = () => () => {};
+const inBrowser = () => false;
+const onServer = () => true;
+
 /**
  * The fittings in the row give way instead of pushing send out: each by its first key alone (the
- * model), whose words are cut last of all; the keys after it stay whole. A select in the row is
- * as wide as its words. On a phone the keys lose their chevrons and some padding first. (The
- * first key is asked for as button-group.css does: an open popup puts hidden siblings beside its
- * key, so `:first-child` would change with it.)
+ * model), whose words are cut last of all, down to its picture; the keys after it stay whole. A
+ * select in the row is as wide as its words. In a tight row the keys lose their chevrons and some
+ * padding. (The first key is asked for as button-group.css does: an open popup puts hidden siblings
+ * beside its key, so `:first-child` would change with it. A select's key is asked for by the value
+ * in it: a `TooltipTrigger` round the key writes its own `data-slot` over the select's.)
  */
 const rowFitting = [
   "*:data-[slot=button-group]:min-w-0 *:data-[slot=button-group]:shrink",
-  "**:data-[slot=select-trigger]:min-w-0",
-  "[&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:min-w-0 [&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:shrink",
-  "@max-[27rem]/prompt:**:data-group-key:px-2",
-  "@max-[27rem]/prompt:**:data-[slot=select-icon]:hidden @max-[27rem]/prompt:**:data-[slot=prompt-input-chevron]:hidden",
+  "**:has-[>[data-slot=select-value]]:min-w-0",
+  "[&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:min-w-[calc(1rem+16px)] [&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:shrink",
+  "**:data-group-key:prompt-tight:px-2 **:data-group-key:prompt-least:px-1",
+  "**:data-[slot=select-icon]:prompt-tight:hidden **:data-[slot=prompt-input-chevron]:prompt-tight:hidden",
+  "[&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:prompt-least:min-w-[calc(0.5rem+16px)]",
 ].join(" ");
 
 /** A quiet key inside the field, cut concentric to its corner. */

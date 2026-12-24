@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { Slider, SliderControl, SliderLabel, SliderValue } from "@/components/slider/slider";
 import { shownOf } from "@/components/time-series-chart/story-markers";
 import { cn } from "@/lib/cn";
 
@@ -13,6 +15,9 @@ import {
   events,
   holes,
   months,
+  parcels,
+  parcelsBefore,
+  repairs,
   shop,
   sparse,
   tiny,
@@ -100,7 +105,14 @@ export const Unsure: Story = {
 /** Hardly any visits: no stretch says anything, and the chart says so instead of drawing a course. */
 export const TooFew: Story = {
   name: "Too few",
-  render: () => <Rate title="Bestellquote, je zwei Wochen" data={sparse} />,
+  parameters: { visual: { viewport: { width: 832, height: 300 } } },
+  render: () => (
+    <Rate
+      title="Bestellquote, je zwei Wochen"
+      data={sparse}
+      markers={[{ ...events[0]!, at: "2026-10-01", label: "Anzeige im Gemeindeblatt" }]}
+    />
+  ),
 };
 
 /** Two years of weeks: the ground is evened out, and what is clear are dots. */
@@ -122,6 +134,85 @@ export const LessIsBetter: Story = {
   name: "Less is better",
   render: () => (
     <Rate title="Stornoquote je Monat" data={months} of="Bestellungen" usual={0.03} better="less" />
+  ),
+};
+
+/**
+ * Held against the weeks before a change, which were counted themselves: chance has more room than
+ * beside a promised rate, and only what a comparison of the two calls clear is clear.
+ */
+export const CountedUsual: Story = {
+  name: "Counted usual",
+  render: () => (
+    <Rate
+      title="Retourenquote je Woche seit dem neuen Karton"
+      data={parcels}
+      of="Paketen"
+      usual={parcelsBefore}
+      better="less"
+      words={{ usual: "mit dem alten Karton" }}
+    />
+  ),
+};
+
+/**
+ * The page has a rule of its own, that everything under a tenth is reported, and says which weeks
+ * differ (`unusual`). The ground gives way at the two it would have held.
+ */
+export const OwnVerdict: Story = {
+  name: "Own verdict",
+  render: () => (
+    <Rate
+      title="Retourenquote je Woche seit dem neuen Karton"
+      data={parcels.map((one) => ({ ...one, unusual: one.part! / one.whole! < 0.1 }))}
+      of="Paketen"
+      usual={parcelsBefore}
+      better="less"
+      words={{ usual: "mit dem alten Karton" }}
+    />
+  ),
+};
+
+/**
+ * Repairs per bicycle are no share: one can come in twice, and there are more of them than bicycles.
+ * Chance has more room for such counts. `format` writes them as what they are, 1,12 for each.
+ */
+export const NoShare: Story = {
+  name: "No share",
+  parameters: { visual: { viewport: { width: 832, height: 470 } } },
+  render: () => (
+    <Rate
+      title="Reparaturen je Leihrad und Monat"
+      data={repairs}
+      of="Rädern"
+      share={false}
+      format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+      better="less"
+      markers={[
+        { at: "2026-07-04", label: "Dreißig Räder mit neuen Bremsen", kind: "Umbau" },
+        { at: "2026-10-12", label: "Werkstatt mit zweitem Montageplatz", kind: "Werkstatt" },
+      ]}
+    />
+  ),
+};
+
+/**
+ * A second level with its name: here the rate a slider beside the chart stands at. It judges nothing,
+ * and its name stands in the answer, where no line can run through it.
+ */
+export const Target: Story = {
+  render: () => <Rate title={orderRate} target={{ value: 0.1, label: "Ziel" }} />,
+};
+
+/** The same on a phone, with a name that takes two lines, right under a share it would run through. */
+export const TargetPhone: Story = {
+  name: "Target, phone",
+  parameters: { visual: { viewport: { width: 320, height: 520 } } },
+  render: () => (
+    <Rate
+      title={orderRate}
+      target={{ value: 0.112, label: "ab hier trägt sich der kostenlose Versand" }}
+    />
   ),
 };
 
@@ -200,6 +291,148 @@ export const Keyboard: Story = {
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
       await expect(onActiveChange).toHaveBeenLastCalledWith(null);
+    });
+  },
+};
+
+function Assumed() {
+  const [rate, setRate] = useState(0.1);
+  return (
+    <div className="flex max-w-[50rem] flex-col gap-6">
+      <Slider
+        value={rate}
+        onValueChange={setRate}
+        max={0.2}
+        step={0.01}
+        format={{ style: "percent" }}
+        className="w-80"
+      >
+        <SliderLabel>Angenommene Bestellquote</SliderLabel>
+        <SliderValue />
+        <SliderControl />
+      </Slider>
+      <Rate title={orderRate} target={{ value: rate, label: "angenommen" }} />
+    </div>
+  );
+}
+
+/** A slider for another rate moves its line, and nothing else but the scale once that has to grow. */
+export const TargetMoves: Story = {
+  name: "Target, moves",
+  render: () => <Assumed />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    await document.fonts.ready;
+    const slot = (name: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-slot="rate-chart-${name}"]`)!;
+    const line = slot("target");
+    const course = () => slot("clear").querySelector("path")!.getAttribute("d");
+    const figure = (text: string) =>
+      [...canvasElement.querySelectorAll('[data-slot="rate-chart-figure"]')].find((one) =>
+        one.textContent.startsWith(text),
+      )!;
+    const [before, top] = [course(), line.getBoundingClientRect().top];
+    canvas.getByRole("slider").focus();
+
+    await step("It stands at its new place at once, with its rate in the answer", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(slot("answer")).toHaveTextContent(/7,8 % üblich ?11,0 % angenommen/);
+      await expect(line.getBoundingClientRect().top).toBeLessThan(top - 8);
+      await expect(line.getAnimations({ subtree: true })).toHaveLength(0);
+      await expect(slot("target")).toBe(line);
+      await expect(course()).toBe(before);
+    });
+
+    await step("A share it would run through makes room, and comes back", async () => {
+      await waitFor(() => expect(getComputedStyle(figure("10,6")).opacity).toBe("0"));
+      await expect(getComputedStyle(figure("13,2")).opacity).toBe("1");
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+      await waitFor(() => expect(getComputedStyle(figure("10,6")).opacity).toBe("1"));
+    });
+
+    await step("Past the highest share the scale grows with it", async () => {
+      await userEvent.keyboard("{End}");
+      await expect(course()).not.toBe(before);
+      const plot = slot("plot").getBoundingClientRect();
+      await expect(line.getBoundingClientRect().top).toBeGreaterThan(plot.top);
+      await expect(slot("answer")).toHaveTextContent("2 klar höher");
+    });
+  },
+};
+
+/** Without a course there is still something to read: the sentence makes room for each stretch. */
+export const TooFewRead: Story = {
+  name: "Too few, read",
+  render: () => <Rate title={orderRate} data={sparse} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const plot = canvas.getByRole("group", { name: /Bestellquote/ });
+    const sentence = canvas.getByText("Zu wenige für eine Aussage");
+    const readout = () => canvasElement.querySelector('[data-shown] [data-slot="chart-readout"]');
+    await expect(plot).toHaveTextContent("5 von 84 Besuchen");
+    await expect(plot.offsetHeight).toBe(96);
+    await userEvent.tab();
+    await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}");
+    await waitFor(() => expect(readout()).toHaveTextContent(/2 ?von 21 Besuchen/));
+    await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+      "28. Sept. – 11. Okt.: zu wenige gezählt, 2 von 21 Besuchen",
+    );
+    await waitFor(() => expect(getComputedStyle(sentence.parentElement!).opacity).toBe("0"));
+    await expect(canvasElement.querySelector('[data-slot="rate-chart-mark"]')).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(getComputedStyle(sentence.parentElement!).opacity).toBe("1"));
+  },
+};
+
+/** A span without a flag is only set off: nothing says that it happened, and its link is reached. */
+export const Period: Story = {
+  args: { onMarkerClick: fn((_marker, event: Event) => event.preventDefault()) },
+  render: (handlers) => (
+    <Rate
+      title={orderRate}
+      markers={[
+        {
+          at: "2026-04-13",
+          until: "2026-06-07",
+          label: "Zeitraum der Auswertung",
+          href: "#auswertung",
+          flag: false,
+        },
+      ]}
+      {...handlers}
+    />
+  ),
+  play: async ({ args, canvas, canvasElement, userEvent, step }) => {
+    const { onMarkerClick } = args as Record<string, ReturnType<typeof fn>>;
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+
+    await step("It is a ground alone, over the two stretches it covers", async () => {
+      await expect(shownOf(canvasElement, "time-series-chart-span")).toHaveLength(1);
+      await expect(shownOf(canvasElement, "time-series-chart-flag")).toHaveLength(0);
+    });
+
+    await step("The keys name it by itself, on its stretches only", async () => {
+      await userEvent.tab();
+      await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
+      await expect(said).toHaveTextContent(/von 905 Besuchen\. Zeitraum der Auswertung$/);
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+      await expect(said).toHaveTextContent(/^8\. Juni – 5\. Juli: .+ Besuchen$/);
+    });
+
+    await step("Enter follows its link", async () => {
+      await userEvent.keyboard("{ArrowLeft}{Enter}");
+      await waitFor(() => expect(onMarkerClick).toHaveBeenCalledOnce());
+      await expect(onMarkerClick!.mock.lastCall![0]).toMatchObject({ href: "#auswertung" });
+    });
+
+    await step("The table has it beside each stretch, and no column of events", async () => {
+      const heads = canvas.getAllByRole("columnheader").map((head) => head.textContent);
+      await expect(heads.at(-1)).toBe("Weitere Angaben");
+      await expect(heads).not.toContain("Ereignisse");
+      const cells = [...canvasElement.querySelectorAll("tbody tr")].map(
+        (row) => row.lastElementChild!.textContent,
+      );
+      await expect(cells.map((cell) => cell !== "")).toEqual(
+        shop.map((_, at) => at === 3 || at === 4),
+      );
     });
   },
 };

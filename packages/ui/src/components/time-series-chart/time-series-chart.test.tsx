@@ -161,7 +161,10 @@ describe("a TimeSeriesChart with markers", () => {
     expect(count(alone, "time-series-chart-flag")).toBe(0);
     // Without any flag there is no strip for them.
     expect(alone).not.toContain("pt-9");
+    // It is no event, so no column of events is there for it, but one of what else there is to say.
     const label = "Zeitraum des Berichts";
+    expect(alone).not.toContain('<th scope="col">Ereignisse</th>');
+    expect(alone).toContain('<th scope="col">Weitere Angaben</th>');
     expect(markerCells(alone)).toEqual(["", label, label, label, ""]);
 
     const among = draw([period, { at: "2026-11-17", label: "Version 2.3" }]);
@@ -169,8 +172,21 @@ describe("a TimeSeriesChart with markers", () => {
     expect(count(layoutOf(among, 10), "time-series-chart-flag")).toBe(1);
     expect(layoutOf(among, 10)).not.toMatch(/>\d+<\/span><\/span>/);
     expect(among).toContain("pt-9");
-    // What happened that day comes before the stretch it lies in.
-    expect(markerCells(among)[1]).toBe("Version 2.3, Zeitraum des Berichts");
+    // What happened that day stands in its own column, and the stretch it lies in is said once.
+    expect(among).toMatch(/<th scope="col">Weitere Angaben<\/th><th scope="col">Ereignisse<\/th>/);
+    const cells = (html: string) =>
+      [...html.matchAll(/<tr><th scope="row">.*?<\/th>(.*?)<\/tr>/g)].map(([, row]) =>
+        [...row!.matchAll(/<td>(.*?)<\/td>/g)]
+          .slice(1)
+          .map(([, cell]) => cell!.replace(/<[^>]+>/g, "")),
+      );
+    expect(cells(among)).toEqual([
+      ["", ""],
+      [label, "Version 2.3"],
+      [label, ""],
+      [label, ""],
+      ["", ""],
+    ]);
   });
 
   it("keeps the flag of a moment, which has nothing else", () => {

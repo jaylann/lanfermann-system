@@ -10,6 +10,7 @@ import {
   longNames,
   machineArgs,
   manyArgs,
+  onTheEdge,
   pair,
   single,
   tooEarly,
@@ -83,6 +84,12 @@ export const NothingDiffers: Story = {
 };
 
 /** The first days of a term: nobody can be judged, so nothing is drawn. */
+/** Right on the edge a part is within its range, unless the page's own verdict says otherwise. */
+export const OnTheEdge: Story = {
+  name: "On the edge",
+  args: { data: onTheEdge },
+  parameters: { visual: { viewport: { width: 900, height: 460 } } },
+};
 export const TooEarly: Story = {
   name: "Too early",
   args: { data: tooEarly },

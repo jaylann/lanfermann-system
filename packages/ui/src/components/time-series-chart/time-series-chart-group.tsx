@@ -55,7 +55,7 @@ import {
   raisedDays,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { hasFlag, placeMarkers, sayMarked } from "@/internal/chart/markers";
+import { hasFlag, hasPeriods, placeMarkers, sayMarked } from "@/internal/chart/markers";
 import { Readout, type ReadoutContent, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
@@ -435,7 +435,6 @@ export function TimeSeriesChartGroup({
         : timeTicks(left, right, clock),
     [left, right, clock, whole],
   );
-  const withMarkers = (markers ?? []).length > 0;
   const flagged = (markers ?? []).some(hasFlag);
   const keyed = useMemo(() => keyMarkers(markers, hidden), [markers, hidden]);
   const places = useMemo(() => placeMarkers(keyed, times, clock), [keyed, times, clock]);
@@ -1017,8 +1016,9 @@ export function TimeSeriesChartGroup({
                           places,
                           (index) => moments[index]!,
                           strip?.dayOf,
+                          strip?.inOrder,
                         )
-                      : notesAt(each.index, places, strip?.dayOf),
+                      : notesAt(each.index, places, strip?.dayOf, strip?.inOrder),
                     true,
                     words.others,
                   )}
@@ -1043,6 +1043,7 @@ export function TimeSeriesChartGroup({
             return new DOMRect(left, top, width, bottom - top);
           }}
           label={words.markers}
+          also={words.details}
           momentAt={(index) => moments[index]!}
           onMarkerClick={onMarkerClick}
         />
@@ -1052,7 +1053,8 @@ export function TimeSeriesChartGroup({
           ref={table}
           label={label}
           time={words.time}
-          markersHead={withMarkers ? words.markers : undefined}
+          detailsHead={hasPeriods(places) ? words.details : undefined}
+          markersHead={flagged ? words.markers : undefined}
           moments={dated}
           charts={charts}
           places={places}

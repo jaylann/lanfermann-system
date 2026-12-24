@@ -160,7 +160,7 @@ export function textWidthAtMost(text: string, size: number): number {
 }
 
 /** What stays together when a text breaks: a hyphen with what stands before it. */
-const wordsIn = (text: string) =>
+export const wordsIn = (text: string) =>
   text.split(/\s+|(?<=\p{L}-)(?=\p{L})/u).filter((word) => word !== "");
 
 /**

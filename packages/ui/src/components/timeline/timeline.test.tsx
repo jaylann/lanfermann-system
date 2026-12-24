@@ -40,7 +40,7 @@ describe("TimelineItem", () => {
 
   it("holds only its sentence where nothing is said of what came of it", () => {
     const markup = html(<TimelineItem time="14:32">Das Angebot ist abgelaufen.</TimelineItem>);
-    expect(markup).toMatch(/<p [^>]*>Das Angebot ist abgelaufen\.<\/p>/);
+    expect(markup).toMatch(/<div [^>]*>Das Angebot ist abgelaufen\.<\/div>/);
     expect(markup).not.toContain("data-incomplete=");
     expect(html(<Timeline />)).not.toContain("data-variant");
   });
@@ -109,6 +109,17 @@ describe("TimelineVerdict", () => {
       expect(text(verdict)).toBe(german);
       expect(english(verdict)).toBe(inEnglish);
     }
+  });
+
+  it("takes the other's name as a node, so an amount in it can be hidden", () => {
+    const name = (
+      <>
+        Jahreskarte jetzt <b>48 €</b>
+      </>
+    );
+    const verdict = <TimelineVerdict state="shared" with={name} />;
+    expect(html(verdict)).toContain("selbe Tage wie „Jahreskarte jetzt <b>48 €</b>“");
+    expect(english(verdict)).toBe("same days as “Jahreskarte jetzt 48 €”");
   });
 
   it("keeps what is about its words off the element", () => {

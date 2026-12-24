@@ -1,8 +1,6 @@
 import { Megaphone01Icon, News01Icon, Rocket01Icon, Tag01Icon } from "@hugeicons/core-free-icons";
 
-import type { ChartMarker } from "@/internal/chart/markers";
-
-import type { RateStretch } from "./rate-reading";
+import type { RateChartMarker, RateStretch } from "./rate-chart";
 
 /** The stories' numbers: a small coffee roastery with an order page. All of it is made up. */
 
@@ -112,8 +110,16 @@ export const weeks = course(
   }),
 );
 
-/** Whole months, which need no `to`: cancellations among the orders. */
-export const months: RateStretch[] = [
+/** Whole months, which need no `to`, from the `first` of 2026 on. */
+const monthly = (first: number, counts: readonly [part: number, whole: number][]): RateStretch[] =>
+  counts.map(([part, whole], index) => ({
+    from: `2026-${String(index + first).padStart(2, "0")}-01`,
+    part,
+    whole,
+  }));
+
+/** Cancellations among the orders. */
+export const months = monthly(4, [
   [41, 1310],
   [38, 1204],
   [44, 1390],
@@ -122,18 +128,41 @@ export const months: RateStretch[] = [
   [40, 1295],
   [22, 1341],
   [39, 1188],
-].map(([part, whole], index) => ({
-  from: `2026-${String(index + 4).padStart(2, "0")}-01`,
-  part: part!,
-  whole: whole!,
-}));
+]);
+
+/** Parcels that came back, week by week, and those of the one week before a new box. */
+export const parcels = course("2026-09-07", 7, [
+  [38, 236],
+  [29, 214],
+  [24, 251],
+  [40, 228],
+  [31, 243],
+  [14, 209],
+  [26, 262],
+  [16, 247],
+]);
+export const parcelsBefore = { part: 39, whole: 262 };
+
+/** Repairs of a bicycle rental, month by month: some wheels come in twice, so there may be more of them. */
+export const repairs = monthly(3, [
+  [129, 118],
+  [121, 126],
+  [146, 131],
+  [139, 134],
+  [234, 140],
+  [198, 143],
+  [181, 144],
+  [150, 139],
+  [109, 137],
+  [94, 128],
+]);
 
 const press = { kind: "Presse", icon: News01Icon };
 const price = { kind: "Preis", icon: Tag01Icon };
 const start = { kind: "Start", icon: Rocket01Icon };
 const campaign = { kind: "Kampagne", icon: Megaphone01Icon };
 
-export const events: ChartMarker[] = [
+export const events: RateChartMarker[] = [
   {
     at: "2026-01-27",
     label: "Bericht in der Stadtzeitung über die neue Rösterei am Hafen",
@@ -157,7 +186,7 @@ export const events: ChartMarker[] = [
 ];
 
 /** The same, told apart: what the shop did itself counts, what others wrote is there for the record. */
-export const weighed: ChartMarker[] = events.map((event) => ({
+export const weighed: RateChartMarker[] = events.map((event) => ({
   ...event,
   minor: event.kind === "Presse",
 }));

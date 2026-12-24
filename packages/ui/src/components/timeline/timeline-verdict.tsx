@@ -1,7 +1,7 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
-import { Localized, LocalizedSentence } from "@/locale/localized";
+import { Localized, LocalizedAround, LocalizedSentence } from "@/locale/localized";
 
 export type TimelineVerdictProps = Omit<ComponentProps<"span">, "children"> &
   (
@@ -15,8 +15,11 @@ export type TimelineVerdictProps = Omit<ComponentProps<"span">, "children"> &
     | {
         /** Another thing happened on the same days, and what they brought stands with that one. */
         state: "shared";
-        /** The other one's name, as its entry says it or shorter. */
-        with: string;
+        /**
+         * The other one's name, as its entry says it or shorter. A name with an amount in it that a
+         * page can hide takes the same node as there.
+         */
+        with: ReactNode;
       }
     | {
         /** Too early to say. The entry's piece of the rail is dotted while it is. */
@@ -30,7 +33,7 @@ export type TimelineVerdictProps = Omit<ComponentProps<"span">, "children"> &
 /** The same, whichever state it is. */
 type Parts = Omit<ComponentProps<"span">, "children"> & {
   state: TimelineVerdictProps["state"];
-  with?: string;
+  with?: ReactNode;
   day?: number;
   of?: number;
 };
@@ -43,7 +46,7 @@ type Parts = Omit<ComponentProps<"span">, "children"> & {
  * four of them: a list tells apart what brought something and what did not, and the words say why.
  */
 export function TimelineVerdict(props: TimelineVerdictProps) {
-  const { state, with: other = "", day = 0, of = 0, className, ...rest }: Parts = props;
+  const { state, with: other, day = 0, of = 0, className, ...rest }: Parts = props;
   return (
     <span
       data-slot="timeline-verdict"
@@ -54,7 +57,9 @@ export function TimelineVerdict(props: TimelineVerdictProps) {
       {...rest}
     >
       {state === "shared" ? (
-        <LocalizedSentence ns="timeline" name="shared" args={[other]} />
+        <LocalizedAround ns="timeline" name="shared">
+          {other}
+        </LocalizedAround>
       ) : state === "measuring" ? (
         <LocalizedSentence ns="timeline" name="measuring" args={[day, of]} />
       ) : (

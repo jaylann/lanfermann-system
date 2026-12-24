@@ -1469,12 +1469,18 @@ export const SpanWithoutAFlag: Story = {
       await userEvent.tab();
       await userEvent.keyboard("{End}{ArrowLeft>2/}");
       await expect(dayOf(canvasElement)).toBe("Sa., 28. Nov.");
-      await expect(said()).toMatch(/Ereignisse: Zeitraum des Berichts$/);
-      await userEvent.keyboard("{ArrowRight}");
+      await expect(said()).toMatch(/\. Zeitraum des Berichts$/);
       await expect(said()).not.toContain("Ereignisse");
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(said()).not.toContain(reported.label);
+      // Beside the events and not among them: the column before theirs.
+      const heads = canvas.getAllByRole("columnheader").map((head) => head.textContent);
+      await expect(heads.slice(-2)).toEqual(["Weitere Angaben", "Ereignisse"]);
       const days = canvas
         .getAllByRole("row")
-        .filter((row) => row.lastElementChild!.textContent.includes(reported.label));
+        .filter(
+          (row) => row.lastElementChild!.previousElementSibling!.textContent === reported.label,
+        );
       await expect(days).toHaveLength(14);
     });
   },

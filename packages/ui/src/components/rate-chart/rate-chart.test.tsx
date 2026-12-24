@@ -6,7 +6,7 @@ import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { RateChart, type RateChartProps } from "./rate-chart";
-import { events, holes, months, shop, sparse } from "./story-data";
+import { events, holes, months, parcels, parcelsBefore, repairs, shop, sparse } from "./story-data";
 
 const draw = (props: Partial<RateChartProps> = {}, wrap = (node: ReactNode) => node) =>
   renderToStaticMarkup(
@@ -52,10 +52,6 @@ describe("the answer over a rate", () => {
       "1 zu wenige gezählt",
       "2 nicht bekannt",
     ]);
-    expect(answer(draw({ data: sparse, incomplete: true }))).toEqual([
-      "6,0 % üblich",
-      "6 zu wenige gezählt",
-    ]);
   });
 
   it("gives a stretch still being counted no verdict, but the colour it is drawn in", () => {
@@ -81,6 +77,32 @@ describe("the answer over a rate", () => {
   });
 });
 
+describe("a second level", () => {
+  const target = { value: 0.1, label: "Ziel" };
+
+  it("is named in the answer after the usual, and judges nothing", () => {
+    const html = draw({ target });
+    expect(answer(html)).toEqual([...answer(draw()), "10,0 % Ziel"]);
+    expect(count(html, "target")).toBe(1);
+    expect(rows(html)).toEqual(rows(draw()));
+    // The scale already holds it, so nothing of the course moves.
+    const paths = (one: string) => one.match(/ d="[^"]+"/g);
+    expect(paths(html)).toEqual(paths(draw()));
+    expect(paths(draw({ target: { ...target, value: 0.2 } }))).not.toEqual(paths(draw()));
+  });
+
+  it("is hidden with the others, left out where it is no rate, and with no course", () => {
+    const masked = draw({ target, masked: true });
+    expect(plain(masked)).not.toContain("10,0 %");
+    expect(answer(masked).at(-1)).toContain("Ausgeblendet Ziel");
+    expect(draw({ target: { value: 9, label: "Ziel" } })).toBe(draw());
+    expect(count(draw({ target, data: sparse }), "target")).toBe(0);
+    expect(plain(draw({ target, data: shop.slice(0, 1) }))).toBe(
+      "8,1 %Noch nichts zum Vergleichen",
+    );
+  });
+});
+
 describe("the table behind a rate", () => {
   it("says of every stretch its share, what it means and what it was counted on", () => {
     const [head, first, , , fourth] = rows(draw({ markers: events }));
@@ -95,12 +117,53 @@ describe("the table behind a rate", () => {
     expect(fourth!.slice(1, 4)).toEqual(["10,6 %", "klar höher", "96 von 905 Besuchen"]);
   });
 
+  it("keeps a stretch that is only set off out of what happened", () => {
+    const period = {
+      at: "2026-02-20",
+      until: "2026-04-05",
+      label: "Zeitraum der Rechnung",
+      href: "#rechnung",
+      flag: false,
+    };
+    const alone = rows(draw({ markers: [period] }));
+    expect(alone[0]!.slice(4)).toEqual(["Weitere Angaben"]);
+    expect(alone.slice(1, 5).map((row) => row[4])).toEqual([
+      "",
+      "Zeitraum der Rechnung",
+      "Zeitraum der Rechnung",
+      "",
+    ]);
+    // Its link is in the table still, where Enter on the stretch finds it.
+    expect(draw({ markers: [period] })).toContain('href="#rechnung"');
+
+    const among = rows(draw({ markers: [period, { at: "2026-02-25", label: "Interview" }] }));
+    expect(among[0]!.slice(4)).toEqual(["Weitere Angaben", "Ereignisse"]);
+    expect(among[2]!.slice(4)).toEqual(["Zeitraum der Rechnung", "Interview"]);
+    expect(among[3]!.slice(4)).toEqual(["Zeitraum der Rechnung", ""]);
+  });
+
   it("keeps nought, not known, too few and still being counted apart", () => {
     const table = rows(draw({ data: holes, incomplete: true }));
     expect(table[2]!.slice(1)).toEqual(["–", "nicht bekannt", "–"]);
     expect(table[5]!.slice(1)).toEqual(["22,2 %", "zu wenige gezählt", "2 von 9 Besuchen"]);
     expect(table[8]!.slice(1)).toEqual(["0 %", "klar niedriger", "0 von 164 Besuchen"]);
     expect(table[12]![0]).toBe("23. Nov. – 20. Dez. 2026, läuft noch");
+  });
+
+  it("words counts that are no share as such, and as a share with nothing said", () => {
+    const wheels = { data: repairs, of: "Rädern", share: false };
+    const [head, first, , , , fifth] = rows(draw(wheels));
+    expect(head).toEqual(["Zeitraum", "Quote", "Gegenüber üblich", "Gezählt"]);
+    expect(first!.slice(1)).toEqual(["109,3 %", "im Rahmen des Zufalls", "129 bei 118 Rädern"]);
+    expect(fifth!.slice(1)).toEqual(["167,1 %", "klar höher", "234 bei 140 Rädern"]);
+    const english = rows(
+      draw({ ...wheels, of: "bicycles" }, (node) => (
+        <LocaleProvider locale="en">{node}</LocaleProvider>
+      )),
+    );
+    expect([english[0]![1], english[1]![3]]).toEqual(["Rate", "129 for 118 bicycles"]);
+    expect(rows(draw({ ...wheels, words: { per: "auf", rate: "Je Rad" } }))[0]![1]).toBe("Je Rad");
+    expect(rows(draw({ ...wheels, words: { per: "auf" } }))[1]![3]).toBe("129 auf 118 Rädern");
   });
 
   it("names whole months by their name", () => {
@@ -125,6 +188,18 @@ describe("a masked rate", () => {
       expect(count(html, "mark")).toBe(count(draw(), "mark"));
     }
   });
+
+  it("gives a row of glyphs the room it takes, which is more than a figure's", () => {
+    const figures = (masked: boolean) =>
+      [
+        ...draw({ data: parcels, usual: parcelsBefore, masked }).matchAll(
+          /data-slot="rate-chart-figure" class="([^"]*)"/g,
+        ),
+      ].map(([, classes]) => /@min-\[\d+px\]/.exec(classes!)?.[0]);
+    // The two lowest weeks are two apart: on a phone there is room for both, or for one hidden.
+    expect(figures(false)).toEqual([undefined, undefined]);
+    expect(figures(true)).toEqual([undefined, "@min-[288px]"]);
+  });
 });
 
 describe("a rate with little to say", () => {
@@ -139,12 +214,44 @@ describe("a rate with little to say", () => {
     ]);
   });
 
+  it("says that there is too little to judge in place of a course of empty rings", () => {
+    const html = draw({ data: sparse, incomplete: true, markers: events });
+    expect(
+      plain(/data-slot="rate-chart-few".*?<\/div>/.exec(html)![0].replace(/^[^>]*>/, "")),
+    ).toBe("Zu wenige für eine Aussage5 von 84 Besuchen");
+    for (const slot of ["mark", "usual", "chance", "answer"]) expect(count(html, slot)).toBe(0);
+    expect(html).toContain("--chart-height:96px");
+    expect(draw({ data: sparse, height: 80 })).toContain("--chart-height:80px");
+    // What was counted in each is in the table, and still running is said there.
+    expect(rows(html)).toHaveLength(7);
+    expect(rows(html)[1]!.slice(1, 4)).toEqual(["7,1 %", "zu wenige gezählt", "1 von 14 Besuchen"]);
+    // One that says something is a course again, with the others as rings in it.
+    const course = draw({ data: [...sparse, { from: "2026-11-23", part: 30, whole: 310 }] });
+    expect(count(course, "few")).toBe(0);
+    expect(count(course, "usual")).toBe(1);
+  });
+
+  it("names a usual that was counted on too few beside them, and hides what is masked", () => {
+    const few = { usual: { part: 2, whole: 19 }, words: { usual: "im Vorjahr" } };
+    expect(plain(draw(few))).toContain(
+      "Zu wenige für eine Aussage674 von 8.603 Besuchen2 von 19 im Vorjahr",
+    );
+    const masked = plain(draw({ ...few, masked: true }));
+    expect(masked).toContain("Zu wenige für eine Aussage");
+    expect(masked).not.toMatch(/\d von/);
+    const words = { tooFew: "Noch zu wenige Besuche" };
+    expect(plain(draw({ data: sparse, words }))).toContain("Noch zu wenige Besuche");
+  });
+
   it("says so where nothing was counted", () => {
     const words = "Für diesen Zeitraum gibt es noch keine Werte.";
     expect(plain(draw({ data: [] }))).toBe(words);
     expect(plain(draw({ data: holes.slice(1, 3) }))).toBe(words);
     expect(plain(draw({ data: [{ from: "2026-01-01", part: 0, whole: 0 }] }))).toBe(words);
     expect(plain(draw({ data: [], empty: "Noch keine Bestellung" }))).toBe("Noch keine Bestellung");
+    // As high as the chart, also with a usual that could be held against something.
+    const none = [1, 2].map((month) => ({ from: `2026-0${month}-01`, part: 0, whole: 0 }));
+    expect(draw({ data: none, usual: 0.06, height: 220 })).toContain("--chart-height:220px");
   });
 });
 

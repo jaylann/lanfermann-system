@@ -1,7 +1,7 @@
 "use client";
 
 import { Attachment01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
-import { type CSSProperties, type ReactNode, useId, useRef } from "react";
+import { type ReactNode, use, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { ChipGroup } from "@/components/chip/chip-group";
@@ -27,7 +27,7 @@ import { listItemIcon } from "@/internal/popup";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { choiceOf, type PromptInputOption, usePrompt } from "./prompt-context";
+import { ChipsCounted, choiceOf, type PromptInputOption, usePrompt } from "./prompt-context";
 import { PromptFileInput } from "./prompt-file-input";
 
 /** How far a sheet of the prompt stands from its key: clear of the text's line above it. */
@@ -129,8 +129,8 @@ export function PromptInputMenu({
                     data-slot="prompt-input-menu"
                     data-set={set === 0 ? undefined : ""}
                     className={cn(
-                      "group/add relative w-(--control-md) shrink-0 gap-1 rounded-[calc(var(--field-radius)-4px)] px-0 text-fg-muted hover:text-fg data-popup-open:text-fg",
-                      "@max-[27rem]/prompt:data-set:w-auto @max-[27rem]/prompt:data-set:px-2",
+                      "group/add relative w-(--control-md) shrink-0 gap-1 rounded-[calc(var(--field-radius)-4px)] px-0 text-fg-muted hover:text-fg aria-expanded:text-fg",
+                      "prompt-chips:data-set:w-auto prompt-chips:data-set:px-2 prompt-least:w-auto prompt-least:gap-0.5 prompt-least:px-2 prompt-least:data-set:px-1",
                       className,
                     )}
                   />
@@ -139,15 +139,17 @@ export function PromptInputMenu({
             }
           >
             <span className="sr-only">{label}</span>
+            {/* `aria-expanded` is the menu's alone; `data-popup-open` is also set by the tooltip,
+                which would show the cross over a menu that is shut. */}
             <Icon
               icon={PlusSignIcon}
               size={18}
-              className="transition-[rotate] spring-seat group-data-popup-open/add:rotate-45 motion-reduce:transition-none"
+              className="transition-[rotate] spring-seat group-aria-expanded/add:rotate-45 motion-reduce:transition-none"
             />
             {set === 0 ? null : (
               <span
                 data-slot="prompt-input-menu-count"
-                className="hidden tabular-nums @max-[27rem]/prompt:inline"
+                className="hidden tabular-nums prompt-chips:inline"
               >
                 {set}
               </span>
@@ -207,6 +209,10 @@ const SHORT = 8;
 function ChosenOption({ option }: { option: PromptInputOption }) {
   const { messages } = useLocale();
   const prompt = usePrompt("PromptInputChosen");
+  const counted = use(ChipsCounted);
+  const [open, setOpen] = useState(false);
+  // Its menu would hang from nothing once the chip is in the + key, and open again with the room.
+  if (open && counted) setOpen(false);
   const choice = choiceOf(option);
   if (!choice) return null;
   return (
@@ -214,17 +220,17 @@ function ChosenOption({ option }: { option: PromptInputOption }) {
       data-slot="prompt-input-option"
       data-short={choice.label.length <= SHORT ? "" : undefined}
       className={cn(
-        "flex h-(--control-sm) max-w-40 min-w-0 items-center rounded-sm bg-surface-quiet pr-0.5 text-sm font-medium text-fg-body inset-ring inset-ring-current/15 @max-[40rem]/prompt:pr-0 forced-colors:outline",
+        "flex h-(--control-sm) max-w-40 min-w-0 items-center rounded-sm bg-surface-quiet pr-0.5 text-sm font-medium text-fg-body inset-ring inset-ring-current/15 forced-colors:outline prompt-names:pr-0",
         "transition-[opacity,scale] delay-75 spring-seat in-data-live:starting:scale-90 in-data-live:starting:opacity-0 motion-reduce:in-data-live:starting:scale-100",
       )}
     >
-      <Menu>
+      <Menu open={open} onOpenChange={setOpen}>
         <Tooltip>
           <TooltipTrigger
             render={
               <MenuTrigger
                 disabled={prompt.disabled}
-                className="touch-target relative flex h-full min-w-0 items-center gap-1.5 rounded-[inherit] px-2 outline-offset-2 select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent data-disabled:text-on-disabled data-popup-open:text-fg"
+                className="touch-target relative flex h-full min-w-0 items-center gap-1.5 rounded-[inherit] px-2 outline-offset-2 select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent aria-expanded:text-fg data-disabled:text-on-disabled"
               />
             }
           >
@@ -237,10 +243,7 @@ function ChosenOption({ option }: { option: PromptInputOption }) {
               slot="prompt-input-option-pictures"
               className="text-fg-muted"
             />
-            <span
-              data-slot="prompt-input-option-label"
-              className="truncate @max-[40rem]/prompt:sr-only"
-            >
+            <span data-slot="prompt-input-option-label" className="truncate prompt-names:sr-only">
               {choice.label}
             </span>
           </TooltipTrigger>
@@ -250,6 +253,8 @@ function ChosenOption({ option }: { option: PromptInputOption }) {
           side="top"
           sideOffset={SHEET_OFFSET + 3}
           aria-label={option.label}
+          // Closed because the chip went into the + key, the keyboard goes there too.
+          finalFocus={() => (counted ? document.getElementById(prompt.menuId) : true)}
           className="max-w-80 min-w-56"
         >
           <OptionRows option={option} />
@@ -267,7 +272,7 @@ function ChosenOption({ option }: { option: PromptInputOption }) {
           }
           option.onValueChange(null);
         }}
-        className={cn(chipRemoveKey, "-ml-1 @max-[40rem]/prompt:hidden")}
+        className={cn(chipRemoveKey, "-ml-1 prompt-names:hidden")}
       >
         <CloseGlyph width={8} height={8} />
       </button>
@@ -291,12 +296,22 @@ export function PromptInputChosen({ className }: PromptInputChosenProps) {
     <ChipGroup
       aria-label={messages.promptInput.chosen}
       data-slot="prompt-input-chosen"
-      style={{ "--chosen": set.length } as CSSProperties}
       className={cn(
-        "min-w-[calc(var(--chosen)*5rem)] shrink-[100000] flex-nowrap empty:hidden",
+        // Never narrower than what its chips need: a short one its whole width, a longer one 5rem.
+        "min-w-min shrink-[100000] flex-nowrap empty:hidden",
         "[&_[data-slot=prompt-input-option]]:shrink [&>[data-slot=chip-place]]:min-w-0 [&>[data-slot=chip-place]]:shrink",
         "[&>[data-slot=chip-place]:has([data-short])]:shrink-0",
-        "@max-[40rem]/prompt:min-w-0 @max-[40rem]/prompt:shrink-0 @max-[27rem]/prompt:hidden",
+        // A track from 5rem up to the chip's own width: the place then counts as 5rem in the
+        // group's least width, where a line of text would count whole.
+        "[&>[data-slot=chip-place]:not(:has([data-short]))]:grid [&>[data-slot=chip-place]:not(:has([data-short]))]:min-w-20 [&>[data-slot=chip-place]:not(:has([data-short]))]:grid-cols-[minmax(5rem,max-content)]",
+        "prompt-names:[&>[data-slot=chip-place]:not(:has([data-short]))]:min-w-0 prompt-names:[&>[data-slot=chip-place]:not(:has([data-short]))]:grid-cols-[max-content]",
+        "prompt-names:min-w-0 prompt-names:shrink-0",
+        // Out of the row, but not `display: none`: measuring the row (fit-row.ts) would else
+        // make them come in again each time.
+        "prompt-chips:invisible prompt-chips:absolute prompt-chips:size-0 prompt-chips:overflow-hidden",
+        // While the row is measured, and the price's words are gone, they count as narrow as they
+        // can get: their names are cut before they go.
+        "prompt-fitting:prompt-label:w-min",
         className,
       )}
     >

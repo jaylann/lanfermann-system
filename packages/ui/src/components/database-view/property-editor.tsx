@@ -30,7 +30,7 @@ import { useDatabaseView } from "./database-view-context";
 import { DatabaseViewValue, DatabaseViewValuePending, showsValue } from "./database-view-value";
 import { durationField, readDuration } from "./duration";
 import { type FocusHome, focusHome } from "./focus-home";
-import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
+import { alwaysSet, holdsSeveral, isEmpty, ownBand, starsOf, unknownOf, valuesOf } from "./model";
 import { durationUnit } from "./number-text";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
@@ -173,6 +173,7 @@ export function PropertyEditor({
     property.type === "number"
       ? {
           earlier: property.change ? item.values[property.change.from] : undefined,
+          band: ownBand(property, item),
           bandLook: look.bands,
           layout: spread
             ? ("spread" as const)
@@ -359,9 +360,11 @@ export function PropertyEditor({
                   {choice.label}
                 </MenuRadioItem>
               ))}
-              <MenuRadioItem value={NONE} closeOnClick>
-                <span className="text-fg-muted">{words.noValue}</span>
-              </MenuRadioItem>
+              {!alwaysSet(property) && (
+                <MenuRadioItem value={NONE} closeOnClick>
+                  <span className="text-fg-muted">{words.noValue}</span>
+                </MenuRadioItem>
+              )}
             </MenuRadioGroup>
           )}
         </MenuContent>
@@ -372,6 +375,7 @@ export function PropertyEditor({
   if (property.type === "date") {
     return (
       <DateEditor
+        label={property.label}
         keyProps={keyProps}
         popup={home.popup}
         face={face}
@@ -627,6 +631,7 @@ export function DateSheet({
 }
 
 function DateEditor({
+  label,
   keyProps,
   popup,
   face,
@@ -635,6 +640,7 @@ function DateEditor({
   timeRequired,
   save,
 }: {
+  label: string;
   keyProps: ValueKeyProps;
   popup: FocusHome["popup"];
   face: ReactNode;
@@ -649,7 +655,7 @@ function DateEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent {...popup} align="start" className="w-auto gap-2 p-2">
+      <PopoverContent {...popup} align="start" aria-label={label} className="w-auto gap-2 p-2">
         <DateSheet
           value={value}
           time={time}
@@ -727,7 +733,7 @@ function TextEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent {...popup} align="start" className="w-64 p-2">
+      <PopoverContent {...popup} align="start" aria-label={property.label} className="w-64 p-2">
         <Input
           size="sm"
           aria-label={property.label}

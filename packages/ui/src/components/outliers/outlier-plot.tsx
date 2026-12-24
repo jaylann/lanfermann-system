@@ -26,8 +26,10 @@ import { pct } from "@/internal/chart/row-axis";
 import { usualPaint } from "@/internal/chart/usual";
 import { clickWithKeys } from "@/internal/link-click";
 import { renderAs } from "@/internal/render-as";
+import { placeOf, threadInk, threadPath } from "@/internal/thread";
 import { cn } from "@/lib/cn";
 
+import { OutlierRows } from "./outlier-list";
 import {
   foldOf,
   isJudged,
@@ -50,6 +52,7 @@ import {
   Said,
   Worth,
 } from "./parts";
+import { type OutlierPlotFrom, plotFromClasses } from "./plot-from";
 import {
   GAP,
   isLoose,
@@ -61,6 +64,7 @@ import {
   plotLayout,
   TIERS,
 } from "./plot-layout";
+import { fallOf, type NameThread, TIE } from "./plot-threads";
 import { type OutlierFigures, type OutlierProps, useOutliers } from "./use-outliers";
 
 export type OutlierPlotProps = OutlierProps & {
@@ -69,6 +73,15 @@ export type OutlierPlotProps = OutlierProps & {
    * Where no part differs there is nothing to name, and it is two thirds as high.
    */
   height?: number;
+  /**
+   * From what width of its own on the plot is drawn (`OutlierPlotFrom`): narrower, the figure is an
+   * `OutlierList`, with the rows that differ and the rest folded away as under the plot. Left out, the
+   * plot is there at every width, and a narrow one has its list under it, which says the same names
+   * again. `"@md"` (28rem) leaves a phone the list alone; from `"@2xl"` (42rem) on the names in the
+   * plot have room for their figures, so mostly there is no list under it. It is right in the server's
+   * page, and only what is seen is read out or reached by Tab.
+   */
+  plotFrom?: OutlierPlotFrom;
 };
 
 /** How far from a mark a pointer still means it, in px: a finger covers what it presses. */
@@ -95,10 +108,17 @@ type Lit = { key: string; by: "mouse" | "touch" | "keys" | "row"; entry: number 
  * `Dumbbell`, for one amount per row a `BarList`, for a goal per row a `Bullet`: none of them knows
  * what is only chance.
  *
+ * It is meant for about ten parts and more. A handful has no crowd to stand out from, and says little of
+ * how chance narrows with the size: the plot is right for them too, but an `OutlierList` says it in as
+ * many rows.
+ *
  * The caller says how far chance reaches (`chance`). Among many parts that has to be far, 99 of 100, or
  * some stand out by luck alone: see `OutlierPart`. Pointing at a mark reads its figures. The names are
- * the parts' links and the keyboard's stops; on a phone, and where some have no room beside their disc,
- * a list under the plot has them all. Those that don't differ are folded away under a key.
+ * the parts' links and the keyboard's stops. In a wide plot one that has no room beside its disc stands
+ * over or under it, on a thread. A list under the plot has them all wherever the names say less than
+ * that: on a phone, where one of them has no room at all, and where the part that is worth the most has
+ * none for its rates. It may also stand in the plot's place, on a phone (`plotFrom`). Those that don't
+ * differ are folded away under a key.
  */
 export function OutlierPlot({
   data,
@@ -114,6 +134,7 @@ export function OutlierPlot({
   drawIn = true,
   defaultOpen = false,
   height = 440,
+  plotFrom,
   empty,
   words: wordsProp,
   className,
@@ -146,7 +167,8 @@ export function OutlierPlot({
           }),
     [judged, height, figures],
   );
-  const { shown, folded, hidden } = foldOf(rows, layout ? 0 : MIN_ROWS);
+  const minRows = layout ? 0 : MIN_ROWS;
+  const { shown, folded, hidden } = foldOf(rows, minRows);
   const ink = ({ stand }: Outside) => usualPaint(stand, better, colors).ink;
 
   // Made here and not where they stand, so that pointing at a mark draws none of the rows again.
@@ -188,7 +210,15 @@ export function OutlierPlot({
       className={className}
       {...props}
     >
-      <Lighting layout={layout}>
+      {plotFrom && (
+        <div className={plotFromClasses[plotFrom].list}>
+          <OutlierRows
+            {...{ label, figures, colors, better, drawIn, minRows, open }}
+            onOpenChange={setOpen}
+          />
+        </div>
+      )}
+      <Lighting layout={layout} className={plotFrom && plotFromClasses[plotFrom].plot}>
         {(lighting) => (
           <>
             {layout && (
@@ -262,9 +292,11 @@ const AREA = "outlier-plot-area";
  */
 function Lighting({
   layout,
+  className,
   children,
 }: {
   layout: PlotLayout | null;
+  className?: string;
   children: (lighting: Lighting) => ReactNode;
 }) {
   const area = useRef<HTMLDivElement>(null);
@@ -352,6 +384,7 @@ function Lighting({
 
   return (
     <div
+      className={className}
       onPointerOver={(event) => {
         const row = partOn(event.target);
         if (event.pointerType !== "mouse" || (row && isInArea(row))) return;
@@ -406,7 +439,7 @@ const PLOT_WIDTH = "(100cqw - var(--left) - var(--right))";
  * The most lines a name takes in the plot. What is clamped is cut at its box as well, which is as
  * wide as its letters are said to be, and some reach past that: so the box is a little wider.
  */
-const CLAMPED = "-mx-0.5 line-clamp-3 px-0.5 wrap-break-word";
+const CLAMPED = "-mx-0.5 line-clamp-3 px-0.5 wrap-anywhere";
 /**
  * One that is cut starts at the left on either side of the plot: a browser hangs the three dots behind
  * the last line, and out of the box where that line ends at its edge.
@@ -532,6 +565,7 @@ function Plot({
           <PlotReadout
             key={read.entry}
             mark={found}
+            tiers={tiers}
             first={found.key === discs[0]?.key}
             figures={figures}
           />
@@ -650,22 +684,47 @@ const Mark = memo(function Mark({
   );
 });
 
-/** Where a label stands: beside its disc, as wide as there is room up to the figure's edge. */
-function labelStyle({ key, x, y, size, held }: PlotDisc, layout: PlotLayout) {
+/**
+ * Where a label stands: beside its disc or, on a thread, over or under it, at the whole px the thread is
+ * drawn at. As wide as there is room up to the figure's edge.
+ */
+function labelStyle({ key, x, y, size, held }: PlotDisc, layout: PlotLayout, thread?: NameThread) {
   const { tiers } = layout;
   const more = held.stand === "more";
-  const beside = rem(size / 2 + GAP);
-  const beyond = pct(more ? 1 - x : x);
+  const [from, beyond] = more ? [x, 1 - x] : [1 - x, x];
+  const begins = rem(thread ? thread.lean - TIE : size / 2 + GAP);
   return {
     ...tiered("y", (tier) => {
       const label = tiers[tier]!.labels.get(key);
       return label && rem(label.y);
     }),
     ...shownIn((tier) => tiers[tier]!.labels.has(key)),
-    [more ? "left" : "right"]: `calc(${pct(more ? x : 1 - x)} + ${beside})`,
-    maxWidth: `calc(${beyond} + var(${more ? "--right" : "--left"}) - ${beside})`,
+    [more ? "left" : "right"]: `calc(${thread ? placeOf(from) : pct(from)} + ${begins})`,
+    maxWidth: `calc(${pct(beyond)} + var(${more ? "--right" : "--left"}) - ${begins})`,
     ...arrival(y, layout, 80),
   } as CSSProperties;
+}
+
+/** The thread of a label that stands off its disc, from the edge of the one to that of the other. */
+function LabelThread({ thread, more }: { thread: NameThread; more: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      // 16 units are 1rem. Down it is drawn from the words' edge, where it ends.
+      viewBox="0 0 16 16"
+      fill="none"
+      className={cn(
+        "pointer-events-none absolute size-4 overflow-visible",
+        thread.up ? "top-full" : "top-0",
+        more ? "left-0" : "right-0 -scale-x-100",
+      )}
+    >
+      <path
+        d={threadPath(TIE - thread.lean + 0.5, TIE + 0.5, fallOf(thread, -thread.length))}
+        className={threadInk}
+      />
+    </svg>
+  );
 }
 
 const LABEL = "outlier-tier absolute top-(--y) w-max -translate-y-1/2 [visibility:var(--shown)]";
@@ -714,15 +773,24 @@ const ShortNames = memo(function ShortNames({
   );
 });
 
-/** Whether every part outside has room for its name, and with all it says. */
+/**
+ * Whether the names in the plot say all of it: every part outside has one, and the first one, which is
+ * worth the most, has its rates as well. Written like the others it has none, and they would be read
+ * only by pointing at it.
+ */
 const namesAll = ({ discs, tiers }: PlotLayout, tier: number) =>
-  TIERS[tier]!.large && tiers[tier]!.labels.size === discs.length;
+  TIERS[tier]!.large &&
+  discs.every(({ key }, at) => {
+    const label = tiers[tier]!.labels.get(key);
+    return label && (at > 0 || label.first);
+  });
 
 /**
  * The names in one of the tiers that have room for what a part is worth beside its name; the first one,
- * which is worth the most, says it large and over its rates. They are the list of who differs, in that
- * order, unless one of them has no room: then the list under the plot is. That may differ from one tier
- * to the next, so each has names of its own.
+ * which is worth the most, says it large and over its rates, where there is room for that. They are the
+ * list of who differs, in that order, unless one of them has no room or the first one none for its
+ * rates: then the list under the plot is. That may differ from one tier to the next, so each has names
+ * of its own.
  */
 const Names = memo(function Names({
   tier,
@@ -733,11 +801,12 @@ const Names = memo(function Names({
 }: Omit<Drawn, "ink"> & { tier: number; label: string; drawIn: boolean }) {
   const { words } = figures;
   const all = namesAll(layout, tier);
-  const items = layout.discs.map((disc, index) => {
+  const items = layout.discs.map((disc) => {
     const { held } = disc;
-    if (!layout.tiers[tier]!.labels.has(disc.key)) return null;
+    const label = layout.tiers[tier]!.labels.get(disc.key);
+    if (!label) return null;
+    const { thread, first } = label;
     const less = held.stand === "less";
-    const first = index === 0;
     const name = (
       <PartBox
         part={held.part}
@@ -785,9 +854,14 @@ const Names = memo(function Names({
     return (
       <li
         key={disc.key}
-        className={cn(LABEL, drawIn && "chart-mark-fade")}
-        style={labelStyle(disc, layout)}
+        className={cn(
+          LABEL,
+          thread && (thread.up ? "-translate-y-full" : "translate-y-0"),
+          drawIn && "chart-mark-fade",
+        )}
+        style={labelStyle(disc, layout, thread)}
       >
+        {thread && <LabelThread thread={thread} more={!less} />}
         {name}
       </li>
     );
@@ -807,11 +881,13 @@ const Names = memo(function Names({
 
 /** The figures of the part that is read, over its mark, or under it at the top of the plot. */
 function PlotReadout({
-  mark: { x, y, size, held },
+  mark: { key, x, y, size, held },
+  tiers,
   first,
   figures: { words, rate, named, worth, count, units, masked, mask, hidden },
 }: {
   mark: PlotDot | PlotDisc;
+  tiers: PlotLayout["tiers"];
   first: boolean;
   figures: OutlierFigures;
 }) {
@@ -829,18 +905,25 @@ function PlotReadout({
     units !== undefined && row("of", units, count(held.part.of), { before: "", after: "" }),
     held.worth !== null && row("worth", words.worth, worth(held.worth), mask),
   ].filter((line) => line !== false);
-  // Clear of the disc and of the name beside it, which may be three lines high.
-  const away = Math.max(size / 2, first ? 36 : 0) + 10;
-  const under = y < 170;
+  // Clear of the disc and of its name: beside it that may be three lines high, on a thread it reaches
+  // further. The one that is read may be the keyboard's, which has to stay in sight.
+  const beside = Math.max(size / 2, first ? 36 : 0) + 10;
+  const down = tiered("y", (tier) => {
+    const label = tiers[tier]!.labels.get(key);
+    const thread = label?.thread;
+    const reach = thread ? Math.abs(label.y - y) + label.high + 10 : beside;
+    const over = y - (thread?.up ? reach : beside);
+    const under = y + (thread?.up ? beside : reach);
+    return over + beside < 170 ? rem(under) : `calc(${rem(over)} - 100%)`;
+  });
   const place = `var(--left) + ${PLOT_WIDTH} * ${share(x)}`;
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute top-0 left-0 z-10 transition-[translate,opacity] spring-settle motion-reduce:transition-opacity starting:opacity-0"
+      className="pointer-events-none absolute top-0 left-0 z-10 transition-[translate,opacity] spring-settle outlier-tier motion-reduce:transition-opacity starting:opacity-0"
       style={{
-        translate: `clamp(0px, calc(${place} - 50%), calc(100cqw - 100%)) ${
-          under ? rem(y + away) : `calc(${rem(y - away)} - 100%)`
-        }`,
+        ...down,
+        translate: `clamp(0px, calc(${place} - 50%), calc(100cqw - 100%)) var(--y)`,
       }}
     >
       <Readout title={named(held.part)} rows={rows} wraps />

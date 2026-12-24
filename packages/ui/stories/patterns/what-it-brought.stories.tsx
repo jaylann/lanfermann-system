@@ -81,7 +81,7 @@ function parts(all: readonly Entry[], colors?: UsualColors, open?: string) {
 }
 
 function Sheet({
-  note = "Jede Kurve zeigt den Verlauf über 21 Tage, der Ring darauf den Tag, an dem es geschah. Ab dem Doppelten sind Kurven verkleinert: Wie viel es war, sagt der Betrag.",
+  note = "Jede Kurve steht für 21 Tage, der Ring darauf für den Tag, an dem es geschah. Nur die Tage, um die es geht, heben sich vom Üblichen ab. Ab dem Doppelten sind Kurven verkleinert: Wie viel es war, sagt der Betrag.",
   when = "2026",
   className,
   children,

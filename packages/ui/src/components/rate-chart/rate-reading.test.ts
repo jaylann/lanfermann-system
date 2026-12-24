@@ -5,14 +5,16 @@ import type { ChartIncomplete } from "@/internal/chart/incomplete";
 import {
   countingFrom,
   courseOf,
+  isLevel,
   MANY,
   openFrom,
   placesOf,
   type RateStretch,
+  reaching,
   runsOf,
   says,
 } from "./rate-reading";
-import { holes, months, shop, weeks } from "./story-data";
+import { busy, holes, months, repairs, shop, weeks } from "./story-data";
 
 const zone = "Europe/Berlin";
 const read = (data: readonly RateStretch[], more = {}) => courseOf(data, { zone, ...more });
@@ -46,6 +48,93 @@ describe("a course read from its counts", () => {
       expect(read(shop, { usual }).usual).toBe(own);
     expect(read(shop, { usual: 0 }).usual).toBe(0);
     expect(read(shop, { usual: 1 }).usual).toBe(1);
+  });
+
+  it("takes a usual that was counted as well, with a wider ground", () => {
+    const usual = { part: 146, whole: 1860 };
+    const [exact, counted] = [read(shop, { usual: 146 / 1860 }), read(shop, { usual })];
+    expect(counted.usual).toBe(exact.usual);
+    counted.stretches.forEach(({ room }, index) => {
+      const { low, high } = exact.stretches[index]!.room!;
+      expect(room!.low).toBeLessThan(low);
+      expect(room!.high).toBeGreaterThan(high);
+    });
+    const clear = ({ stretches }: typeof exact) =>
+      stretches.flatMap(({ index, verdict }) => (verdict === "within" ? [] : [index]));
+    // 73 of 1.180 lay a hair past chance beside an exact usual: beside a counted one it is chance.
+    expect(clear(exact)).toEqual([1, 3, 5, 8]);
+    expect(clear(counted)).toEqual([1, 3, 5]);
+    // Few that were counted before say little, and none nothing.
+    expect(clear(read(shop, { usual: { part: 1, whole: 12 } }))).toEqual(shop.map((_, at) => at));
+    expect(read(shop, { usual: { part: 1, whole: 12 } }).stretches[0]!.verdict).toBe("few");
+    for (const none of [
+      { part: 0, whole: 0 },
+      { part: Number.NaN, whole: 8 },
+    ])
+      expect(read(shop, { usual: none }).usual).toBe(read(shop).usual);
+  });
+
+  it("takes counts that are no share, over 100 % as well", () => {
+    const { usual, share, stretches, domain } = read(repairs, { share: false });
+    expect(share).toBe(false);
+    expect(usual).toBeGreaterThan(1);
+    expect(domain[1]).toBeGreaterThan(1.5);
+    expect(stretches.map(({ verdict }) => verdict)).toEqual([
+      ...["within", "within", "within", "within", "above", "above"],
+      ...["within", "within", "below", "below"],
+    ]);
+    // Below 100 % as well: the same counts have more room than a share has.
+    const [asShare, asCounts] = [read(busy), read(busy, { share: false })];
+    asCounts.stretches.forEach(({ room }, index) => {
+      expect(room!.high - room!.low).toBeGreaterThan(
+        asShare.stretches[index]!.room!.high - asShare.stretches[index]!.room!.low,
+      );
+    });
+    // The usual may be over it, too, by itself or counted.
+    expect(read(repairs, { share: false, usual: 1.5 }).usual).toBe(1.5);
+    expect(read(shop, { usual: 1.5 }).usual).toBe(read(shop).usual);
+    const counted = { usual: { part: 9, whole: 8 } };
+    expect(read(repairs, { share: false, ...counted }).usual).toBe(1.125);
+    expect(read(shop, counted).usual).toBe(read(shop).usual);
+  });
+
+  it("draws no wider room for too few than it would of its own", () => {
+    const three = { from: "2026-12-21", part: 0, whole: 3, unusual: true };
+    const { stretches, domain } = read([...shop, three]);
+    expect(stretches.at(-1)).toMatchObject({ verdict: "below", share: 0 });
+    // Of three visits chance would allow half of them, and the others would lie flat under that.
+    expect(domain[1]).toBeLessThan(0.2);
+  });
+
+  it("leaves the others as they are where one stretch has more than its whole", () => {
+    // One order more than visits in a last week that has just begun turns nothing round.
+    const verdicts = read(shop).stretches.map(({ verdict }) => verdict);
+    const later = read([...shop, { from: "2026-12-21", part: 2, whole: 1 }]);
+    expect(later.share).toBe(true);
+    expect(later.stretches.map(({ verdict }) => verdict)).toEqual([...verdicts, "few"]);
+  });
+
+  it("takes the caller's verdict, and lets the ground give way to it", () => {
+    const told = (index: number, unusual: boolean, data = shop) =>
+      read(data.map((one, at) => (at === index ? { ...one, unusual } : one)));
+    const own = read(shop);
+    // The third is 9.8 %, within chance; the second 13.2 %, beyond it.
+    const [raised, calmed] = [told(2, true).stretches[2]!, told(1, false).stretches[1]!];
+    expect([own.stretches[2]!.verdict, raised.verdict]).toEqual(["within", "above"]);
+    expect(raised.room).toEqual({ low: own.stretches[2]!.room!.low, high: raised.share });
+    expect([own.stretches[1]!.verdict, calmed.verdict]).toEqual(["above", "within"]);
+    expect(calmed.room).toEqual({ low: own.stretches[1]!.room!.low, high: calmed.share });
+    expect(told(11, true).stretches[11]).toMatchObject({ verdict: "below" });
+    expect(told(11, true).stretches[11]!.room!.low).toBe(own.stretches[11]!.share);
+    // One that agrees changes nothing, nor does it for any other.
+    expect(told(1, true)).toMatchObject({
+      domain: own.domain,
+      stretches: own.stretches.map(({ room, verdict }) => ({ room, verdict })),
+    });
+    // Too few stay too few, unless the page says that it is unusual; and nobody knows the unknown.
+    expect(told(4, false, holes).stretches[4]).toMatchObject({ verdict: "few", room: null });
+    expect(told(4, true, holes).stretches[4]!.verdict).toBe("above");
+    expect(told(1, true, holes).stretches[1]!.verdict).toBe("unknown");
   });
 
   it("has no usual with one stretch, unless it is named", () => {
@@ -90,6 +179,29 @@ describe("a course read from its counts", () => {
     ];
     const { usual, domain: around } = read(few);
     expect((around[0] + around[1]) / 2).toBeCloseTo(usual!);
+  });
+});
+
+describe("a level beside the usual", () => {
+  it("widens the scale only where it lies past it", () => {
+    const course = read(shop);
+    const [low, high] = course.domain;
+    expect(reaching(course, 0.1)).toBe(course);
+    expect(reaching(course, undefined)).toBe(course);
+    expect(reaching(course, 0.2).domain).toEqual([low, 0.2]);
+    expect(reaching(course, 0).domain).toEqual([0, high]);
+    expect(reaching(course, 0.2).stretches).toBe(course.stretches);
+  });
+
+  it("is a rate as the course's own are", () => {
+    const [share, counts] = [read(shop), read(repairs, { share: false })];
+    expect([0, 0.3, 1].every((value) => isLevel(value, share))).toBe(true);
+    // 9 is meant as percent: it would draw the course flat.
+    expect([9, -0.1, Number.NaN, Infinity, undefined].some((one) => isLevel(one, share))).toBe(
+      false,
+    );
+    expect(isLevel(1.4, counts)).toBe(true);
+    expect(isLevel(Infinity, counts)).toBe(false);
   });
 });
 

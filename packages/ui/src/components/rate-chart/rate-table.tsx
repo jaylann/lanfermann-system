@@ -2,12 +2,11 @@
 
 import { memo, type RefObject } from "react";
 
-import { MarkerCell } from "@/components/time-series-chart/marker-layer";
+import { MarkerCells, MarkerHeads } from "@/components/time-series-chart/marker-layer";
 import type { KeyedMarker } from "@/internal/chart/group";
 import type { OnMarkerClick } from "@/internal/chart/mark-chip";
-import type { MarkerPlaces } from "@/internal/chart/markers";
+import { hasPeriods, type MarkerPlaces } from "@/internal/chart/markers";
 import { formatNumber } from "@/lib/format";
-import { useLocale } from "@/locale/locale";
 
 import type { RateAnswerWords } from "./rate-answer";
 import { periodOf } from "./rate-days";
@@ -15,7 +14,7 @@ import type { Course } from "./rate-reading";
 
 /** The heads of the table. */
 export type RateTableWords = Record<
-  "period" | "share" | "counted" | "compared" | "markers",
+  "period" | "share" | "rate" | "counted" | "compared" | "details" | "markers",
   string
 >;
 
@@ -25,10 +24,10 @@ export type RateTableWords = Record<
  */
 export const RateTable = memo(function RateTable({
   ref,
-  course: { stretches, clock },
+  course: { stretches, clock, share },
   places,
   label,
-  of,
+  among,
   words,
   write,
   hidden,
@@ -39,7 +38,8 @@ export const RateTable = memo(function RateTable({
   course: Course;
   places: MarkerPlaces<KeyedMarker>;
   label: string;
-  of: string;
+  /** What stands after the first count: „von 1.240 Besuchen“. */
+  among: (whole: number) => string;
   words: RateTableWords & RateAnswerWords;
   write: (share: number) => string;
   /** What stands in the place of each figure where they are masked. */
@@ -47,8 +47,8 @@ export const RateTable = memo(function RateTable({
   locale: string;
   onMarkerClick: OnMarkerClick | undefined;
 }) {
-  const { messages } = useLocale();
-  const marked = places.flags.length + places.spans.length > 0;
+  const marked = places.flags.length > 0;
+  const setOff = hasPeriods(places);
   const count = (value: number) => formatNumber(value, { locale });
   return (
     // Hidden by a box around it: Safari draws a table's caption outside a hidden table.
@@ -58,10 +58,13 @@ export const RateTable = memo(function RateTable({
         <thead>
           <tr>
             <th scope="col">{words.period}</th>
-            <th scope="col">{words.share}</th>
+            <th scope="col">{share ? words.share : words.rate}</th>
             <th scope="col">{words.compared}</th>
             <th scope="col">{words.counted}</th>
-            {marked && <th scope="col">{words.markers}</th>}
+            <MarkerHeads
+              details={setOff ? words.details : undefined}
+              markers={marked ? words.markers : undefined}
+            />
           </tr>
         </thead>
         <tbody>
@@ -74,14 +77,14 @@ export const RateTable = memo(function RateTable({
               <td>{one.share === null ? "–" : (hidden ?? write(one.share))}</td>
               <td>{words[one.verdict]}</td>
               <td>
-                {one.whole === null
-                  ? "–"
-                  : (hidden ??
-                    `${count(one.part!)} ${messages.charts.of} ${count(one.whole)} ${of}`)}
+                {one.whole === null ? "–" : (hidden ?? `${count(one.part!)} ${among(one.whole)}`)}
               </td>
-              {marked && (
-                <MarkerCell markers={places.at(one.index)} onMarkerClick={onMarkerClick} />
-              )}
+              <MarkerCells
+                details={setOff}
+                happened={marked}
+                markers={places.at(one.index)}
+                onMarkerClick={onMarkerClick}
+              />
             </tr>
           ))}
         </tbody>

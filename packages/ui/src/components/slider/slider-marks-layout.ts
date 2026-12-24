@@ -18,6 +18,7 @@
  * Pure and server-safe. All in px at a root font size of 16px, from the left end of the scale.
  */
 import { textWidth, wrapped } from "@/internal/text-width";
+import { LEAN } from "@/internal/thread";
 
 /**
  * The narrowest scale of each tier; `slider-marks` in `slider.css` has the same ones. They are
@@ -86,11 +87,6 @@ const HEAD = 7;
 const GAP = { fan: 2 * REACH, stair: 14 };
 /** The least room between a line of a stair and the thread that passes it. */
 const CLEAR = 5;
-/**
- * A thread leans by 34px at most, or it lies flat; and by 8px at least, or it looks crooked:
- * where less would do, the words stand on their mark and their neighbours give way.
- */
-const LEAN = { most: 34, least: 8 };
 /** A usual width in the first tier, for the discs of its list. */
 const TIGHT = 140;
 /** Words this far beside a straight thread look as if they stood on it. */

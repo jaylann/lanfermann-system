@@ -8,9 +8,11 @@
 import {
   type Confidence,
   type Counted,
+  enoughFor,
   type Room,
   roomOf,
   sideOf,
+  totalOf,
   usualOf,
   type Verdict,
   verdictOf,
@@ -49,7 +51,17 @@ export type RateStretch = {
   part: number | null;
   /** Out of how many: the visits. */
   whole: number | null;
+  /**
+   * Whether it really differs from the usual, where the page judges that by a rule of its own and says
+   * it in its words too: the chart then names the same stretches. Left out, `confidence` tells it. The
+   * ground gives way to the verdict, so let it come from a rule much like that one. One counted on too
+   * few is said to be so all the same, unless this is `true`.
+   */
+  unusual?: boolean;
 };
+
+/** What a course is held against (`usual` of a `RateChart`): a share, or what it was counted on. */
+export type RateUsual = number | { part: number; whole: number };
 
 /** A stretch as it is read. */
 export type Read = {
@@ -89,6 +101,10 @@ export type Course = {
   end: number;
   /** The usual share; null where there is nothing to hold a stretch against. */
   usual: number | null;
+  /** What the usual was counted on, where it was named by its counts. */
+  usualCounts: Exclude<RateUsual, number> | null;
+  /** Whether the counts are a share: each of `part` one of `whole`. */
+  share: boolean;
   /** The shares at the foot and at the head of the plot. */
   domain: [number, number];
 };
@@ -145,18 +161,55 @@ function sameDayOf(next: number, start: number, interval: TimeInterval): number 
   return Date.UTC(unit.getUTCFullYear(), month, Math.min(from.getUTCDate(), days));
 }
 
-/** Whether a number is a share at all. */
-const isShare = (value: number | undefined): value is number =>
-  value !== undefined && value >= 0 && value <= 1;
+/** Whether a number can be a rate at all; one that is a `share` is no more than the whole. */
+const isRate = (value: number | undefined, share: boolean): value is number =>
+  isKnown(value) && value >= 0 && (!share || value <= 1);
+
+/**
+ * The usual a caller names, and how many it was counted on: Infinity for a rate by itself, which is
+ * taken as exact. Null for what is none.
+ */
+function namedUsual(
+  given: RateUsual | undefined,
+  share: boolean,
+): { usual: number; on: number } | null {
+  const [usual, on] =
+    typeof given === "object" ? [given.part / given.whole, given.whole] : [given, Infinity];
+  return isRate(usual, share) && on > 0 ? { usual, on } : null;
+}
+
+/** The verdict on a stretch, which is the page's where it gives one (`unusual`). */
+function judged(told: Verdict, share: number | null, usual: number, own?: boolean): Verdict {
+  if (own === undefined || share === null) return told;
+  if (own && share !== usual) return share > usual ? "above" : "below";
+  return told === "few" ? told : "within";
+}
+
+/**
+ * The room of a stretch, ending at a share it is not to hold and reaching to one it is: its own, where
+ * the verdict is the chart's.
+ */
+function heldTo({ low, high }: Room, share: number, verdict: Verdict): Room {
+  if (verdict === "above") return { low, high: Math.min(high, share) };
+  if (verdict === "below") return { low: Math.max(low, share), high };
+  return { low: Math.min(low, share), high: Math.max(high, share) };
+}
 
 export function courseOf(
   data: readonly RateStretch[],
   {
     usual: given,
+    share: isShare = true,
     confidence,
     interval,
     zone,
-  }: { usual?: number; confidence?: Confidence; interval?: TimeInterval; zone?: string },
+  }: {
+    usual?: RateUsual;
+    share?: boolean;
+    confidence?: Confidence;
+    interval?: TimeInterval;
+    zone?: string;
+  },
 ): Course {
   const values = data.map(({ from }) => from);
   const inferred = chartClock(values, { interval, zone });
@@ -198,28 +251,39 @@ export function courseOf(
   });
   // One stretch by itself is its own usual: nothing to hold it against.
   const compared = known.filter(({ whole }) => whole !== null && whole > 0).length > 1;
-  const usual = isShare(given) ? given : compared ? usualOf(known) : null;
+  const { usual, on } = namedUsual(given, isShare) ?? {
+    usual: compared ? usualOf(known) : null,
+    on: Infinity,
+  };
 
+  const against = { on, share: isShare };
   const read = known.map((one, index): Read => {
     const span = spans[index]!;
     const before = spans[index - 1];
-    const verdict = usual === null ? "few" : verdictOf(one, usual, confidence);
+    const own = data[points[index]!.index]!;
+    const share = one.part === null || !one.whole ? null : one.part / one.whole;
+    const told = usual === null ? "few" : verdictOf(one, usual, confidence, against);
+    const verdict = usual === null ? told : judged(told, share, usual, own.unusual);
+    // Of too few that the page calls clear, the widest room the chart would draw of its own: theirs
+    // may be as high as the whole scale, and every other stretch flat beside it.
+    const cases = usual !== null && told === "few" ? enoughFor(usual, isShare) : 0;
+    const room =
+      usual === null || share === null || verdict === "few"
+        ? null
+        : heldTo(roomOf(usual, Math.max(one.whole!, cases), confidence, against), share, verdict);
     const [left, right] = [shareIn(span.start, [start, end]), shareIn(span.end, [start, end])];
     return {
       ...one,
       index,
-      own: data[points[index]!.index]!,
+      own,
       start: span.start,
       last: span.last,
       end: span.end,
       left,
       right,
       x: (left + right) / 2,
-      share: one.part === null || !one.whole ? null : one.part / one.whole,
-      room:
-        usual === null || !one.whole || verdict === "few"
-          ? null
-          : roomOf(usual, one.whole, confidence),
+      share,
+      room,
       verdict,
       open: false,
       // Half a stretch without a word is a hole as one that is not known.
@@ -241,10 +305,24 @@ export function courseOf(
     start,
     end,
     usual,
+    usualCounts: typeof given === "object" && on < Infinity ? given : null,
+    share: isShare,
     // Nothing but the usual: it stands half way up.
     domain: high > low ? [low, high] : [(usual ?? 0) - 1, (usual ?? 0) + 1],
   };
 }
+
+/** Whether a level can stand in the plot of a course: a rate as its own are (`target`). */
+export const isLevel = (value: number | undefined, { share }: Course): value is number =>
+  isRate(value, share);
+
+/** A course whose scale also holds a level the caller draws in it. */
+export const reaching = (course: Course, level: number | undefined): Course => {
+  const [low, high] = course.domain;
+  return level === undefined || (level >= low && level <= high)
+    ? course
+    : { ...course, domain: [Math.min(low, level), Math.max(high, level)] };
+};
 
 /**
  * The first stretch that is still being counted (`incomplete`), Infinity where none is: of a moment
@@ -295,6 +373,15 @@ export function placesOf<M extends ChartMarker>(
 
 /** Whether a stretch has a share that says something. */
 export const says = ({ share, verdict }: Read) => share !== null && verdict !== "few";
+
+/**
+ * What was counted in all stretches together, where none of them holds enough to say anything; null
+ * where one does, or where there is nothing they could be held against.
+ */
+export function tooFewIn({ stretches, usual }: Course): { part: number; whole: number } | null {
+  if (usual === null || stretches.some(says)) return null;
+  return stretches.some(({ share }) => share !== null) ? totalOf(stretches) : null;
+}
 
 /** The side of the usual a stretch clearly stands on; null for any other. */
 export const directionOf = ({ verdict }: Pick<Read, "verdict">): Direction | null =>

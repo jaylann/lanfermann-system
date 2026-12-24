@@ -375,6 +375,21 @@ const charts: [name: string, ink: MarkInk, draw: ReactNode][] = [
     />,
   ],
   [
+    "an ordered SegmentedBar and its legend",
+    "kept",
+    <SegmentedBar
+      key="ordered"
+      label="Verträge nach Ende"
+      size="tall"
+      scale="ordered"
+      data={[
+        { name: "Diesen Monat", value: 21 },
+        { name: "Dieses Jahr", value: 14 },
+        { name: "Später", value: 9 },
+      ]}
+    />,
+  ],
+  [
     "a Heatmap and its scale",
     "kept",
     <Heatmap

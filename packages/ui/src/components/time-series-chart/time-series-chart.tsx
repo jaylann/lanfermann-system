@@ -62,7 +62,13 @@ import {
   stripHeight,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { type ChartMarker, flagLook, placeMarkers, sayMarked } from "@/internal/chart/markers";
+import {
+  type ChartMarker,
+  flagLook,
+  hasPeriods,
+  placeMarkers,
+  sayMarked,
+} from "@/internal/chart/markers";
 import { type Shape, useMorph } from "@/internal/chart/morph";
 import {
   areaPath,
@@ -106,7 +112,8 @@ import {
   FLAG_STRIP,
   followOnlyLink,
   listNotes,
-  MarkerCell,
+  MarkerCells,
+  MarkerHeads,
   MarkerLayer,
   notesAt,
   notesByDay,
@@ -208,8 +215,8 @@ export type TimeSeriesChartActive<Row> = {
   index: number;
   row: Row;
   /**
-   * The markers on it, as the readout lists them: the caller's own objects, in the caller's
-   * order (spans without a flag last), a span on every point it covers. Empty where there are none.
+   * The markers on it: the caller's own objects, in the caller's order (spans without a flag last),
+   * a span on every point it covers. Empty where there are none.
    */
   markers: readonly TimeSeriesChartMarker[];
 };
@@ -433,6 +440,9 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * press again, Escape or a press elsewhere closes it. A mark of one marker opens nothing: it is
    * that marker's link, or its readout has said it all. Where points are chosen (`onPointClick`), the
    * press is the point's.
+   *
+   * A point that stands for a week or a month holds several days. Where such markers are listed each
+   * with its day, they go by the day; within one they keep the order of this list.
    */
   markers?: readonly TimeSeriesChartMarker[];
   /**
@@ -521,7 +531,7 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
    * head of the table's first column (`time`), what the markers are called in the table and
    * when the keyboard reaches them (`markers`), the head of the table's column for your own
-   * lines (`details`), what stands for a value at a moment that has none (`quiet`, for a series
+   * lines and for periods without a flag (`details`), what stands for a value at a moment that has none (`quiet`, for a series
    * that names such moments: „Nichts zu messen“), and what is said of the way to its target (`way`,
    * itself in part). Each one left out is the provider's.
    */
@@ -969,6 +979,7 @@ export function TimeSeriesChart<Row>({
   const withMarkers = !group && places.flags.length + places.spans.length > 0;
   // They stand in a strip (`marks`), or as chips tied to their points.
   const withFlags = withMarkers && places.flags.length > 0;
+  const withPeriods = withMarkers && hasPeriods(places);
   const look = withFlags ? marksLook(markers, marks, marksAt) : undefined;
   const strip = useMemo(
     () => (look ? planStrip(places, { times, xs, clock }, look, locale ?? tag) : undefined),
@@ -1173,7 +1184,11 @@ export function TimeSeriesChart<Row>({
     title: momentAt(index),
     rows: readoutRows(index),
     details: lines && foldDetails(lines[index]!, messages.charts.others),
-    ...listNotes(notesAt(index, places, strip?.dayOf), false, messages.charts.others),
+    ...listNotes(
+      notesAt(index, places, strip?.dayOf, strip?.inOrder),
+      false,
+      messages.charts.others,
+    ),
   });
   const reached = active !== null;
   const widest = useMemo(
@@ -1197,7 +1212,13 @@ export function TimeSeriesChart<Row>({
     const others = messages.charts.others;
     if (mark && mark.length > 1)
       return listNotes(
-        notesByDay(strip ? daysOf(strip, mark) : mark, places, momentAt, strip?.dayOf),
+        notesByDay(
+          strip ? daysOf(strip, mark) : mark,
+          places,
+          momentAt,
+          strip?.dayOf,
+          strip?.inOrder,
+        ),
         above !== undefined,
         others,
       );
@@ -1205,7 +1226,11 @@ export function TimeSeriesChart<Row>({
     if (lit.length === 0) return null;
     return {
       title: momentAt(index),
-      ...listNotes(notesAt(index, places, strip?.dayOf), above !== undefined, others),
+      ...listNotes(
+        notesAt(index, places, strip?.dayOf, strip?.inOrder),
+        above !== undefined,
+        others,
+      ),
     };
   };
   const sentence = (index: number) => {
@@ -2229,6 +2254,7 @@ export function TimeSeriesChart<Row>({
           side={marksAt}
           box={() => plot.current!.getBoundingClientRect()}
           label={words.markers}
+          also={words.details}
           momentAt={momentAt}
           rowsAt={readout ? readoutRows : undefined}
           onMarkerClick={onMarkerClick}
@@ -2254,8 +2280,10 @@ export function TimeSeriesChart<Row>({
                     {label}
                   </th>
                 ))}
-                {details && <th scope="col">{words.details}</th>}
-                {withMarkers && <th scope="col">{words.markers}</th>}
+                <MarkerHeads
+                  details={details || withPeriods ? words.details : undefined}
+                  markers={withFlags ? words.markers : undefined}
+                />
               </tr>
             </thead>
             <tbody>
@@ -2279,10 +2307,13 @@ export function TimeSeriesChart<Row>({
                   {wayColumns?.cells[index]?.map((text, column) => (
                     <td key={column}>{text}</td>
                   ))}
-                  {lines && <td>{sayDetails(lines[index]!)}</td>}
-                  {withMarkers && (
-                    <MarkerCell markers={places.at(index)} onMarkerClick={onMarkerClick} />
-                  )}
+                  <MarkerCells
+                    details={lines !== undefined || withPeriods}
+                    happened={withFlags}
+                    also={lines && sayDetails(lines[index]!)}
+                    markers={places.at(index)}
+                    onMarkerClick={onMarkerClick}
+                  />
                 </tr>
               ))}
             </tbody>

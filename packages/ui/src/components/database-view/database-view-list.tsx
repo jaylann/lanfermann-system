@@ -77,9 +77,9 @@ import {
   titleMostVar,
 } from "./database-view-column-resize";
 import {
-  movesBetweenGroups,
   ordersByHand,
   placeKey,
+  takesMoves,
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
@@ -387,12 +387,19 @@ function RecordRows({
   } = state;
   const pins = scrolls && (pinTitle ?? renderNote !== null);
   const words = useRecordWords();
-  const { tag } = useLocale();
+  const { tag, messages } = useLocale();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
   const grouped = sections.some((section) => section.group !== null);
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
 
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  // Grouped otherwise the groups are others, also where one has the same key („Ohne Angabe“, or a
+  // band two numbers name by its tone): it does not come folded.
+  const [foldedBy, setFoldedBy] = useState(view.groupBy);
+  if (foldedBy !== view.groupBy) {
+    setFoldedBy(view.groupBy);
+    setFolded(new Set());
+  }
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
   const limitOf = (key: string) => limits[key] ?? PAGE;
 
@@ -513,7 +520,10 @@ function RecordRows({
     // In a sorted view (or one without an order of its own) only a step into another group
     // changes anything, and that only where the group's property may change.
     const across = target !== null && target.section !== entry.section;
-    if (!target || (across ? !movesBetweenGroups(groupProperty) : !ordersByHand(view, can))) {
+    if (
+      !target ||
+      (across ? !takesMoves(groupProperty, target.section) : !ordersByHand(view, can))
+    ) {
       announce(words.atEdge);
       return;
     }
@@ -540,7 +550,7 @@ function RecordRows({
         ? words.movedHere(title, place.index + 1, others.length + moving.length)
         : words.moved(
             title,
-            sectionName(to, words),
+            sectionName(to, groupProperty, messages),
             place.index + 1,
             others.length + moving.length,
           ),
@@ -741,10 +751,10 @@ function ListGroup({
   pins,
   defaultOpenHeader,
 }: ListGroupProps) {
-  const { draft, startNew, newLabel, can } = useDatabaseView("DatabaseViewList");
+  const { draft, startNew, newLabel, can, groupProperty } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const name = sectionName(section, words);
+  const name = sectionName(section, groupProperty, messages);
   const ids = section.items.map((item) => item.id);
   const drafting = draft?.section === section.key ? draft : null;
   const more = section.items.length - limit;

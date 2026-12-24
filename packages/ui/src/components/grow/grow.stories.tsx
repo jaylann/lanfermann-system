@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
+import { expect } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Trace, TraceStep, TraceSummary } from "@/components/trace/trace";
@@ -166,4 +167,48 @@ export const Swapped: Story = {
     },
   },
   render: () => <Swap />,
+};
+
+/** Waits in the page unseen, as the content of a sheet does before it opens. */
+function Waiting() {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="flex w-[26rem] max-w-full flex-col items-start gap-4">
+      <Button size="sm" onClick={() => setShown((before) => !before)}>
+        {shown ? "Ausblenden" : "Einblenden"}
+      </Button>
+      <div hidden={!shown}>
+        <Grow data-testid="grow">
+          <p className="text-control text-fg-body">
+            Drei Rechnungen sind offen, zwei davon seit mehr als dreißig Tagen.
+          </p>
+        </Grow>
+      </div>
+    </div>
+  );
+}
+
+/** As a test: a block that was hidden stands at its full height in the frame it is shown. */
+export const ShownAtOnce: Story = {
+  render: () => <Waiting />,
+  play: async ({ canvas, userEvent, step }) => {
+    const grow = canvas.getByTestId("grow");
+    const frames = (count: number) =>
+      new Promise<void>((resolve) => {
+        const next = (left: number) =>
+          left === 0 ? resolve() : requestAnimationFrame(() => next(left - 1));
+        next(count);
+      });
+    for (const time of ["The first time", "And after it was hidden again"]) {
+      await step(time, async () => {
+        await userEvent.click(canvas.getByRole("button", { name: "Einblenden" }));
+        await frames(2);
+        await expect(grow).not.toHaveAttribute("data-moving");
+        await expect(grow.offsetHeight).toBeGreaterThan(15);
+        await userEvent.click(canvas.getByRole("button", { name: "Ausblenden" }));
+        await frames(2);
+        await expect(grow.offsetHeight).toBe(0);
+      });
+    }
+  },
 };

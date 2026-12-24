@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { captionsOf, limitsSentence, narrowPhrases, type Say, widthOf } from "./captions";
+import { textWidth } from "@/internal/text-width";
+
+import {
+  captionsOf,
+  goodUnderName,
+  limitsSentence,
+  narrowPhrases,
+  type Say,
+  STEPS,
+} from "./captions";
 import {
   CLEAR,
   type Columns,
@@ -325,12 +334,14 @@ describe("the words of the limits", () => {
     expect(words(stock, [stock])).toEqual(["19 Mio.", "16 Mio.", "26 Mio.", "29 Mio."]);
   });
 
+  const upTo = (good: number, fair: number) => ({ good: { to: good }, fair: { to: fair } });
+  /** What a row says under its plot, `width` px wide: of good, at the tick, and beside the band. */
+  const said = (limits: Limits, unit: string, list = [limits], width: number = STEPS.at(-1)!) => {
+    const { good, poor, beside } = narrowPhrases(limits, columnsOf(list), say(unit), width);
+    return [good.words, poor, beside?.words];
+  };
+
   it("are as short on a phone as they have to be, a row in one form", () => {
-    const said = (limits: Limits, unit: string, list = [limits]) => {
-      const { good, poor, beside } = narrowPhrases(limits, columnsOf(list), say(unit));
-      return [good.words, poor, beside?.words];
-    };
-    const upTo = (good: number, fair: number) => ({ good: { to: good }, fair: { to: fair } });
     expect(said(upTo(8, 16), " h")).toEqual(["gut bis 8 h", "schlecht über 16 h", undefined]);
     expect(said(more, " %")).toEqual(["gut ab 94 %", "schlecht unter 88 %", undefined]);
     expect(said(upTo(8, 16), " Stunden")).toEqual(["gut bis 8", "schlecht über 16", undefined]);
@@ -343,6 +354,64 @@ describe("the words of the limits", () => {
     const only: Limits = { good: { to: 4 } };
     expect(said(only, " h")).toEqual(["gut bis 4 h", null, undefined]);
     expect(said(only, " h", [less, only])).toEqual(["gut bis 4 h", null, "schlecht über 4 h"]);
+  });
+
+  it("are shorter at a tick before they begin left of it, and keep their unit at good", () => {
+    const at = (width: number, limits: Limits, unit: string) => said(limits, unit, [limits], width);
+    expect(at(330, upTo(8, 16), " Std.")).toEqual([
+      "gut bis 8 Std.",
+      "schlecht über 16 Std.",
+      undefined,
+    ]);
+    expect(at(318, upTo(8, 16), " Std.")).toEqual([
+      "gut bis 8 Std.",
+      "schlecht über 16",
+      undefined,
+    ]);
+    expect(at(318, more, " %")).toEqual(["gut ab 94 %", "schlecht unter 88 %", undefined]);
+    expect(at(280, more, " %")).toEqual(["gut ab 94 %", "schlecht unter 88", undefined]);
+    expect(at(240, more, " %")).toEqual(["gut ab 94 %", "unter 88", undefined]);
+    // Long ones are said short before they lose their zeros, unless they have none to lose.
+    expect(at(300, upTo(24_000_000, 28_000_000), " €")).toEqual([
+      "gut bis 24 Mio.",
+      "über 28 Mio.",
+      undefined,
+    ]);
+    expect(at(300, upTo(24_123_456, 28_123_456), " €")[1]).toBe("über 28123456");
+    // Beside the band there is more room than from the tick on.
+    const only: Limits = { good: { to: 120 } };
+    expect(said(only, " Std.", [less, only], 280)).toEqual([
+      "gut bis 120 Std.",
+      null,
+      "schlecht über 120 Std.",
+    ]);
+  });
+
+  it("stand under a name with „gut“ at its amount, a long one said short", () => {
+    const under = (limits: Limits, unit: string) => goodUnderName(limits, say(unit));
+    expect(under(upTo(8, 16), " Std.")).toBe("gut\u00a0bis 8\u00a0Std.");
+    expect(under(range, " °C")).toBe("gut\u00a019 bis 23\u00a0°C");
+    expect(under(upTo(24_000_000, 28_000_000), " Euro")).toBe("gut\u00a0bis 24\u00a0Mio.");
+  });
+
+  it.each(STEPS)("have the room they are said in on a plot of %i px", (width) => {
+    const columns = columnsOf([less]);
+    const units = ["", " %", " Std.", " km/h", " Kilometer je Stunde"];
+    for (const [good, fair] of [
+      [8, 16],
+      [92.5, 87.5],
+      [480, 420],
+      [2_400_000, 2_800_000],
+    ] as const) {
+      const limits =
+        good < fair ? upTo(good, fair) : { good: { from: good }, fair: { from: fair } };
+      for (const unit of units) {
+        const { good: where, poor } = narrowPhrases(limits, columns, say(unit), width);
+        expect(textWidth(where.words, 12)).toBeLessThanOrEqual(columns.goodTo * width);
+        // Past its tick by a px or two at the most, which is what the room is estimated to.
+        expect(textWidth(poor!, 12)).toBeLessThanOrEqual((1 - columns.fairTo) * width + 1.5);
+      }
+    }
   });
 
   it("say in a list of ranges the bound at each tick, or that a side is open", () => {
@@ -368,6 +437,17 @@ describe("the words of the limits", () => {
       good: { from: 190_000_000, to: 260_000_000 },
       fair: { from: 160_000_000, to: 290_000_000 },
     };
+    // Too long to stand beside each other on the smallest phone.
+    const at = (width: number, limits: Limits) =>
+      narrowPhrases(limits, columnsOf([limits]), say(" €"), width).outer.length;
+    expect([at(240, long), at(STEPS.at(-1)!, long), at(240, range)]).toEqual([0, 2, 2]);
+    // What a function writes is as long in every form, so its limits have to wait for more width.
+    const hours = (amount: number) => `${Math.floor(amount / 60)} h ${amount % 60} min`;
+    const written: Say = { ...say(), full: hours, bare: hours, short: hours };
+    const times: Limits = { good: { from: 90, to: 135 }, fair: { from: 75, to: 165 } };
+    const outerAt = (width: number) =>
+      narrowPhrases(times, columnsOf([times]), written, width).outer.length;
+    expect([outerAt(260), outerAt(300), outerAt(372)]).toEqual([0, 0, 2]);
     expect(said(long, " €")).toEqual([
       "gut 190 Mio. bis 260 Mio.",
       [
@@ -396,7 +476,7 @@ describe("the words of the limits", () => {
     const columns = columnsOf([range]);
     const room = (columns.fairTo - columns.goodTo) * columns.least;
     for (const { words: said, hasTick } of captionsOf(range, columns, say(" °C"))) {
-      if (!hasTick) expect(widthOf(said!)).toBeLessThan(room - 6);
+      if (!hasTick) expect(textWidth(said!, 12)).toBeLessThan(room - 6);
     }
   });
 

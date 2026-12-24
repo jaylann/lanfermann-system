@@ -18,6 +18,7 @@ import {
   hasFlag,
   markerPaint,
   type MarkerPlaces,
+  periodsIn,
   spokenOf,
 } from "@/internal/chart/markers";
 import type { ReadoutContent, ReadoutNote } from "@/internal/chart/readout";
@@ -78,17 +79,23 @@ export function listNotes(
 /** When a marker was, where that is not the whole of the point at `index` (`MarkStrip.dayOf`). */
 type DayOf = (marker: KeyedMarker, index: number) => string | undefined;
 
+/** The order of a point's markers where each says its day (`MarkStrip.inOrder`). */
+type InOrder = (markers: readonly KeyedMarker[]) => readonly KeyedMarker[];
+
+const asGiven: InOrder = (markers) => markers;
+
 /** What a mark of several days says: each day, and under it what happened on it. */
 export const notesByDay = (
   days: readonly number[],
   places: MarkerPlaces<KeyedMarker>,
   momentAt: (index: number) => string,
   dayOf?: DayOf,
+  inOrder = asGiven,
 ): ReadoutNote[] =>
   places.flags
     .filter(({ index }) => days.includes(index))
     .flatMap(({ index, markers }) =>
-      markers.map((marker) => ({
+      inOrder(markers).map((marker) => ({
         ...noteOf(marker),
         heading: momentAt(index),
         when: dayOf?.(marker, index),
@@ -100,27 +107,75 @@ export function notesAt(
   index: number,
   places: MarkerPlaces<KeyedMarker>,
   dayOf?: DayOf,
+  inOrder = asGiven,
 ): ReadoutNote[] {
   const own = places.flags.find((flag) => flag.index === index)?.markers ?? [];
-  return [...own, ...places.at(index).filter((marker) => !own.includes(marker))].map((marker) => ({
+  const over = places.at(index).filter((marker) => !own.includes(marker));
+  return [...inOrder(own), ...inOrder(over)].map((marker) => ({
     ...noteOf(marker),
     when: dayOf?.(marker, index),
   }));
 }
 
-/** The markers of a point in the table, each one's link with it. */
-export function MarkerCell({
+/** The heads over `MarkerCells`, each where the table has that column. */
+export function MarkerHeads({
+  details,
+  markers,
+}: {
+  details: string | undefined;
+  markers: string | undefined;
+}) {
+  return (
+    <>
+      {details !== undefined && <th scope="col">{details}</th>}
+      {markers !== undefined && <th scope="col">{markers}</th>}
+    </>
+  );
+}
+
+/**
+ * The markers of a point in the table: the periods without a flag with what else there is to say of it
+ * (`also`), and what happened in a column of its own, each where the table has that column.
+ */
+export function MarkerCells({
+  details,
+  happened,
+  also,
   markers,
   onMarkerClick,
 }: {
+  details: boolean;
+  happened: boolean;
+  also?: string;
+  markers: readonly KeyedMarker[];
+  onMarkerClick: OnMarkerClick | undefined;
+}) {
+  return (
+    <>
+      {details && (
+        <MarkerCell also={also} markers={periodsIn(markers)} onMarkerClick={onMarkerClick} />
+      )}
+      {happened && <MarkerCell markers={markers.filter(hasFlag)} onMarkerClick={onMarkerClick} />}
+    </>
+  );
+}
+
+/** Some of them, each one's link with it. */
+function MarkerCell({
+  also = "",
+  markers,
+  onMarkerClick,
+}: {
+  also?: string;
   markers: readonly KeyedMarker[];
   onMarkerClick: OnMarkerClick | undefined;
 }) {
   return (
     <td>
+      {also}
       {markers.map((marker, order) => (
         <span key={marker.key}>
-          {order > 0 && ", "}
+          {(order > 0 || also !== "") && ", "}
           {marker.href ? (
             // Out of the tab order, as the table is unseen: the keyboard reaches it with Enter
             // on the plot, a screen reader in the table.

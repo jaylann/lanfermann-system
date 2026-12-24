@@ -299,8 +299,12 @@ const german = {
       counting: "läuft noch",
       /** Under the one share there is, with nothing beside it to compare it with. */
       alone: "Noch nichts zum Vergleichen",
+      /** Between the two counts where they are no share (`share={false}`): „46 bei 38 Rädern“. */
+      per: "bei",
       period: "Zeitraum",
       share: "Anteil",
+      /** The head of the same column where they are no share. */
+      rate: "Quote",
       counted: "Gezählt",
       compared: "Gegenüber üblich",
     },
@@ -711,6 +715,15 @@ const german = {
     chipsHint: (count: number) =>
       `${count} ausgewählt. Am Anfang des Felds führt die Pfeiltaste nach links zu den gewählten Einträgen.`,
   },
+  select: {
+    /** The name of the search in the sheet of a `Select search`, for assistive tech. */
+    search: "Liste durchsuchen",
+    /** In that search while nothing is typed. */
+    searchPlaceholder: "Suchen",
+    empty: "Nichts gefunden.",
+    /** The name of the list under or over that search, for assistive tech. */
+    list: "Auswahl",
+  },
   codeBlock: {
     wrap: "Zeilen umbrechen",
     download: "Herunterladen",
@@ -799,6 +812,12 @@ const german = {
      * search finds a rating by these words.
      */
     stars: (count: number) => (count === 1 ? "1 Stern" : `${count} Sterne`),
+    /**
+     * The numbers in no band, in the filter and as a group's name, beside the bands' own words. The
+     * second where the property has no bands, only words for the numbers nobody knows.
+     */
+    noBand: "Andere Werte",
+    known: "Mit Wert",
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
     /** Said before the title of a record that has not been seen yet. */
@@ -1172,10 +1191,14 @@ const german = {
     default: "Standard:",
   },
   bands: {
-    /** What a band's tone means where the page gave it no word, for assistive tech. */
+    /**
+     * What a band's tone means where the page gave it no word: for assistive tech, and in the
+     * filter and the groups of a `DatabaseView`.
+     */
     success: "Gut",
     warning: "Mittel",
     danger: "Schlecht",
+    neutral: "Neutral",
   },
   rating: {
     /** What a row of stars says to assistive tech; `value` is written in the page's language. */
@@ -1223,6 +1246,14 @@ const german = {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
     none: "n/a",
     notMeasured: "Nicht gemessen",
+    /**
+     * After the score and its band, for assistive tech, how it moved against the earlier one:
+     * „74, Mittel, um 5 Punkte gestiegen“. `points` is written without its sign.
+     */
+    change: (trend: "up" | "down" | "flat", points: string, single: boolean): string =>
+      trend === "flat"
+        ? "unverändert"
+        : `um ${points} ${single ? "Punkt" : "Punkte"} ${trend === "up" ? "gestiegen" : "gesunken"}`,
   },
   masked: {
     /** What assistive tech hears in the place of a value that is masked (a privacy mode). */
@@ -1588,8 +1619,10 @@ export const en: Messages = {
       unknown: "not known",
       counting: "still counting",
       alone: "Nothing to compare with yet",
+      per: "for",
       period: "Period",
       share: "Share",
+      rate: "Rate",
       counted: "Counted",
       compared: "Against the usual",
     },
@@ -1893,6 +1926,12 @@ export const en: Messages = {
     chipsHint: (count) =>
       `${count} selected. At the start of the field, the left arrow key leads to the chosen entries.`,
   },
+  select: {
+    search: "Search the list",
+    searchPlaceholder: "Search",
+    empty: "Nothing found.",
+    list: "Options",
+  },
   codeBlock: {
     wrap: "Wrap lines",
     download: "Download",
@@ -1958,6 +1997,8 @@ export const en: Messages = {
     untitled: "Untitled",
     noValue: "Not set",
     stars: (count) => (count === 1 ? "1 star" : `${count} stars`),
+    noBand: "Other values",
+    known: "With a value",
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
     unread: "Unread",
@@ -2244,6 +2285,7 @@ export const en: Messages = {
     success: "Good",
     warning: "Fair",
     danger: "Poor",
+    neutral: "Neutral",
   },
   rating: {
     given: (value, max) => `${value} out of ${max} ${max === 1 ? "star" : "stars"}`,
@@ -2274,6 +2316,8 @@ export const en: Messages = {
   scoreRing: {
     none: "n/a",
     notMeasured: "Not measured",
+    change: (trend, points, single) =>
+      trend === "flat" ? "unchanged" : `${trend} ${points} ${single ? "point" : "points"}`,
   },
   masked: {
     hidden: "Hidden",

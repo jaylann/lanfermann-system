@@ -4,7 +4,7 @@ import type { GroupReading, KeyedMarker } from "@/internal/chart/group";
 import type { ChartMarker, MarkerPlaces } from "@/internal/chart/markers";
 import type { ReadoutRow } from "@/internal/chart/readout";
 
-import { MarkerCell } from "./marker-layer";
+import { MarkerCells, MarkerHeads } from "./marker-layer";
 
 /** What a chart of a group says, with the chart's id. */
 export type ChartReading = GroupReading & { id: string };
@@ -31,6 +31,7 @@ export const GroupTable = memo(function GroupTable({
   ref,
   label,
   time,
+  detailsHead,
   markersHead,
   moments,
   charts,
@@ -39,8 +40,12 @@ export const GroupTable = memo(function GroupTable({
 }: {
   ref: RefObject<HTMLTableElement | null>;
   label: string;
-  /** The heads of the first and the last column; without the last the group has no markers. */
+  /**
+   * The heads of the first and the last columns; without `detailsHead` it has no period without a flag,
+   * without `markersHead` nothing that happened.
+   */
   time: string;
+  detailsHead: string | undefined;
   markersHead: string | undefined;
   /** Each moment written out, with its year. */
   moments: readonly string[];
@@ -62,7 +67,7 @@ export const GroupTable = memo(function GroupTable({
                 </th>
               )),
             )}
-            {markersHead && <th scope="col">{markersHead}</th>}
+            <MarkerHeads details={detailsHead} markers={markersHead} />
           </tr>
         </thead>
         <tbody>
@@ -75,9 +80,12 @@ export const GroupTable = memo(function GroupTable({
                   {row.usual && ` (${row.usual})`}
                 </td>
               ))}
-              {markersHead && (
-                <MarkerCell markers={places?.at(index) ?? []} onMarkerClick={onMarkerClick} />
-              )}
+              <MarkerCells
+                details={detailsHead !== undefined}
+                happened={markersHead !== undefined}
+                markers={places?.at(index) ?? []}
+                onMarkerClick={onMarkerClick}
+              />
             </tr>
           ))}
         </tbody>
