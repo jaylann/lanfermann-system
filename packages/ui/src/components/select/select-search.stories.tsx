@@ -5,6 +5,13 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { ButtonGroup } from "@/components/button-group/button-group";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/dialog/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
 import { Input } from "@/components/input/input";
 import {
@@ -535,6 +542,14 @@ export const MarksTheChosenAgain: Story = {
       await userEvent.click(document.querySelector('[data-slot="select-search-clear"]')!);
       await waitFor(() => expect(marked()).toHaveTextContent(/^Kiefer 2$/));
       await expect(inSight(marked())).toBe(true);
+    });
+
+    await step("A space that is left over is no text", async () => {
+      await userEvent.keyboard("u ");
+      await waitFor(() => expect(marked()).not.toHaveTextContent(/^Kiefer 2$/));
+      await userEvent.type(search(), "{Backspace}", { initialSelectionStart: 1 });
+      await expect(search()).toHaveValue(" ");
+      await waitFor(() => expect(marked()).toHaveTextContent(/^Kiefer 2$/));
       await userEvent.keyboard("{Enter}");
       await closed();
       await expect(key).toHaveTextContent("Kiefer 2");
@@ -551,6 +566,125 @@ export const MarksTheChosenAgain: Story = {
       await expect(several).toHaveTextContent("Birke 1, Ulme 2 Lang");
       await userEvent.keyboard("{Escape}");
       await closed();
+    });
+  },
+};
+
+/** As a test: the first match cannot be chosen, so Enter takes the first that can be. */
+export const PassesWhatCannotBeChosen: Story = {
+  render: () =>
+    alone(
+      <Model
+        items={FEW.map((model) => ({ ...model, disabled: model.value === "eiche-4" }))}
+        value="birke"
+      />,
+    ),
+  play: async ({ canvas, userEvent }) => {
+    const key = canvas.getByRole("combobox", { name: "Modell" });
+    await userEvent.click(key);
+    await waitFor(() => expect(search()).toHaveFocus());
+    await userEvent.keyboard("eiche");
+    await waitFor(() => expect(options()).toHaveLength(2));
+    await waitFor(() => expect(marked()).toHaveTextContent("Eiche 4 Lang"));
+    await userEvent.keyboard("{Enter}");
+    await closed();
+    await expect(key).toHaveTextContent("Eiche 4 Lang");
+  },
+};
+
+/**
+ * As a test: the window is made smaller while the sheet is open, as a phone's keyboard does. The
+ * sheet has no room left under its key, so it goes to the other side instead of showing nothing.
+ */
+export const LosesItsRoom: Story = {
+  render: () => <div className="pt-60">{alone(<Model items={MANY} value="Kiefer 2" still />)}</div>,
+  play: async ({ canvas, userEvent }) => {
+    const frame = window.frameElement as HTMLElement | null;
+    // Opened on its own, outside a frame, a page cannot change its window.
+    if (!frame) return;
+    const { height } = frame.style;
+    try {
+      frame.style.height = "760px";
+      await waitFor(() => expect(window.innerHeight).toBe(760));
+      await userEvent.click(canvas.getByRole("combobox", { name: "Modell" }));
+      await waitFor(() => expect(search()).toHaveFocus());
+      const sheet = search().closest<HTMLElement>('[data-slot="select-content"]')!;
+      await expect(sheet).toHaveAttribute("data-side", "bottom");
+      await settled(sheet);
+      frame.style.height = "380px";
+      await waitFor(() => expect(sheet).toHaveAttribute("data-side", "top"));
+      await waitFor(() => expect(list().offsetHeight).toBeGreaterThan(150));
+      await userEvent.keyboard("larche 2");
+      await waitFor(() => expect(options()).toHaveLength(3));
+      await settled(sheet);
+      await expect(sheet).toHaveAttribute("data-side", "top");
+      await expect(inSight(options()[2]!)).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await closed();
+    } finally {
+      frame.style.height = height;
+    }
+  },
+};
+
+/**
+ * As a test, in the form of a dialog: Escape closes the sheet and not the dialog, Enter takes a
+ * row or does nothing and never sends the form, and the form carries the choice, not the search.
+ */
+export const InDialog: Story = {
+  render: function Render() {
+    const [sent, setSent] = useState<string[]>([]);
+    return (
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Neuer Agent</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <form
+              className="flex flex-col items-start gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const names = [...new FormData(event.currentTarget).keys()];
+                const chosen = new FormData(event.currentTarget).get("modell") as string;
+                setSent((before) => [...before, `${names.join(",")}: ${chosen}`]);
+              }}
+            >
+              <Select search name="modell" items={FEW} defaultValue="birke">
+                <SelectTrigger aria-label="Modell" />
+                <SelectContent searchLabel="Modell suchen" />
+              </Select>
+              <Button type="submit">Speichern</Button>
+              <output>{sent.join(" ")}</output>
+            </form>
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+    );
+  },
+  play: async ({ userEvent, step }) => {
+    const key = await screen.findByRole("combobox", { name: "Modell" });
+    const dialog = key.closest<HTMLElement>('[role="dialog"]')!;
+    const sent = () => dialog.querySelector("output")!;
+
+    await step("Enter with nothing found, then Escape", async () => {
+      await userEvent.click(key);
+      await waitFor(() => expect(search()).toHaveFocus());
+      await userEvent.keyboard("Zimt{Enter}");
+      await expect(search()).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await closed();
+      await expect(dialog).toBeVisible();
+      await waitFor(() => expect(key).toHaveFocus());
+    });
+
+    await step("Enter takes a row", async () => {
+      await userEvent.keyboard("kie{Enter}");
+      await closed();
+      await expect(key).toHaveTextContent("Kiefer");
+      await expect(sent()).toBeEmptyDOMElement();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+      await expect(sent()).toHaveTextContent("modell: kiefer");
     });
   },
 };

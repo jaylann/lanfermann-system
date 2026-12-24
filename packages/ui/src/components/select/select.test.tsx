@@ -2,7 +2,7 @@ import { Bread01Icon, Hammer01Icon } from "@hugeicons/core-free-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { Select, type SelectOption, SelectTrigger } from "./select";
+import { Select, SelectContent, type SelectOption, SelectTrigger } from "./select";
 
 /** A logo in its own colours, as a page passes it: no kit symbol. */
 const logo = (name: string) => <svg data-logo={name} width={14} height={14} />;
@@ -129,5 +129,21 @@ describe("Select pictures that are tiles", () => {
     expect(icon.minWidth).toBe("22");
     expect(icon.part.match(/width:22px;height:22px/g)).toHaveLength(1);
     expect(icon.part).toMatch(/<svg[^>]* width="16" height="16"/);
+  });
+});
+
+describe("Select search", () => {
+  it("draws the trigger on the server as without a search, but for what it opens", () => {
+    const draw = (search: boolean) =>
+      renderToStaticMarkup(
+        <Select search={search} items={ENGINES} defaultValue="google">
+          <SelectTrigger aria-label="Suchmaschine" />
+          <SelectContent />
+        </Select>,
+      ).replaceAll(/_R_\w+_/g, "id");
+    expect(draw(true)).toContain('aria-haspopup="dialog"');
+    expect(draw(true).replace('aria-haspopup="dialog"', 'aria-haspopup="listbox"')).toBe(
+      draw(false),
+    );
   });
 });

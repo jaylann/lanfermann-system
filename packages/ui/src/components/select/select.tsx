@@ -151,6 +151,9 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
    *
    * Give the options as `items`, with labels that are text. Where the choice is one field among
    * others in a form, a `Combobox` is typed into directly.
+   *
+   * Settle it before the first render. A select that is given a search later, or loses it, starts
+   * afresh: it closes, and forgets a choice the page does not hold as `value`.
    */
   search?: boolean;
 };

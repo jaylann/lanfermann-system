@@ -18,6 +18,7 @@ import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
 import { fieldText } from "@/internal/field";
 import { CloseGlyph } from "@/internal/glyphs";
+import { pointAt } from "@/internal/point-at";
 import { listScroll } from "@/internal/popup";
 import { cn } from "@/lib/cn";
 import { useLocale, useProvidedTag } from "@/locale/locale";
@@ -36,24 +37,26 @@ import { useLocale, useProvidedTag } from "@/locale/locale";
 type Side = NonNullable<SelectPrimitive.Positioner.Props["side"]>;
 
 type Search = {
-  /** What is typed. */
+  /** What is typed, without the spaces around it: Base UI finds nothing by those either. */
   query: string;
   /** Whether the text went because a row was taken with it (several can be chosen). */
   taken: boolean;
   open: boolean;
-  /** The side the sheet has taken, held until it has faded out. `null` while it has none. */
-  side: Side | null;
-  holdSide: (side: Side) => void;
+  holdSide: (side: Side | null) => void;
 };
 
 /** Set inside a `<Select search>`. */
 const SearchContext = createContext<Search | null>(null);
 
-const useSelectSearch = () => useContext(SearchContext);
+/**
+ * The side the sheet has taken, held until it has faded out; `null` while it has none. On its
+ * own, so that the sheet's rows are not drawn again with every letter.
+ */
+const HeldSideContext = createContext<Side | null>(null);
 
 type OpenWith = (trigger: HTMLElement, letter: string) => void;
 
-/** On its own, so that the trigger and the rows are not drawn again with every letter. */
+/** On its own for the same reason: the trigger and every row read it. */
 const OpenWithContext = createContext<OpenWith | null>(null);
 
 /** Whether the select is one that is searched, for a part that needs no more than that. */
@@ -73,47 +76,47 @@ export function SelectSearchRoot<Value, Multiple extends boolean | undefined = f
   const [taken, setTaken] = useState(false);
   const [ownOpen, setOwnOpen] = useState(props.defaultOpen ?? false);
   const open = props.open ?? ownOpen;
-  const [side, holdSide] = useState<Side | null>(null);
+  const [heldSide, holdSide] = useState<Side | null>(null);
   const letter = useRef("");
   // Through a press of the trigger, as Enter on it is one: Base UI opens the sheet itself, and
   // a caller who holds `open` or refuses it is asked as always.
-  const openWith = useCallback<OpenWith>((trigger, typed) => {
-    letter.current = typed;
+  const openWith = useCallback<OpenWith>((trigger, pressed) => {
+    letter.current = pressed;
     trigger.click();
     letter.current = "";
   }, []);
-  const search = useMemo(
-    () => ({ query, taken, open, side, holdSide }),
-    [query, taken, open, side],
-  );
+  const typed = query.trim();
+  const search = useMemo(() => ({ query: typed, taken, open, holdSide }), [typed, taken, open]);
   return (
     <OpenWithContext value={openWith}>
       <SearchContext value={search}>
-        <SelectPrimitive.FilterProvider
-          // A row is always marked, also once the pointer has left the list, so Enter always
-          // has something to take.
-          autoHighlight="always"
-          filter={contains}
-          value={query}
-          onValueChange={(next, event) => {
-            setQuery(next);
-            setTaken(event.isItemPress === true);
-          }}
-        >
-          <SelectPrimitive.Root
-            {...props}
-            onOpenChange={(next, event) => {
-              onOpenChange?.(next, event);
-              if (event.isCanceled) return;
-              setOwnOpen(next);
-              if (next) setQuery(letter.current);
+        <HeldSideContext value={heldSide}>
+          <SelectPrimitive.FilterProvider
+            // A row is always marked, also once the pointer has left the list, so Enter always
+            // has something to take.
+            autoHighlight="always"
+            filter={contains}
+            value={query}
+            onValueChange={(next, event) => {
+              setQuery(next);
+              setTaken(event.isItemPress === true);
             }}
-            onOpenChangeComplete={(next) => {
-              onOpenChangeComplete?.(next);
-              if (!next) holdSide(null);
-            }}
-          />
-        </SelectPrimitive.FilterProvider>
+          >
+            <SelectPrimitive.Root
+              {...props}
+              onOpenChange={(next, event) => {
+                onOpenChange?.(next, event);
+                if (event.isCanceled) return;
+                setOwnOpen(next);
+                if (next) setQuery(letter.current);
+              }}
+              onOpenChangeComplete={(next) => {
+                onOpenChangeComplete?.(next);
+                if (!next) holdSide(null);
+              }}
+            />
+          </SelectPrimitive.FilterProvider>
+        </HeldSideContext>
       </SearchContext>
     </OpenWithContext>
   );
@@ -155,16 +158,20 @@ export function useTriggerKeys(own: TriggerKeyDown | undefined): TriggerKeyDown 
 export function useSearchPlacement(
   side: Side | undefined,
 ): Pick<SelectPrimitive.Positioner.Props, "side" | "collisionAvoidance"> & { className?: string } {
-  const search = useSelectSearch();
-  if (!search) return { side };
+  const searched = useIsSearched();
+  const held = useContext(HeldSideContext);
+  if (!searched) return { side };
   const box = "pointer-events-none flex flex-col *:pointer-events-auto data-[side=top]:justify-end";
-  if (search.side === null) return { side, className: box };
+  if (held === null) return { side, className: box };
   return {
-    side: search.side,
+    side: held,
     collisionAvoidance: { side: "none", align: "shift", fallbackAxisSide: "none" },
     className: cn(box, "data-[side=top]:min-h-(--available-height)"),
   };
 }
+
+/** The room beside the key, in px, that a held side has to have: the search and three rows. */
+const leastRoom = 160;
 
 /** Scrolls the list so that the row stands in its middle. */
 function toMiddle(list: HTMLElement, row: HTMLElement) {
@@ -186,40 +193,72 @@ export function SelectSearchSheet({ label, placeholder, empty, children }: Selec
   const words = messages.select;
   const line = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const search = useSelectSearch();
+  const search = useContext(SearchContext);
+  const heldSide = useContext(HeldSideContext);
   const query = search?.query ?? "";
   const open = search?.open ?? false;
   const taken = search?.taken ?? false;
   const holdSide = search?.holdSide;
   /** What was typed before the last change. */
   const before = useRef(query);
+  /** Whether the sheet has only just opened, and its list has not been put in place yet. */
+  const fresh = useRef(true);
+  const positioner = () =>
+    line.current?.closest<HTMLElement>('[data-slot="select-positioner"]') ?? null;
 
   // Once the open sheet has its place: it holds the side it took, and its list stands with the
   // chosen row in the middle, as a `SectionSelect`'s does.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      fresh.current = true;
+      return;
+    }
+    if (heldSide !== null && !fresh.current) return;
     let frame = 0;
     const placed = () => {
-      const box = line.current?.closest<HTMLElement>('[data-slot="select-positioner"]');
+      const box = positioner();
       // Base UI keeps it unseen until it has found the side with room.
       if (box?.style.opacity === "0") {
         frame = requestAnimationFrame(placed);
         return;
       }
       if (box?.dataset.side) holdSide?.(box.dataset.side as Side);
+      if (!fresh.current) return;
+      fresh.current = false;
       const chosen = list.current?.querySelector<HTMLElement>("[data-selected]");
       if (list.current && chosen && before.current === "") toMiddle(list.current, chosen);
     };
     frame = requestAnimationFrame(placed);
     return () => cancelAnimationFrame(frame);
+  }, [open, heldSide, holdSide]);
+
+  // A phone's keyboard, or a window made smaller, can take the room on the side that is held, and
+  // with it every row that was found. Then the side is let go, and taken anew.
+  useEffect(() => {
+    if (!open) return;
+    const viewport = window.visualViewport ?? window;
+    let frame = 0;
+    const resized = () => {
+      cancelAnimationFrame(frame);
+      // By the next frame Base UI has measured the room anew.
+      frame = requestAnimationFrame(() => {
+        const room = positioner()?.style.getPropertyValue("--available-height") ?? "";
+        if (parseFloat(room) < leastRoom) holdSide?.(null);
+      });
+    };
+    viewport.addEventListener("resize", resized);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", resized);
+    };
   }, [open, holdSide]);
 
   /*
-   * With every letter typed the list stands at its first match. Once the text is gone the whole
-   * list is back, and Base UI marks its first row: the chosen one is pointed at instead, in the
-   * middle, so that Enter still changes nothing. (A pointer moving onto a row is how Base UI sets
-   * the mark, and it has no prop for it; `Command` does the same.) Where a row was just taken out
-   * of several, Base UI's mark is on that row, and stays.
+   * With every letter typed the list stands at its first match. Base UI marks that one also where
+   * it cannot be chosen, and Enter would do nothing: the first that can be is pointed at, as in a
+   * `Command`. Once the text is gone the whole list is back, and Base UI marks its first row: the
+   * chosen one is pointed at instead, in the middle, so that Enter still changes nothing. Where a
+   * row was just taken out of several, Base UI's mark is on that row, and stays.
    */
   useLayoutEffect(() => {
     const wasTyped = before.current !== "";
@@ -227,18 +266,20 @@ export function SelectSearchSheet({ label, placeholder, empty, children }: Selec
     const element = list.current;
     if (!open || !element) return;
     if (query !== "") element.scrollTop = 0;
-    if (query !== "" || !wasTyped) return;
+    else if (!wasTyped) return;
     // After this commit, and before it is painted: Base UI numbers the rows of a new list in a
     // commit of its own.
     queueMicrotask(() => {
-      const row = element.querySelector<HTMLElement>(
-        taken ? "[data-highlighted]" : "[data-selected]",
-      );
+      const find = (row: string) => element.querySelector<HTMLElement>(`[role=option]${row}`);
+      if (query !== "") {
+        const able = find("[data-highlighted][data-disabled]") && find(":not([data-disabled])");
+        if (able) pointAt(able);
+        return;
+      }
+      const row = find(taken ? "[data-highlighted]" : "[data-selected]");
       if (!row) return;
       toMiddle(element, row);
-      if (taken) return;
-      // WebKit takes a pointer to have moved only if the event says by how much.
-      row.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementX: 1 }));
+      if (!taken) pointAt(row);
     });
   }, [open, query, taken]);
 
@@ -260,8 +301,6 @@ export function SelectSearchSheet({ label, placeholder, empty, children }: Selec
           aria-label={label ?? words.search}
           placeholder={placeholder ?? words.searchPlaceholder}
           enterKeyHint="done"
-          autoComplete="off"
-          spellCheck={false}
           className={cn(
             // The caret says that it is typed into. In forced colours its ring stands inside the
             // line, clear of the sheet's edge, and of the first letter by the 4px before it.

@@ -1799,9 +1799,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   keep their pixel, while the list grows and shrinks on the far side of them (`Grow`, `settle`).
   The sheet holds only what was found, as a `Command` does, and keeps the side it opened on until
   it has faded out: the few rows that are left would fit on the other side too, and the sheet
-  would jump across the key. A row is always marked, so Enter always has something to take: the
-  chosen one as the sheet opens and again once the text is deleted, the first match while
-  something is typed. A letter on the closed key opens the sheet with that letter typed, and
+  would jump across the key. Only where a phone's keyboard or a smaller window leaves less than the
+  search and three rows there does it take its side anew. A row is always marked, so Enter always
+  has something to take: the chosen one as the sheet opens and again once the text is deleted, the
+  first match that can be chosen while something is typed. A letter on the closed key opens the sheet with that letter typed, and
   chooses nothing; a plain select chooses by it, which in a long list is a choice nobody has seen,
   made by whoever chose and went on writing. The placeholder is an example of what is typed or
   „Suchen“, never the chosen name, which stands in the key and in its row already. On a touch
