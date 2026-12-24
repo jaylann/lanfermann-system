@@ -74,6 +74,45 @@ describe("a course read from its counts", () => {
       expect(read(shop, { usual: none }).usual).toBe(read(shop).usual);
   });
 
+  it("widens the ground for a usual on about so many as so many counts would", () => {
+    const on = (about: number, rate = 0.08) => read(shop, { usual: { rate, about } });
+    const drawn = ({ usual, stretches, domain }: ReturnType<typeof read>) => ({
+      ...{ usual, domain },
+      stretches: stretches.map(({ room, verdict }) => ({ room, verdict })),
+    });
+    // Where the estimate happens to come to whole cases it is the same as these, down to too few.
+    for (const [part, whole] of [
+      [160, 2000],
+      [40, 500],
+      [8, 100],
+      [2, 25],
+    ] as const)
+      expect(drawn(on(whole, part / whole))).toEqual(drawn(read(shop, { usual: { part, whole } })));
+    // The fewer there are the wider, and on a sea of them it is as good as exact.
+    const width = (course: ReturnType<typeof read>, at = 0) => {
+      const { low, high } = course.stretches[at]!.room!;
+      return high - low;
+    };
+    expect(width(on(300))).toBeGreaterThan(width(on(1200)));
+    expect(width(on(1200))).toBeGreaterThan(width(read(shop, { usual: 0.08 })));
+    expect(width(on(1e12))).toBeCloseTo(width(read(shop, { usual: 0.08 })), 6);
+    expect(on(1200).usual).toBe(0.08);
+  });
+
+  it("takes an estimate for no usual where it rests on nobody or is no share", () => {
+    const own = read(shop).usual;
+    for (const usual of [
+      { rate: 0.08, about: 0 },
+      { rate: 0.08, about: 0.3 },
+      { rate: 0.08, about: Number.NaN },
+      { rate: 0.08, about: -40 },
+      { rate: 1.2, about: 400 },
+      { rate: Number.NaN, about: 400 },
+    ])
+      expect(read(shop, { usual }).usual).toBe(own);
+    expect(read(repairs, { share: false, usual: { rate: 1.2, about: 400 } }).usual).toBe(1.2);
+  });
+
   it("takes counts that are no share, over 100 % as well", () => {
     const { usual, share, stretches, domain } = read(repairs, { share: false });
     expect(share).toBe(false);

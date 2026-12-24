@@ -255,6 +255,55 @@ describe("a rate with little to say", () => {
   });
 });
 
+describe("a usual known on about how many", () => {
+  const usual = { rate: 0.078, about: 1200 };
+  /** All that is seen, said or read out by an attribute. */
+  const all = (html: string) =>
+    [plain(html), ...[...html.matchAll(/ (?:title|aria-label)="([^"]*)"/g)].map(([, one]) => one)]
+      .join(" ")
+      .replace(/[\u00a0\u202f]/g, " ");
+  const english = (node: ReactNode) => <LocaleProvider locale="en">{node}</LocaleProvider>;
+
+  it("is never written as a count, and as an estimate where it is written at all", () => {
+    const few = { data: sparse, usual };
+    expect(plain(draw(few))).toContain(
+      "Zu wenige für eine Aussage5 von 84 Besuchen7,8 % von etwa 1.200 üblich",
+    );
+    expect(plain(draw({ ...few, of: "visits" }, english))).toContain(
+      "5 of 84 visits7.8% of about 1,200 usual",
+    );
+    expect(plain(draw({ ...few, words: { usual: "laut Umfrage", about: "rund" } }))).toContain(
+      "7,8 % von rund 1.200 laut Umfrage",
+    );
+    const wheels = { data: repairs.map((one) => ({ ...one, part: 1, whole: 2 })), share: false };
+    expect(plain(draw({ ...wheels, of: "Rädern", usual: { rate: 1.2, about: 3 } }))).toContain(
+      "120,0 % bei etwa 3 üblich",
+    );
+    for (const props of [few, { usual }, { usual, markers: events, incomplete: true }]) {
+      for (const wrap of [undefined, english]) {
+        // Neither the cases it would have been nor how many there were, as if somebody had counted.
+        const said = all(draw(props, wrap));
+        expect(said).not.toMatch(/93[.,]6|\b9[34] (?:von|of) /);
+        expect(said).not.toMatch(/(?<!etwa |about )1[.,]200/);
+      }
+    }
+  });
+
+  it("is hidden with the other figures", () => {
+    for (const data of [shop, sparse]) {
+      const said = all(draw({ data, usual, masked: true }));
+      expect(said).not.toMatch(/1\.200|etwa|7,8/);
+    }
+  });
+
+  it("is drawn as so many counts would be", () => {
+    const paths = (html: string) => html.match(/ d="[^"]+"/g);
+    const about = paths(draw({ usual: { rate: 0.08, about: 500 } }));
+    expect(about).toEqual(paths(draw({ usual: { part: 40, whole: 500 } })));
+    expect(about).not.toEqual(paths(draw({ usual: 0.08 })));
+  });
+});
+
 describe("how a rate is drawn", () => {
   it("breaks the ground and the line where nobody knows, and marks too few on the usual", () => {
     const html = draw({ data: holes });

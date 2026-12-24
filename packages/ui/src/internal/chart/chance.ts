@@ -33,6 +33,11 @@ export type Against = {
   /** How many it was counted on itself; Infinity, as it is left out, where it is exact. */
   on?: number;
   /**
+   * Only the rate is known, and `on` about how many. It swings as if they had been counted; only the
+   * cases among them are then no whole number, and where few are counted out it is the nearest one.
+   */
+  about?: boolean;
+  /**
    * Whether what is counted is a share, each case one of the whole. `false` where one of the whole can
    * bring several, or none is needed: such counts swing further, since nothing ends at the whole.
    */
@@ -149,15 +154,15 @@ export function verdictOf(
   { part, whole }: Counted,
   usual: number,
   confidence: Confidence = 0.95,
-  { on = Infinity, share = true }: Against = {},
+  { on = Infinity, about = false, share = true }: Against = {},
 ): Verdict {
   if (part === null || whole === null) return "unknown";
   if (whole <= 0) return "few";
   const side = sideOf(part / whole, roomOf(usual, whole, confidence, { on, share }));
   // What to expect if the two were alike: of an exact usual its share, else that of both together.
   const exact = on === Infinity;
-  const named = exact ? 0 : countOf(usual, on);
-  const alike = exact ? usual : (part + named) / (whole + on);
+  const cases = exact ? 0 : countOf(usual, on);
+  const alike = exact ? usual : (part + cases) / (whole + on);
   // Of a share there are two kinds, those that did and those that did not, and the rarer one counts.
   const rare = !share || alike < 0.5;
   const rarer = rare ? alike : 1 - alike;
@@ -168,7 +173,7 @@ export function verdictOf(
   // Fifty where one was expected are no few: what chance cannot bring about is said all the same.
   const casesOf = (did: number, all: number) => (rare ? did : all - did);
   const mine = casesOf(part, whole);
-  const theirs = exact ? 0 : casesOf(named, on);
+  const theirs = exact ? 0 : casesOf(about ? Math.round(cases) : cases, on);
   const own = whole <= on;
   const seen = own ? mine : theirs;
   const many = side === (rare === own ? "above" : "below");

@@ -105,6 +105,25 @@ describe("a usual that was counted itself", () => {
     }
   });
 
+  it("counts whole cases of a usual that is only known on about so many", () => {
+    // 5 % of about 30 are 1.5 cases, and nobody has half a one: it says what two of 30 say, and the
+    // other way round what 1.4 say is what one says.
+    const own = { part: 7, whole: 30 };
+    const about = (cases: number, one = own) =>
+      verdictOf(one, cases / 30, 0.95, { on: 30, about: true });
+    const counted = (cases: number, one = own) => verdictOf(one, cases / 30, 0.95, { on: 30 });
+    for (let part = 0; part <= 30; part++) {
+      const one = { part, whole: 30 };
+      for (const cases of [0, 1, 2, 5, 12, 28, 30])
+        expect(about(cases, one)).toBe(counted(cases, one));
+    }
+    // Never does a little more of the usual make a higher share clearer.
+    const clear = [0.6, 0.9, 1, 1.4, 1.6, 2, 2.4].map((cases) => about(cases) === "above");
+    expect(clear).toEqual([...clear].sort().reverse());
+    // None of the few that were as good as seen is no sign that there are none.
+    expect(about(0.3, { part: 0, whole: 40 })).toBe("few");
+  });
+
   it("makes chance of what an exact usual called clear, where both are few", () => {
     const one = { part: 58, whole: 400 };
     // 2.92 deviations from an exact 20 %, 2.06 from one that was counted on 400 as well.

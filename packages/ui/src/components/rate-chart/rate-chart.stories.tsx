@@ -156,6 +156,35 @@ export const CountedUsual: Story = {
 };
 
 /**
+ * Held against a rate somebody else tells, with about how many it rests on. The ground is as wide as
+ * with so many counts, and nothing on the page says that they were counted.
+ */
+export const EstimatedUsual: Story = {
+  name: "Estimated usual",
+  render: () => (
+    <Rate
+      title={orderRate}
+      usual={{ rate: 0.078, about: 1200 }}
+      words={{ usual: "laut Umfrage" }}
+    />
+  ),
+};
+
+/** Where no stretch holds enough, both are written: what was counted here, and what is told of there. */
+export const EstimatedUsualTooFew: Story = {
+  name: "Estimated usual, too few",
+  parameters: { visual: { viewport: { width: 832, height: 260 } } },
+  render: () => (
+    <Rate
+      title="Bestellquote, je zwei Wochen"
+      data={sparse}
+      usual={{ rate: 0.078, about: 1200 }}
+      words={{ usual: "laut Umfrage" }}
+    />
+  ),
+};
+
+/**
  * The page has a rule of its own, that everything under a tenth is reported, and says which weeks
  * differ (`unusual`). The ground gives way at the two it would have held.
  */
@@ -379,6 +408,36 @@ export const TooFewRead: Story = {
     await expect(canvasElement.querySelector('[data-slot="rate-chart-mark"]')).toBeNull();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(getComputedStyle(sentence.parentElement!).opacity).toBe("1"));
+  },
+};
+
+/** What the keys and the pointer read beside an estimated usual says nothing of how many there were. */
+export const EstimatedUsualRead: Story = {
+  name: "Estimated usual, read",
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <Rate title={orderRate} usual={{ rate: 0.078, about: 1200 }} />
+      <Rate title="Ausgeblendet" usual={{ rate: 0.078, about: 1200 }} masked />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const charts = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="rate-chart"]')];
+    await expect(charts).toHaveLength(2);
+    for (const chart of charts) {
+      const said = chart.querySelector('[aria-live="polite"]')!;
+      const readout = () => chart.querySelector('[data-shown] [data-slot="chart-readout"]');
+      await userEvent.tab();
+      await userEvent.keyboard("{Home}");
+      for (let at = 0; at < shop.length; at++) {
+        await waitFor(() => expect(readout()).toHaveTextContent("üblich"));
+        // 93,6 of 1.200 would be the counts it comes to.
+        for (const words of [said, readout()!, chart])
+          await expect(words).not.toHaveTextContent(/1\.200|93,6|\b9[34] von/);
+        await userEvent.keyboard("{ArrowRight}");
+      }
+      await userEvent.keyboard("{Escape}");
+    }
+    await expect(charts[1]).not.toHaveTextContent(/7,8/);
   },
 };
 

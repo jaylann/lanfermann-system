@@ -69,6 +69,7 @@ import {
   openFrom,
   placesOf,
   type RateStretch,
+  type RateUsual,
   reaching,
   type Read,
   says,
@@ -84,6 +85,7 @@ export type RateChartWords = RateAnswerWords &
   RateTableWords & {
     alone: string;
     per: string;
+    about: string;
     tooFew: string;
     chart: string;
     hint: string;
@@ -137,12 +139,17 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * test of two shares on the angle scale, as good as one with a pooled share). Leave the stretches of
    * `data` out of them.
    *
+   * Where only the rate is known and about how many it rests on (a report's „8 %, rund 1.200 Befragte“),
+   * give those, `{ rate: 0.08, about: 1200 }`: the ground is as wide as with so many counts, and they
+   * are never said to be counted. Where the chart writes them, with too few in every stretch, it says
+   * „8,0 % von etwa 1.200 üblich“, with the number as it is given: round it.
+   *
    * Without it, or where it can be no share, the share all stretches make together. Each of them is part
    * of that, which pulls it a little towards every one, and the ground is a little wider than it has to
    * be: 4 % with twelve stretches, 15 % with four, 41 % with two. So it rather says chance than clear;
    * with only a few stretches, name the usual.
    */
-  usual?: number | { part: number; whole: number };
+  usual?: number | { part: number; whole: number } | { rate: number; about: number };
   /**
    * A second level, as a quiet line with its name: a goal, a promised rate, the one a slider stands at.
    * It judges nothing: what is clear is still held against the usual. Its name and its rate stand in
@@ -231,17 +238,31 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`: those of its answer
    * (`above`, `below`, `within`, `usual`, `few`, `unknown`, `counting`), what stands under a share
-   * with nothing beside it (`alone`), in the plot where no stretch holds enough (`tooFew`) and between
-   * two counts that are no share (`per`), what assistive
-   * tech calls the plot and how its keys are explained (`chart`, `hint`), and the heads of the table
-   * (`period`, `share`, or `rate` where it is none, `counted`, `compared`, `details`, `markers`). Each one left
-   * out is the provider's.
+   * with nothing beside it (`alone`), in the plot where no stretch holds enough (`tooFew`), between
+   * two counts that are no share (`per`) and before how many a usual rests on where that is an estimate
+   * (`about`), what assistive tech calls the plot and how its keys are explained (`chart`, `hint`), and
+   * the heads of the table (`period`, `share`, or `rate` where it is none, `counted`, `compared`,
+   * `details`, `markers`). Each one left out is the provider's.
    */
   words?: Partial<RateChartWords>;
 };
 
 /** Nothing being read: one value, so that the strip is not drawn anew. */
 const NO_STRETCHES: readonly number[] = [];
+
+/** The usual by its numbers, as it is often written in place: another object on every render. */
+function useUsual(usual: RateUsual | undefined): RateUsual | undefined {
+  const [first, second, about] =
+    typeof usual !== "object"
+      ? [usual]
+      : "about" in usual
+        ? [usual.rate, usual.about, true]
+        : [usual.part, usual.whole, false];
+  return useMemo(() => {
+    if (first === undefined || second === undefined) return first;
+    return about ? { rate: first, about: second } : { part: first, whole: second };
+  }, [first, second, about]);
+}
 
 /**
  * Did a rate really change, or is that chance? The share of orders among visits, of cancellations
@@ -302,6 +323,7 @@ export function RateChart({
     (): RateChartWords => ({
       ...messages.charts.rate,
       tooFew: messages.ofHundred.tooFew,
+      about: messages.charts.way.about,
       chart: messages.charts.chart,
       hint: messages.charts.hintValues,
       details: messages.charts.details,
@@ -315,18 +337,10 @@ export function RateChart({
   const masked = useMasked(maskedProp);
   const [said, setSaid] = useSaid(masked);
 
-  // By their numbers, as counts are often written in place: another object on every render.
-  const [usualPart, usualWhole] = typeof usual === "object" ? [usual.part, usual.whole] : [usual];
+  const named = useUsual(usual);
   const read = useMemo(
-    () =>
-      courseOf(data, {
-        usual: usualWhole === undefined ? usualPart : { part: usualPart!, whole: usualWhole },
-        share,
-        confidence,
-        interval,
-        zone,
-      }),
-    [data, usualPart, usualWhole, share, confidence, interval, zone],
+    () => courseOf(data, { usual: named, share, confidence, interval, zone }),
+    [data, named, share, confidence, interval, zone],
   );
   // By its number: `incomplete` is often written in place, another object on every render.
   const open = openFrom(read, incomplete);
@@ -614,16 +628,19 @@ export function RateChart({
           lit: lit.length > 0,
         };
   const few = useMemo(() => tooFewIn(course), [course]);
-  // Also what the usual was counted on, which may be the fewer of the two.
-  const { usualCounts } = course;
+  // Also what the usual rests on, which may be the fewer of the two.
+  const { usualOn } = course;
+  const usualFigures =
+    usualOn &&
+    ("about" in usualOn
+      ? `${write(usualOn.rate)} ${joined} ${words.about}\u00a0${count(usualOn.about)}`
+      : `${count(usualOn.part)} ${joined} ${count(usualOn.whole)}`);
   const fewCounted =
     !few || masked
       ? []
       : [
           `${count(few.part)} ${among(few.whole)}`,
-          ...(usualCounts
-            ? [`${count(usualCounts.part)} ${joined} ${count(usualCounts.whole)} ${words.usual}`]
-            : []),
+          ...(usualFigures ? [`${usualFigures} ${words.usual}`] : []),
         ];
   const drawn = height - INSET.top - INSET.bottom;
   const wide = useMemo(
