@@ -14,7 +14,7 @@ export type StarRowProps = Omit<StarProps, "fill" | "label"> & {
   gap?: number;
   /**
    * What assistive tech hears, „6 von 10 Abenden“. Without it the stars are decoration: the
-   * words beside them say the same.
+   * words beside them say the same. Or `aria-label`, or `aria-labelledby`, as on any picture.
    */
   label?: string;
 } & (

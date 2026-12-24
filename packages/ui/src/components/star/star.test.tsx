@@ -47,6 +47,22 @@ describe("a star", () => {
     expect(named).not.toContain("aria-hidden");
   });
 
+  it("takes its name from aria-label and aria-labelledby too", () => {
+    for (const named of [
+      html(<Star aria-label="Gemerkt" />),
+      html(<Star aria-labelledby="gemerkt" />),
+      html(<StarRow value={2} aria-label="2 von 5" />),
+      html(<StarRow value={2} aria-labelledby="schwierigkeit" />),
+    ]) {
+      expect(named).toMatch(/<svg[^>]*role="img"/);
+      expect(named).toMatch(/<svg[^>]*aria-label(ledby)?="[^"]+"/);
+      expect(named).not.toContain("aria-hidden");
+    }
+    // One that is not there takes neither the label's words nor the hiding away.
+    expect(html(<Star label="Gemerkt" aria-label={undefined} />)).toContain('aria-label="Gemerkt"');
+    expect(html(<Star aria-label={undefined} />)).toContain('aria-hidden="true"');
+  });
+
   it("has an icon's line in forced colours", () => {
     const line = `forced-colors:[stroke-width:${GRID * STROKE_SHARE}]`;
     expect(html(<Star />)).toContain(line);

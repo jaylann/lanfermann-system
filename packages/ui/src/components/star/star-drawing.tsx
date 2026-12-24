@@ -242,6 +242,7 @@ export function StarDrawing({
   gap = gapFor(size),
   tone = "neutral",
   label,
+  "aria-label": ariaLabel = label,
   className,
   ...props
 }: StarDrawingProps) {
@@ -257,12 +258,13 @@ export function StarDrawing({
     y: units(row * (size + gap)),
   }));
   const beginning = begun > 0 ? places[whole] : undefined;
+  const named = Boolean(ariaLabel || props["aria-labelledby"]);
   return (
     <svg
       data-given={given}
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
+      role={named ? "img" : undefined}
+      aria-label={ariaLabel}
+      aria-hidden={named ? undefined : true}
       width={width}
       height={height}
       viewBox={`0 0 ${units(width)} ${units(height)}`}

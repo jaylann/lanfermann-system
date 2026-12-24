@@ -5,7 +5,7 @@ import { countGiven } from "./star-value";
 
 type OwnSVGProps = Omit<
   SVGProps<SVGSVGElement>,
-  "aria-hidden" | "aria-label" | "children" | "fill" | "height" | "ref" | "viewBox" | "width"
+  "aria-hidden" | "children" | "fill" | "height" | "ref" | "viewBox" | "width"
 >;
 
 export type StarProps = OwnSVGProps & {
@@ -24,7 +24,10 @@ export type StarProps = OwnSVGProps & {
    * the star is good or bad news, and with words beside it.
    */
   tone?: StarTone;
-  /** What assistive tech hears, „Gemerkt“. Without it the star is decoration beside words. */
+  /**
+   * What assistive tech hears, „Gemerkt“. Without it the star is decoration beside words.
+   * `aria-label` says the same, and `aria-labelledby` names it by words on the page.
+   */
   label?: string;
 };
 
