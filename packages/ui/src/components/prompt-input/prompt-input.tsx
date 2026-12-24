@@ -412,7 +412,8 @@ export type PromptInputActionsProps = ComponentProps<"div"> & {
  * Where it gets tight, things give way by the room there is, in this order: the words of the note,
  * the names on the chips, the keys' chevrons, the chips themselves (into the + menu, which counts
  * them), the settings from their last part to their first, and last the model's name. All of it is
- * still read out.
+ * still read out. A key or a text of your own counts at its full width, and the parts above give
+ * way for it: keep it short.
  */
 export function PromptInputActions({
   className,

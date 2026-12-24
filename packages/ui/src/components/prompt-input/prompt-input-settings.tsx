@@ -163,11 +163,12 @@ export function PromptInputSettings({
  * Where a settings' sheet hangs: at its key, but sideways where the key stood when it opened. A
  * choice in the sheet changes the words on the key, and with them what has room in the row, which
  * may move the key; the tiles would move with it from under the finger that is choosing. Up and
- * down it follows the key, and in a window of another width it finds it again.
+ * down it follows the key, and in a window of another width it finds it again: it follows the key
+ * until the frame after, since the row fits itself only once the window has its new width.
  */
 function useHeldPlace() {
   const key = useRef<HTMLButtonElement>(null);
-  const held = useRef<{ left: number; width: number; window: number } | null>(null);
+  const held = useRef<{ window: number; place?: DOMRect } | null>(null);
   const [anchor] = useState(() => () => {
     const element = key.current;
     if (!element) return null;
@@ -176,9 +177,14 @@ function useHeldPlace() {
       getBoundingClientRect: () => {
         const now = element.getBoundingClientRect();
         if (held.current?.window !== window.innerWidth) {
-          held.current = { left: now.left, width: now.width, window: window.innerWidth };
+          const next: { window: number; place?: DOMRect } = { window: window.innerWidth };
+          held.current = next;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => (next.place = element.getBoundingClientRect())),
+          );
         }
-        return new DOMRect(held.current.left, now.top, held.current.width, now.height);
+        const { left, width } = held.current.place ?? now;
+        return new DOMRect(left, now.top, width, now.height);
       },
     };
   });

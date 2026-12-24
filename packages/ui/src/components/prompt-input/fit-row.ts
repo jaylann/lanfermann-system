@@ -36,13 +36,25 @@ export function fitRow(row: HTMLElement, onGone?: (gone: string) => void): () =>
    * their key to its width (`EaseWidth`). Measured when first asked for, until the words change.
    */
   let needs: { row: number; words: number }[] = [];
-  /** The height of the row and the width of its figure when it was measured. */
+  /** The height of the row and the width of what sets its own when it was measured. */
   let height = -1;
-  let figure = -1;
+  let own = -1;
 
   const widthOf = (element: Element | null) =>
     element ? parseFloat(getComputedStyle(element).width) || 0 : 0;
-  const figureNow = () => row.querySelector('[data-slot="prompt-input-note-figure"]');
+  // What gets wider or narrower without a word changing and without a step: the price's figure,
+  // whose digits open their place, and every key a page may show or not by the width there is.
+  const others = () =>
+    row.querySelectorAll(
+      '[data-slot="prompt-input-note-figure"], ' +
+        ':scope > :not([data-slot="button-group"], [data-slot="prompt-input-menu"], ' +
+        '[data-slot="prompt-input-chosen"], [data-slot="prompt-input-note"])',
+    );
+  const othersWidth = () => {
+    let sum = 0;
+    others().forEach((each) => (sum += widthOf(each)));
+    return sum;
+  };
   const eased = () => row.querySelectorAll<HTMLElement>('[data-slot="ease-width"]');
   const easedWidth = () => {
     let sum = 0;
@@ -52,12 +64,12 @@ export function fitRow(row: HTMLElement, onGone?: (gone: string) => void): () =>
   const goneAfter = (count: number) => steps.slice(0, count).join(" ");
 
   const list = () => {
-    const parts = row.querySelectorAll("[data-part]");
-    const last = parts[parts.length - 1];
+    let parts = 0;
+    row.querySelectorAll("[data-part]").forEach((part) => {
+      parts = Math.max(parts, Number(part.getAttribute("data-part")));
+    });
     steps = ["label", "names", "tight", "chips", "picture"];
-    for (let part = last ? Number(last.getAttribute("data-part")) : 0; part > 0; part--) {
-      steps.push("part-" + part);
-    }
+    for (let part = parts; part > 0; part--) steps.push("part-" + part);
     steps.push("cut");
     if (row.querySelector('[data-slot="select-value-pictures"]')) steps.push("name");
     steps.push("least");
@@ -93,7 +105,12 @@ export function fitRow(row: HTMLElement, onGone?: (gone: string) => void): () =>
     // From where it stands, so that a change that moves nothing costs two measurements.
     taken = Math.min(taken, steps.length);
     while (taken < steps.length && !fits(taken)) taken++;
-    while (taken > 0 && fits(taken - 1)) taken--;
+    while (taken > 0) {
+      if (fits(taken - 1)) taken--;
+      // The picture that stands for the last word may be wider than the word was.
+      else if (steps[taken - 2] === "part-1" && fits(taken - 2)) taken -= 2;
+      else break;
+    }
     const { row: least, words } = need(taken);
     const gone = goneAfter(taken);
     row.removeAttribute("data-fitting");
@@ -126,31 +143,29 @@ export function fitRow(row: HTMLElement, onGone?: (gone: string) => void): () =>
 
   const again = (ease: boolean) => {
     height = row.offsetHeight;
-    figure = widthOf(figureNow());
+    own = othersWidth();
     needs = [];
     list();
     place(ease);
   };
 
   const sizes = new ResizeObserver(() => {
-    // Another height is another size of text or keys (a row out of the page has none), and a price
-    // that gains a digit opens its place over some frames.
-    if (row.offsetHeight === height && widthOf(figureNow()) === figure) place(false);
+    // Another height is another size of text or keys (a row out of the page has none).
+    if (row.offsetHeight === height && othersWidth() === own) place(false);
     else again(false);
   });
   const watched = () => {
     sizes.observe(row);
-    const price = figureNow();
-    if (price) sizes.observe(price);
+    others().forEach((each) => sizes.observe(each));
   };
   const changes = new MutationObserver((records) => {
-    const own = (change: MutationRecord) => {
+    const counts = (change: MutationRecord) => {
       const target = change.target;
       const element = target instanceof Element ? target : target.parentElement;
       // The words that leave a key are drawn over it and take no room.
       return !(element && element.closest('[data-slot="ease-width-leaving"]'));
     };
-    if (!records.some(own)) return;
+    if (!records.some(counts)) return;
     again(true);
     watched();
   });
@@ -159,18 +174,23 @@ export function fitRow(row: HTMLElement, onGone?: (gone: string) => void): () =>
   again(false);
   watched();
   changes.observe(row, { childList: true, characterData: true, subtree: true });
-  document.fonts.addEventListener("loadingdone", loaded);
+  document.fonts?.addEventListener("loadingdone", loaded);
   return () => {
     sizes.disconnect();
     changes.disconnect();
-    document.fonts.removeEventListener("loadingdone", loaded);
+    document.fonts?.removeEventListener("loadingdone", loaded);
   };
 }
 
 /** A row the server's script keeps, until React does. */
 export type FittedRow = HTMLElement & { stopFitting?: () => void };
 
-/** The inline script behind the server's row, its last child: `fitRow` before the first paint. */
+/**
+ * The inline script behind the server's row, its last child: `fitRow` before the first paint.
+ *
+ * `__name` is esbuild's: a server bundled with its `keepNames` (as Wrangler does) has a call of it
+ * round every function inside, and the helper itself outside, where the page does not have it.
+ */
 export function fitScript(): string {
-  return `(function(r){r.stopFitting=(${fitRow.toString()})(r)})(document.currentScript.parentElement)`;
+  return `(function(r,__name){r.stopFitting=(${fitRow.toString()})(r)})(document.currentScript.parentElement,function(f){return f})`;
 }

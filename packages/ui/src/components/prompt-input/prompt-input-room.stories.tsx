@@ -2,8 +2,9 @@ import { ChatGptIcon, Folder01Icon, PaintBoardIcon } from "@hugeicons/core-free-
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { renderToString } from "react-dom/server";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fireEvent, waitFor, within } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import { ButtonGroup } from "@/components/button-group/button-group";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { Select, SelectContent, SelectTrigger } from "@/components/select/select";
@@ -50,6 +51,12 @@ type Row = {
   /** The settings can be chosen, in a sheet that is open at first. */
   open?: boolean;
   nonce?: string;
+  /** The page's own classes on the row. */
+  className?: string;
+  /** A key of the page's own, whose word goes by the prompt's width. */
+  ownKey?: boolean;
+  /** A second select and a second summary in the group. */
+  second?: boolean;
 };
 
 const QUALITIES = ["Hoch", "Automatisch", "Niedrig"] as const;
@@ -63,6 +70,9 @@ function RowPrompt({
   price = 0.49,
   open,
   nonce,
+  className,
+  ownKey,
+  second,
 }: Row) {
   const [quality, setQuality] = useState<(typeof QUALITIES)[number]>("Hoch");
   const [gone, setGone] = useState<readonly string[]>([]);
@@ -81,7 +91,7 @@ function RowPrompt({
       }))}
     >
       <PromptInputTextarea label="Beschreibung" placeholder="Was soll zu sehen sein?" />
-      <PromptInputActions nonce={nonce}>
+      <PromptInputActions nonce={nonce} className={className}>
         <PromptInputMenu />
         <ButtonGroup aria-label="Einstellungen">
           <Select items={[MODELS[model]]} defaultValue={MODELS[model].value}>
@@ -105,8 +115,25 @@ function RowPrompt({
               items={QUALITIES.map((each) => ({ value: each, label: each }))}
             />
           </PromptInputSettings>
+          {second ? (
+            <Select items={[{ value: "auto", label: "Automatisch erkennen" }]} defaultValue="auto">
+              <SelectTrigger aria-label="Sprache" />
+              <SelectContent side="top" />
+            </Select>
+          ) : null}
+          {second ? (
+            <PromptInputSettings label="Länge" summary={["10 s"]}>
+              Länge
+            </PromptInputSettings>
+          ) : null}
         </ButtonGroup>
         <PromptInputChosen />
+        {ownKey ? (
+          <Button variant="quiet">
+            Text
+            <span className="@max-[30rem]/prompt:hidden">vorlesen lassen</span>
+          </Button>
+        ) : null}
         <PromptInputNote label={words}>
           <RollingNumber value={price} format={{ style: "currency", currency: "USD" }} />
         </PromptInputNote>
@@ -491,6 +518,41 @@ export const SheetStays: Story = {
   },
 };
 
+/** As a test: in a window of another width the open sheet hangs where the row then has its key. */
+export const SheetFindsItsKey: Story = {
+  render: () => (
+    <div data-walk className="flex h-[calc(100dvh-2rem)] flex-col justify-end">
+      <RowPrompt open model="long" chips={["Helle Flächen", "Huber"]} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    const sheet = await within(document.body).findByRole("dialog", { name: "Format und Größe" });
+    const key = canvasElement.querySelector('[data-slot="prompt-input-settings"]')!;
+    const away = () => box(sheet).left - box(key).left;
+    const wide = window.innerWidth;
+    // The window tells the sheet of its new width before the row has fitted itself to it.
+    const turn = async (inner: number, width: number) => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: inner });
+      holder.style.width = `${width}px`;
+      window.dispatchEvent(new Event("resize"));
+      await new Promise((done) => setTimeout(done, 500));
+    };
+    try {
+      await turn(wide, 560);
+      await turn(wide - 1, 560);
+      const stood = away();
+      await turn(wide - 2, 380);
+      await turn(wide - 1, 560);
+      await expect(Math.abs(away() - stood)).toBeLessThan(1);
+    } finally {
+      Reflect.deleteProperty(window, "innerWidth");
+      window.dispatchEvent(new Event("resize"));
+    }
+  },
+};
+
 /**
  * As a test: a chip that goes into the + key while the keyboard is on it, or in its open menu,
  * hands the keyboard to the + key and closes the menu.
@@ -597,5 +659,139 @@ export const UnseenWordsChange: Story = {
     await expect(form.querySelector('[data-slot="prompt-input-settings"]')).toHaveAccessibleName(
       "Format und Größe: 16:9 · 2K",
     );
+  },
+};
+
+/** As a test: a group with a second select and a second summary stays in its line. */
+export const TwoOfEach: Story = {
+  render: () => (
+    <div data-walk>
+      <RowPrompt model="long" chips={SHORT_CHIPS.slice(0, 1)} second />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    const form = canvasElement.querySelector('[data-slot="prompt-input"]')!;
+    const parts = new Set<number>();
+    for (let width = 760; width >= 440; width -= 8) {
+      holder.style.width = `${width}px`;
+      await nextFrames();
+      inOneLine(form, `at ${width}px`);
+      const seen = seenIn(form);
+      must(seen.letters >= 4 || seen.letters === 0, `at ${width}px, the model`, seen);
+      parts.add(seen.parts.slice(0, 3).filter(Boolean).length);
+    }
+    // The first summary goes part by part, however few the second one has.
+    await expect([...parts]).toEqual([3, 2, 1, 0]);
+  },
+};
+
+/** As a test: a word that is narrower than the outline comes back at the width it went at. */
+export const ShortWord: Story = {
+  render: () => (
+    <div data-walk>
+      <RowPrompt model="long" summary={["S"]} words={undefined} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    const form = canvasElement.querySelector('[data-slot="prompt-input"]')!;
+    const at = async (width: number) => {
+      holder.style.width = `${width}px`;
+      await nextFrames();
+      return seenIn(form);
+    };
+    let width = 440;
+    while ((await at(width)).parts[0]) width--;
+    await expect((await at(width + 1)).parts).toEqual([true]);
+    await expect(await at(width + 1)).toMatchObject({ whole: true, parts: [true] });
+  },
+};
+
+/** As a test: a width the page gave the row does not get in the way of measuring it. */
+export const OwnWidth: Story = {
+  render: () => (
+    <div data-walk className="flex flex-col gap-3">
+      {[undefined, "w-full", "max-w-lg"].map((className) => (
+        <RowPrompt key={className} chips={["Helle Flächen", "Huber"]} className={className} />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    for (const width of [500, 448, 390, 320, 448]) {
+      holder.style.width = `${width}px`;
+      await nextFrames();
+      const [plain, ...own] = [...canvasElement.querySelectorAll('[data-slot="prompt-input"]')];
+      for (const form of own) {
+        await expect(seenIn(form), `at ${width}px`).toEqual(seenIn(plain!));
+      }
+    }
+  },
+};
+
+const OwnKeys = ({ width }: { width: number }) => (
+  <div style={{ width }}>
+    <RowPrompt chips={["Helle Flächen", "Huber"]} ownKey />
+  </div>
+);
+
+function Dragged() {
+  const [width, setWidth] = useState(640);
+  return (
+    <div className="flex flex-col gap-3">
+      <input
+        type="range"
+        aria-label="Breite"
+        min={320}
+        max={640}
+        value={width}
+        onChange={(event) => setWidth(Number(event.target.value))}
+      />
+      <OwnKeys width={width} />
+      <OwnKeys key={width} width={width} />
+    </div>
+  );
+}
+
+/**
+ * As a test: a key of the page's own that loses its word at some width is measured anew, so a row
+ * that was dragged to a width stands as one that opened at it.
+ */
+export const OwnKeyGoesByWidth: Story = {
+  render: () => <Dragged />,
+  play: async ({ canvas, canvasElement }) => {
+    await document.fonts.ready;
+    for (const width of [600, 500, 470, 440, 400, 360, 400, 440, 470, 500, 600]) {
+      await fireEvent.change(canvas.getByRole("slider"), { target: { value: width } });
+      await nextFrames();
+      const [dragged, opened] = canvasElement.querySelectorAll('[data-slot="prompt-input"]');
+      inOneLine(dragged!, `at ${width}px`);
+      await expect(seenIn(dragged!), `at ${width}px`).toEqual(seenIn(opened!));
+    }
+  },
+};
+
+/** As a test: what is typed changes nothing in the row, so no letter costs a measurement. */
+export const TypingMeasuresNothing: Story = {
+  render: () => (
+    <div style={{ width: 480 }}>
+      <RowPrompt chips={["Helle Flächen", "Huber"]} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    await nextFrames();
+    const row = canvasElement.querySelector('[data-slot="prompt-input-actions"]')!;
+    let written = 0;
+    const watch = new MutationObserver((records) => (written += records.length));
+    watch.observe(row, { attributes: true });
+    await userEvent.type(canvas.getByRole("textbox"), "Eine Werkbank");
+    await nextFrames();
+    await expect(written).toBe(0);
+    watch.disconnect();
   },
 };
