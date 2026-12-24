@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { LocaleProvider } from "@/locale/locale";
 
-import { BarChart, type BarChartProps } from "./bar-chart";
+import { BarChart, type BarChartProps, type BarChartWords } from "./bar-chart";
 
 type Week = { week: string; new?: number | null; back?: number | null };
 
@@ -83,10 +83,46 @@ describe("a value nobody counted", () => {
     expect(count(markup, "bar-chart-no-value")).toBe(2);
   });
 
-  it("leaves the words for no data where nothing was counted at all", () => {
+  it("has no column, or one of no height would show through its mark on an axis below zero", () => {
+    expect(columns(draw([{ week: "1", new: null, back: -4 }]))).toHaveLength(1);
+    expect(columns(draw([{ week: "1", new: 0, back: -4 }]))).toHaveLength(2);
+    const stack = draw([{ week: "1", new: null, back: 4 }], { layout: "stacked" });
+    expect(columns(stack)).toHaveLength(1);
+  });
+
+  it("leaves the words for no data where nothing was counted at all, and no axis behind them", () => {
     const markup = draw([{ week: "1", new: null }, { week: "2" }]);
     expect(markup).toContain("Für diesen Zeitraum gibt es noch keine Werte.");
     expect(count(markup, "bar-chart-no-value")).toBe(0);
+    // Nobody counted from 0 to 1: neither the lines nor what the keys would walk.
+    expect(markup).not.toContain("bg-hairline");
+    expect(markup).not.toContain("tabindex");
+    expect(draw([{ week: "1", new: 0 }])).toContain("bg-hairline");
+    expect(table(markup)).toEqual([
+      ["Kein Wert", "Kein Wert"],
+      ["Kein Wert", "Kein Wert"],
+    ]);
+  });
+
+  it("needs no word from a caller who wrote all of them before there was one", () => {
+    const whole: BarChartWords = {
+      chart: "Chart",
+      hint: "Arrow keys walk the weeks.",
+      total: "Sum",
+      category: "Week",
+      details: "More",
+    };
+    expect(table(draw(weeks, { words: whole }))[1]).toEqual(["Kein Wert", "4"]);
+  });
+
+  it("comes up over its stack once the columns have risen, and at once where they do not", () => {
+    const week = [{ week: "1", new: null, back: 4 }];
+    const mark = (markup: string) =>
+      /data-slot="bar-chart-no-value"[^>]*class="([^"]*)"/.exec(markup)![1];
+    expect(mark(draw(week, { layout: "stacked" }))).toContain("chart-risen");
+    expect(mark(draw(week, { layout: "stacked", drawIn: false }))).not.toContain("chart-risen");
+    // At the foot it stands in the line, which is there from the start.
+    expect(mark(draw(week))).not.toContain("chart-risen");
   });
 });
 
@@ -110,6 +146,13 @@ describe("the tops of a stack", () => {
     // The part of nought lies at the foot: its gap would stand on the line there.
     expect(of(first, stack({ new: 0, back: 5 })).gap).toBe(false);
     expect(of(first, stack({ new: 5, back: 0 })).gap).toBe(false);
+  });
+
+  it("have none over a part that is no higher than the gap, which would cut the line as well", () => {
+    // The axis runs to 200, so 200px high a unit is 1px.
+    expect(of(first, stack({ new: 0.3, back: 199 })).gap).toBe(false);
+    expect(of(first, stack({ new: 2, back: 198 })).gap).toBe(false);
+    expect(of(first, stack({ new: 3, back: 197 })).gap).toBe(true);
   });
 });
 

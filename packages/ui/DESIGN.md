@@ -1099,17 +1099,19 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   keyboard's announcement says the same. Side by side every series is named, nought too: its
   column is a place that stays (Justin, 2026-12-15). The legend and the table behind the chart
   keep every series and every value.
-  The end of a column is round, whichever part it is: a part of nought opens no gap, neither under
-  the column's end nor in the line at the foot. Not taken: every part round, which leaves two horns
-  beside each gap and reads as columns pushed into one another, and none, which would set a stack
-  apart from every other column.
+  The end of a column is round, whichever part it is: a part of nought, or one no higher than the
+  gap, opens none, neither under the column's end nor in the line at the foot. Not taken: every
+  part round, which leaves two horns beside each gap and reads as columns pushed into one another,
+  and none, which would set a stack apart from every other column.
   - **A value nobody counted is no 0.** Under a 0 the line at the foot runs on; where nobody counted
     (`null`) it breaks into dots, as a gap breaks the line of a `TimeSeriesChart`, and the readout,
     the keys and the table say the same „Kein Wert“ (`words.quiet`). The mark has no height, since
     any height is read as an amount, and nine days in a row are one quiet line. Over the counted
     parts of a stack the dots say that a part is missing; such a stack is read without its sum, which
     nobody knows. In a stack a field left out beside other parts stays nought, as rows made from a
-    list lack the parts that were not there.
+    list lack the parts that were not there. Drawn in, those dots come up once the columns have
+    risen under them. Where nobody counted anything at all, the plot holds its sentence alone: an
+    axis would be made up, and there is nothing to read or to walk.
     Not taken: a dashed bed, as high as the plot or a stub on the foot (it reads as an estimate of
     that height, and nine in a row are a fence), only its two sides, a hatched and a washed column
     (louder than the data, and the wash is what the pointer lies on), and a „?“ over the dots.
