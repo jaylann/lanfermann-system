@@ -31,8 +31,8 @@ export type Paint = (standing: Standing | null) => UsualPaint | null;
  */
 export const GroundLayer = ({ plot }: { plot: Plot }) => (
   <svg {...view} aria-hidden className={layer}>
-    {plot.fade.map((step) => (
-      <path key={step} d={step} className="fill-chance opacity-25 forced-colors:hidden" />
+    {plot.fade.map((step, index) => (
+      <path key={index} d={step} className="fill-chance opacity-25 forced-colors:hidden" />
     ))}
     <path d={plot.ground} className={cn("fill-chance", forcedBetween.quiet)} />
     <path

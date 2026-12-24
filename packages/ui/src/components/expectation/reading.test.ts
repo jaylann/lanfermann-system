@@ -176,6 +176,14 @@ describe("the first day that is judged", () => {
       expect(readingOf({ ...week, judgedFrom: odd }).judgedFrom).toBe(1);
   });
 
+  it("takes no fewer days than that, where none of its own can tell", () => {
+    // Chance alone would let it be told far earlier; the one day that is judged went by uncounted.
+    const measured = Array.from({ length: 28 }, (_, day) => (day < 27 ? 0.1 : null));
+    const { tells, needs } = readingOf({ ...week, judgedFrom: 28, measured });
+    expect(tells).toBeNull();
+    expect(needs).toBe(28);
+  });
+
   it("cannot tell where nobody counted a day from there on", () => {
     const measured = Array.from({ length: 28 }, (_, day) => (day < 5 ? 0.3 : null));
     expect(readExpectation({ ...week, measured })).toMatchObject({

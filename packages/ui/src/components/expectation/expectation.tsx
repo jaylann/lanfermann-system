@@ -71,9 +71,9 @@ const LINE = 20;
  *
  * `chance` is the caller's to work out, as only the page knows how its figure swings: one figure for
  * the last day, or one for each where the days hang on each other; null while nobody can say, and then
- * there is no verdict. `judgedFrom` keeps the first days, which swing far, from being judged. A page that never knows takes a `TimeSeriesChart` with
- * a `target`. For the same in a list or a table take an `ExpectationRow`, to sort a list
- * `readExpectation`.
+ * there is no verdict. `judgedFrom` keeps the first days, which swing far, from being judged. A page
+ * that never knows takes a `TimeSeriesChart` with a `target`. For the same in a list or a table take
+ * an `ExpectationRow`, to sort a list `readExpectation`.
  *
  * Keyboard: the plot is one stop; the arrows walk the days, Home and End jump, Escape leaves, and
  * each day is said aloud. A visually hidden table holds all of them.
@@ -105,19 +105,9 @@ export function Expectation({
     ...{ colors, better, format, unit, locale, masked },
     ...{ days: dayCount, measured: changes, words: wordsProp },
   });
-  const { reading, words, day, change, paint, unit: glyphs } = look;
+  const { reading, words, day, change, reach, paint, unit: glyphs } = look;
   const { charts } = useLocale().messages;
-  const {
-    days,
-    isKnown,
-    isLeast,
-    judgedFrom: firstJudged,
-    now,
-    stage,
-    blank,
-    missing,
-    size,
-  } = reading;
+  const { days, isKnown, isLeast, now, stage, blank, missing, size } = reading;
   const today = useToday(todayProp);
   const nowDay = today === "" ? null : dayOf(from, today);
 
@@ -148,14 +138,15 @@ export function Expectation({
   // --- what stands at the last day ----------------------------------------------------------------
 
   // Chance is named at the edge that decides: the one the change has to pass.
-  const edge = days.at(-1)!.edge * (now && now.change < 0 ? -1 : 1);
+  const edge = plot.edge(1) * (now && now.change < 0 ? -1 : 1);
   const ends: { key: End; value: number; text: string }[] = [
     { key: "expected", value: size, text: words.expected(change(size)) },
     { key: "before", value: 0, text: words.before },
   ];
-  if (isKnown || isLeast) {
-    const reaches = isLeast ? words.atLeast(change(edge)) : change(edge);
-    ends.push({ key: "chance", value: edge, text: words.chance(reaches) });
+  if (isKnown) ends.push({ key: "chance", value: edge, text: words.chance(change(edge)) });
+  if (isLeast) {
+    const least = words.eitherWay(reach(Math.abs(edge)));
+    ends.push({ key: "chance", value: edge, text: words.chanceAtLeast(least) });
   }
   if (now && (stage === "done" || plot.leads))
     ends.push({
@@ -192,7 +183,9 @@ export function Expectation({
   const isRead = stops.length > 0;
   const contentOf = (n: number): ReadoutContent => {
     const { change: value, edge, standing } = days[n - 1]!;
-    const wouldTell = edge < size && n >= firstJudged;
+    // From the day since which it is so to the end, which the ring stands on: chance that is given for
+    // each day may be narrow for a while and widen again.
+    const wouldTell = reading.tells !== null && n >= reading.tells;
     const row = (key: string, text: string, label: string): ReadoutRow => ({
       ...{ key, label, mark: "none", color: "transparent" },
       value: spoken(look, text),

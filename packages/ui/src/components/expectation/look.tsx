@@ -289,8 +289,11 @@ function plainAnswerOf(look: Look): Answer | null {
   return { lead, tone: paint(now.standing)?.text, rest: words.beyond };
 }
 
-const judgedWords = ({ reading, words, day }: Look): string =>
-  words.judgedFrom(day(reading.judgedFrom));
+/** From which day on it is judged: the first one that was counted, or may still be. */
+function judgedWords({ reading: { days, judgedFrom }, words, day }: Look): string {
+  const first = days.find(({ n, missing }) => n >= judgedFrom && !missing);
+  return words.judgedFrom(day(first?.n ?? judgedFrom));
+}
 
 const needsWords = ({ words, tag, saysNeeds }: Look, needs: number): string | undefined =>
   saysNeeds && Number.isFinite(needs)

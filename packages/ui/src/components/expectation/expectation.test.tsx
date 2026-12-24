@@ -129,6 +129,19 @@ describe("an Expectation", () => {
     expect(answerOf(large(over))).toContain("Nicht zu erkennen beurteilt ab 21. Nov.");
   });
 
+  it("names the first day that is judged as one that was counted, or may still be", () => {
+    // Its seventh and its eighth day went by without a count: the ninth is the first to be judged.
+    const measured = [0.34, 0.29, 0.24, 0.2, 0.2, 0.2, null, null];
+    expect(answerOf(large({ ...hasty, measured }))).toContain("beurteilt ab 23. Nov.");
+  });
+
+  it("names chance as the ground ends, at the last day that was counted", () => {
+    const chance = [0.2, 0.15, 0.1, 0.05];
+    const over = { ...running, days: 4, chance, measured: [0.3, 0.3, 0.3, null] };
+    expect(textOf(large(over))).toContain("Zufall bis +10 %");
+    expect(textOf(large(over))).not.toContain("Zufall bis +5 %");
+  });
+
   it("leaves out how many days it would take where it is told to", () => {
     expect(answerOf(large(tiny, { needs: false }))).toBe("In 14 Tagen nicht zu erkennen");
     expect(answerOf(row(tiny))).toBe("Nicht zu erkennen erst nach 88 Tagen");
@@ -151,7 +164,7 @@ describe("an Expectation", () => {
     expect(grounds(large(least))).toBe(6);
     expect(grounds(large(running))).toBe(1);
     expect(answerOf(large(least))).toBe("+7 % bisher im Rahmen des Zufalls");
-    expect(textOf(large(least))).toContain("Zufall bis mindestens +6 %");
+    expect(textOf(large(least))).toContain("Zufall, mindestens ±6 %");
     expect(textOf(large(least))).toContain("17. Nov. +7 % mindestens ±10,6 %");
     for (const draw of [large, row]) {
       expect(answerOf(draw(beyondLeast))).toBe("+13 % gemessen Zufall nicht genau bekannt");

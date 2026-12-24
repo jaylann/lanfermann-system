@@ -245,7 +245,7 @@ export function readingOf(data: ExpectationData): Reading {
     needs:
       tells ??
       (size > 0 && isKnown
-        ? Math.floor(count * (chance / size) ** 2) + 1 + (blank ? 0 : missing)
+        ? Math.max(judgedFrom, Math.floor(count * (chance / size) ** 2) + 1 + (blank ? 0 : missing))
         : Infinity),
     outcome: stage === "done" && now && isKnown && size > 0 ? outcomeOf(now) : null,
     compared: now?.standing === "with" ? comparedOf(now, size) : null,

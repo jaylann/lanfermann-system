@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
@@ -471,6 +471,37 @@ export const KeyboardBeforeJudging: Story = {
   },
 };
 
+const reopening: Trial = {
+  ...running,
+  title: "Regal am Eingang umgeräumt",
+  figure: "Griffe ins Regal",
+  days: 8,
+  when: "Tag 1 von 8",
+  chance: [0.2, 0.1, 0.1, 0.15, 0.14, 0.11, 0.1, 0.09],
+  measured: [0.05],
+};
+
+/** Chance may widen again: a day on which it was narrow for a while is not said to tell. */
+export const KeyboardWhereChanceWidens: Story = {
+  name: "Keyboard where chance widens",
+  render: () => (
+    <Framed>
+      <Sheet of={reopening} />
+    </Framed>
+  ),
+  play: async ({ canvasElement }) => {
+    const live = canvasElement.querySelector('[aria-live="polite"]')!;
+    await expect(canvasElement).toHaveTextContent("14. Nov.");
+    await userEvent.tab();
+    await userEvent.keyboard("{Home}{ArrowRight}");
+    await expect(live).toHaveTextContent(
+      "Bis 10. Nov., Tag 2: +12 % wären noch nicht erkennbar, ±10 % durch Zufall möglich",
+    );
+    await userEvent.keyboard("{End}{ArrowLeft}{ArrowLeft}");
+    await expect(live).toHaveTextContent("Bis 14. Nov., Tag 6: +12 % wären erkennbar");
+  },
+};
+
 /** Where only the least of chance is known, each day that was counted says so. */
 export const KeyboardAtLeast: Story = {
   name: "Keyboard at least",
@@ -489,6 +520,9 @@ export const KeyboardAtLeast: Story = {
   },
 };
 
+/** Nobody can say that it swings at all: no ground, and nothing that would run out. */
+const nothingAtLeast: Trial = { ...least, chance: { atLeast: 0 } };
+
 function Hydrated({ onReady, children }: { onReady: () => void; children: ReactNode }) {
   useEffect(onReady, [onReady]);
   return children;
@@ -505,8 +539,9 @@ export const FromTheServer: Story = {
   ),
   play: async ({ canvasElement }) => {
     for (const host of canvasElement.querySelectorAll<HTMLElement>("[data-host]"))
-      for (const of of [wandering, hasty, judged, least, beyondLeast]) {
+      for (const of of [wandering, hasty, judged, least, beyondLeast, nothingAtLeast]) {
         const [ready, failed] = [fn(), fn()];
+        const warned = spyOn(console, "error");
         const page = (
           <Hydrated onReady={ready}>
             <Expectation label={of.title} today={eveningOf(of)} drawIn={false} {...dataOf(of)} />
@@ -524,6 +559,8 @@ export const FromTheServer: Story = {
         await waitFor(() => expect(ready).toHaveBeenCalled());
         await expect(drawn()).toEqual(before);
         await expect(failed).not.toHaveBeenCalled();
+        await expect(warned).not.toHaveBeenCalled();
+        warned.mockRestore();
         root.unmount();
         host.innerHTML = "";
       }

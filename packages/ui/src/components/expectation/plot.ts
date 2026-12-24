@@ -99,13 +99,13 @@ export function plotOf(reading: Reading, head: number, height: number): Plot {
  * the root of the days, or from evening to evening where it is given for each. Nothing where nobody
  * knows.
  */
-function reachOf({ days, byRoot, isKnown, isLeast }: Reading, x: Plot["x"]): Point[] {
-  const last = isKnown || isLeast ? days.at(-1)!.edge : 0;
-  if (byRoot || last === 0) return STEPS.map((share) => ({ x: share, y: last * Math.sqrt(share) }));
+function reachOf({ days, byRoot, isKnown, isLeast }: Reading, xOf: Plot["x"]): Point[] {
+  if (!isKnown && !isLeast) return STEPS.map((x) => ({ x, y: 0 }));
+  if (byRoot) return STEPS.map((x) => ({ x, y: days.at(-1)!.edge * Math.sqrt(x) }));
   const reach = [{ x: 0, y: 0 }];
   // A day nobody counted stands where the one before it does.
   for (const { n, edge } of days)
-    if (x(n) > reach.at(-1)!.x) reach.push({ x: x(n), y: edge * x(n) });
+    if (xOf(n) > reach.at(-1)!.x) reach.push({ x: xOf(n), y: edge * xOf(n) });
   return reach;
 }
 

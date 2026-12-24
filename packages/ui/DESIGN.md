@@ -1624,10 +1624,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     2026-12-24, Justin to confirm).
   - **A ground without an edge** where it is known only how far chance reaches at least
     (`chance={{ atLeast: 0.06 }}`): full up to there, then running out in five steps to 1.4 times of it,
-    named „Zufall bis mindestens +6 %“. A change within it is chance. Of one outside nobody can say,
-    so it has no colour and no ring, and the answer is „Zufall nicht genau bekannt“. Not taken: an edge
-    drawn as a dotted line, which means an estimate of where today leads. In forced colours it ends
-    where it is known to (picked overnight 2026-12-24, Justin to confirm).
+    named „Zufall, mindestens ±6 %“ (not „bis mindestens“, two limits in one). A change within it is
+    chance. Of one outside nobody can say, so it has no colour and no ring, and the answer is „Zufall
+    nicht genau bekannt“. Not taken: an edge drawn as a dotted line, which means an estimate of where
+    today leads. In forced colours it ends where it is known to (picked overnight 2026-12-24, Justin to
+    confirm).
   - **Every figure is a mean of the days until then**, never a sum: „-8,1 Laibe je Abend“. So a day
     that is read is headed „Bis 28. Nov., Tag 20“, and a `unit` says per what.
   - **Days nobody counted** take no room and narrow nothing. They are said once, at the ends as well, and

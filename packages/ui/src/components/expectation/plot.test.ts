@@ -126,6 +126,15 @@ describe("the ground", () => {
     expect(plot.fade).toEqual([]);
   });
 
+  it("is drawn as well where chance is said to be gone in the end", () => {
+    const chance = [0.2, 0.1, 0.05, 0];
+    const reading = readingOf({ ...trials.running, days: 4, chance, measured: [0.1] });
+    const plot = plotOf(reading, 1, 220);
+    expect(plot.edge(0.5)).toBeCloseTo(0.05, 12);
+    expect(widthAt(plot.ground, 0.5)).toBeGreaterThan(0);
+    expect(widthAt(plot.ground, 1)).toBe(0);
+  });
+
   it("runs out where only the least of chance is known, from the widest in", () => {
     const { ground, fade } = plotOf(readingOf(trials.least), 1.06, 220);
     const widths = [...fade, ground].map((path) => widthAt(path, 1));
