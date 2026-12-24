@@ -8,6 +8,7 @@ import {
   useEffect,
   useEffectEvent,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -124,6 +125,8 @@ export function useReading(
 ) {
   const [read, setRead] = useState<Read | null>(null);
   const [touched, setTouched] = useState(false);
+  /** What was read before a finger came down; null once a mouse did. Its first tap on a try only reads. */
+  const finger = useRef<{ before: string | null }>(null);
   const [said, setSaid] = useSaid(masked);
 
   const tries = useMemo(
@@ -205,6 +208,7 @@ export function useReading(
         } else if (event.pointerType === "mouse") hide();
       },
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        finger.current = event.pointerType === "mouse" ? null : { before: shown };
         if (event.pointerType === "mouse") return;
         const near = markNear(event);
         if (near === null) return hide();
@@ -216,7 +220,8 @@ export function useReading(
       },
       onClick: (event: MouseEvent<HTMLElement>) => {
         const near = onTryClick && markNear(event);
-        if (near) onTryClick(activeOf(near));
+        if (near && (finger.current === null || finger.current.before === near))
+          onTryClick(activeOf(near));
       },
       onBlur: hide,
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {

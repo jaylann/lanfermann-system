@@ -99,8 +99,8 @@ export type TrackRecordProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   onActiveChange?: (active: TrackRecordActive | null) => void;
   /**
-   * Told which try a click or a tap chose: the one that is read, whose mark is the nearest. Enter on
-   * one does the same.
+   * Told which try a click chose: the one that is read, whose mark is the nearest. Enter on one does the
+   * same. A finger reads a try with its first tap and chooses it with the second.
    */
   onTryClick?: (active: TrackRecordActive) => void;
   /** What stands in the place of the figure while there are no kinds. */

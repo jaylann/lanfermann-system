@@ -187,6 +187,59 @@ export const Touch: Story = {
   },
 };
 
+/** Where a try can be opened, a finger reads it with its first tap and opens it with the second. */
+export const TouchThenOpen: Story = {
+  render: () => (
+    <div>
+      <TrackRecord
+        className="w-[20rem]"
+        {...blood}
+        onTryClick={({ kind, tried }) => chosen(kind.name, tried.value)}
+      />
+      <p>Daneben</p>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    chosen.mockClear();
+    const tap = async (key: string) => {
+      const mark = markOf(canvasElement, key);
+      await fireEvent.pointerDown(mark, at(mark, "touch"));
+      await fireEvent.pointerUp(mark, at(mark, "touch"));
+      await leave(canvasElement, "touch");
+      await fireEvent.click(mark, at(mark, "touch"));
+    };
+    await step("The first tap says what it was", async () => {
+      await tap("Kinogutschein/2");
+      await expect(readoutIn(canvasElement)).toHaveTextContent("−29 Spenden");
+      await expect(chosen).not.toHaveBeenCalled();
+    });
+    await step("One on another try reads that one", async () => {
+      await tap("Kinogutschein/1");
+      await expect(readoutIn(canvasElement)).toHaveTextContent("+6 Spenden");
+      await expect(chosen).not.toHaveBeenCalled();
+    });
+    await step("The second one opens it", async () => {
+      await tap("Kinogutschein/1");
+      await expect(chosen).toHaveBeenCalledTimes(1);
+      await expect(chosen).toHaveBeenLastCalledWith("Kinogutschein", 6);
+    });
+    await step("After a tap beside the figure it begins again", async () => {
+      const beside = canvas.getByText("Daneben");
+      await fireEvent.pointerDown(beside, at(beside, "touch"));
+      await tap("Kinogutschein/1");
+      await expect(chosen).toHaveBeenCalledTimes(1);
+    });
+    await step("A mouse on the same machine opens with one click", async () => {
+      const mark = markOf(canvasElement, "Kinogutschein/2");
+      await fireEvent.pointerMove(mark, at(mark));
+      await fireEvent.pointerDown(mark, at(mark));
+      await fireEvent.click(mark, at(mark));
+      await expect(chosen).toHaveBeenCalledTimes(2);
+      await expect(chosen).toHaveBeenLastCalledWith("Kinogutschein", -29);
+    });
+  },
+};
+
 /** Every readout stays within the figure, at its widest and its narrowest. */
 export const ReadoutStaysInside: Story = {
   render: () => (

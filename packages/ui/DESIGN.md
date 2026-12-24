@@ -1540,7 +1540,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     query, so nothing is measured in the browser and nothing jumps. Wider than its layout a row has
     only more room between its dots.
   - It is one stop for the keyboard. The arrows walk the tries of a row by their value, up and down
-    lead to the nearest try of the next row. A readout stands off the dots of its own row. Rows whose
+    lead to the nearest try of the next row. A finger reads a try with its first tap, and where a try
+    can be opened, the second opens it. A readout stands off the dots of its own row. Rows whose
     place changes take it at once and do not glide: the ground is drawn row by row and would come apart.
   - For before and after per row use a `Dumbbell`, for one part of a whole against the others an
     `OutlierList`, for one amount per row a `BarList`, for how things went over time a `Tracker`.
