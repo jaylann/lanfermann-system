@@ -215,8 +215,8 @@ export type TimeSeriesChartActive<Row> = {
   index: number;
   row: Row;
   /**
-   * The markers on it, as the readout lists them: the caller's own objects, in the caller's
-   * order (spans without a flag last), a span on every point it covers. Empty where there are none.
+   * The markers on it: the caller's own objects, in the caller's order (spans without a flag last),
+   * a span on every point it covers. Empty where there are none.
    */
   markers: readonly TimeSeriesChartMarker[];
 };
@@ -440,6 +440,9 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * press again, Escape or a press elsewhere closes it. A mark of one marker opens nothing: it is
    * that marker's link, or its readout has said it all. Where points are chosen (`onPointClick`), the
    * press is the point's.
+   *
+   * A point that stands for a week or a month holds several days. Where such markers are listed each
+   * with its day, they go by the day; within one they keep the order of this list.
    */
   markers?: readonly TimeSeriesChartMarker[];
   /**
@@ -1181,7 +1184,11 @@ export function TimeSeriesChart<Row>({
     title: momentAt(index),
     rows: readoutRows(index),
     details: lines && foldDetails(lines[index]!, messages.charts.others),
-    ...listNotes(notesAt(index, places, strip?.dayOf), false, messages.charts.others),
+    ...listNotes(
+      notesAt(index, places, strip?.dayOf, strip?.inOrder),
+      false,
+      messages.charts.others,
+    ),
   });
   const reached = active !== null;
   const widest = useMemo(
@@ -1205,7 +1212,13 @@ export function TimeSeriesChart<Row>({
     const others = messages.charts.others;
     if (mark && mark.length > 1)
       return listNotes(
-        notesByDay(strip ? daysOf(strip, mark) : mark, places, momentAt, strip?.dayOf),
+        notesByDay(
+          strip ? daysOf(strip, mark) : mark,
+          places,
+          momentAt,
+          strip?.dayOf,
+          strip?.inOrder,
+        ),
         above !== undefined,
         others,
       );
@@ -1213,7 +1226,11 @@ export function TimeSeriesChart<Row>({
     if (lit.length === 0) return null;
     return {
       title: momentAt(index),
-      ...listNotes(notesAt(index, places, strip?.dayOf), above !== undefined, others),
+      ...listNotes(
+        notesAt(index, places, strip?.dayOf, strip?.inOrder),
+        above !== undefined,
+        others,
+      ),
     };
   };
   const sentence = (index: number) => {

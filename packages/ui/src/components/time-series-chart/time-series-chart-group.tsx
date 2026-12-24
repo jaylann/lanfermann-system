@@ -1016,8 +1016,9 @@ export function TimeSeriesChartGroup({
                           places,
                           (index) => moments[index]!,
                           strip?.dayOf,
+                          strip?.inOrder,
                         )
-                      : notesAt(each.index, places, strip?.dayOf),
+                      : notesAt(each.index, places, strip?.dayOf, strip?.inOrder),
                     true,
                     words.others,
                   )}

@@ -448,7 +448,13 @@ export function RateChart({
     const { others } = messages.charts;
     if (mark && mark.length > 1)
       return listNotes(
-        notesByDay(strip ? daysOf(strip, mark) : mark, places, momentAt, strip?.dayOf),
+        notesByDay(
+          strip ? daysOf(strip, mark) : mark,
+          places,
+          momentAt,
+          strip?.dayOf,
+          strip?.inOrder,
+        ),
         above !== undefined,
         others,
       );
@@ -456,7 +462,7 @@ export function RateChart({
     return {
       title: titleOf(one),
       rows: rowsOf(one),
-      ...listNotes(notesAt(index, places, strip?.dayOf), false, others),
+      ...listNotes(notesAt(index, places, strip?.dayOf, strip?.inOrder), false, others),
     };
   };
   const sentence = (one: Read) => {
