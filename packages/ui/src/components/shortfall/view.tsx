@@ -115,17 +115,21 @@ const isOnePlace = ({ gap, write, masked }: Written, value: number) =>
   gap.ranks && !masked && write(value) === write(1);
 
 /**
- * What stands after how far two places in a ranking lie apart („4,5 Plätze“): a number alone would be
- * read as a place. Nothing after amounts, whose format says what they are.
+ * What stands after how far two places in a ranking lie apart („4,5 Plätze“), or after such a distance
+ * that follows an „of“ („von 4,5 Plätzen“): a number alone would be read as a place. Nothing after
+ * amounts, whose format says what they are.
  */
-const countedIn = (view: Written, value: number) =>
-  view.gap.ranks ? `\u00a0${view.words.places(isOnePlace(view, value) ? 1 : 2)}` : "";
+const countedIn = (view: Written, value: number, { of = false } = {}) => {
+  if (!view.gap.ranks) return "";
+  const { places, ofPlaces } = view.words;
+  return `\u00a0${(of ? ofPlaces : places)(isOnePlace(view, value) ? 1 : 2)}`;
+};
 
-/** A distance as it is written: what a step brings, what is missing. */
-export const writeFar = (view: Written, value: number) =>
-  view.write(value) + countedIn(view, value);
+/** A distance as it is written: what a step brings, what is missing; `of` after that word. */
+export const writeFar = (view: Written, value: number, at?: { of?: boolean }) =>
+  view.write(value) + countedIn(view, value, at);
 
-/** An amount, or glyphs in its place; `far` for a distance and not a level. */
+/** An amount, or glyphs in its place; `far` for a distance and not a level, `"of"` after that word. */
 export function Amount({
   view,
   value,
@@ -133,10 +137,10 @@ export function Amount({
 }: {
   view: Written;
   value: number;
-  far?: boolean;
+  far?: boolean | "of";
 }) {
   const { masked, write } = view;
-  const after = far ? countedIn(view, value) : "";
+  const after = far ? countedIn(view, value, { of: far === "of" }) : "";
   if (!masked) return write(value) + after;
   return (
     <>
@@ -282,9 +286,9 @@ export const saysMissing = ({ gap, says }: View) =>
 /** About how wide the figure is in a line or in a slim column. */
 export const figureWidth = ({ text }: Said) => textWidth(tabular(text), TYPE.lg);
 
-/** About how wide „4.020 € bis zum Ziel“ is. */
-export const missingWidth = (view: View) =>
-  textWidth(`${writeFar(view, view.gap.missing)} ${view.words.toGoal}`, TYPE.sm);
+/** About how wide „4.020 € bis zum Ziel“ is, with `of` as it stands after that word. */
+export const missingWidth = (view: View, at?: { of?: boolean }) =>
+  textWidth(`${writeFar(view, view.gap.missing, at)} ${view.words.toGoal}`, TYPE.sm);
 
 /**
  * That line, for so much room; with `all`, what is missing in all is said as well. Its words are never
@@ -296,7 +300,9 @@ export function restLine(view: View, room: number, all: boolean): RestLine | und
   if (!view.says("rest")) return missing ? { missing, wide: missingWidth(view) } : undefined;
   const words = said.before ? textWidth(said.before, TYPE.sm) + 6 : 0;
   const figure = figureWidth(said) + (said.behind ? 6 + textWidth(said.behind, TYPE.sm) : 0);
-  const tail = missing ? 6 + textWidth(`${view.words.of} `, TYPE.sm) + missingWidth(view) : 0;
+  const tail = missing
+    ? 6 + textWidth(`${view.words.of} `, TYPE.sm) + missingWidth(view, { of: true })
+    : 0;
   const wide = words + figure + tail;
   if (wide <= room) return { missing, wide };
   if (words + figure > room && words > 0) return { missing, split: "figure", wide: words };
@@ -350,7 +356,7 @@ export function Missing({ view, of }: { view: View; of?: string }) {
   return (
     <span className="whitespace-nowrap">
       {of && `${of} `}
-      <Amount view={view} value={view.gap.missing} far /> {view.words.toGoal}
+      <Amount view={view} value={view.gap.missing} far={of ? "of" : true} /> {view.words.toGoal}
     </span>
   );
 }

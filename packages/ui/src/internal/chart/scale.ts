@@ -273,8 +273,9 @@ export function rankAxis(
   const lines = Array.from({ length: intervals + 1 }, (_, index) =>
     first && index === 0 ? 1 : roundTo(from + index * step, step),
   );
-  const ticks = lines.at(-1)! > limit ? endedAt(lines, limit, step, integer) : lines;
-  return { domain: [ticks.at(-1)!, ticks[0]!], ticks };
+  if (lines.at(-1)! <= limit) return { domain: [lines.at(-1)!, lines[0]!], ticks: lines };
+  // On the limit also where that is no whole place, and so has no line: a value may lie under the last.
+  return { domain: [limit, lines[0]!], ticks: endedAt(lines, limit, step, integer) };
 }
 
 /** `value` without the float noise of a step: 0.30000000000000004 becomes 0.3. */

@@ -144,6 +144,9 @@ function Rest({ view, way, from, to }: { view: View; way: Way; from: Place; to: 
 /** What the key to all steps has beside its words: square, chevron and padding. */
 const KEY = 64;
 
+/** The least room for the names between the key and what is missing in all. */
+const NAMES = 160;
+
 /** What the words in the line have beside theirs: a gap, padding, and a bit of the line on both sides. */
 const INLINE = 6 + 24 + 22;
 
@@ -379,8 +382,11 @@ export function LyingMeasure({ view }: { view: View }) {
         )
       : undefined;
     const written = inline !== undefined || !says("rest");
+    // What key and names leave to the amount, with the gaps between the three.
+    const beside = width - key - NAMES - 40;
     // The names on a line of their own, where key and amount leave them too little.
-    const narrow = width < (written ? 552 : 860);
+    const narrow =
+      width < (written ? 552 : 860) || (written && missing && missingWidth(view) > beside);
     const room = narrow ? width : width - key - 240;
     const line = written ? undefined : restLine(view, room, true);
     return {

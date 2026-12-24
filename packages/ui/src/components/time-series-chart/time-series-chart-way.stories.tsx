@@ -398,10 +398,16 @@ export const Keyboard: Story = {
   },
 };
 
+/** Of the days ahead the first five and the last: the arrows would be a long while on the way. */
+const soon = {
+  ...mentioned,
+  days: mentioned.days.filter((_, index, { length }) => index < 176 || index === length - 1),
+};
+
 /** On a chart of ranks the places are said as they are, and what a rise makes as the line goes. */
 export const RanksKeyboard: Story = {
   name: "Ranks, keyboard",
-  render: () => <Way of={mentioned} reversed passing={listing} lift={climb} />,
+  render: () => <Way of={soon} reversed passing={listing} lift={climb} />,
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
     const said = canvasElement.querySelector('[aria-live="polite"]');
@@ -417,7 +423,7 @@ export const RanksKeyboard: Story = {
     });
 
     await step("Tomorrow what is left of it is said beside the level it stands on", async () => {
-      for (let day = 0; day < 132; day++) await userEvent.keyboard("{ArrowLeft}");
+      await userEvent.keyboard("{ArrowLeft}".repeat(5));
       await waitFor(() => expect(readout()).toHaveTextContent("19. Nov. 2026"));
       await expect(readout()).toHaveTextContent(/9,1\s*wenn nichts dazukommt/);
       await expect(readout()).toHaveTextContent(/\+3,\d Plätze\s*nach der Erwähnung/);

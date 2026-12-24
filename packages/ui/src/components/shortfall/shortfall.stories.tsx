@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
@@ -498,20 +498,50 @@ export const RankPhone: Story = {
   render: () => <WayBeside of={mentioned} reversed passing={mention} height={260} />,
 };
 
+const rank = {
+  ...{ from: 8.2, to: 3, reversed: true, steps: climbs, defaultPicked: ["p1"] },
+  format: { maximumFractionDigits: 1 },
+};
+
 /** A place in a ranking, lying: how many places are missing, and how many each step climbs. */
 export const RankLying: Story = {
   parameters: { visual: { viewport: { width: 760, height: 360 } } },
-  render: () => {
-    const rank = {
-      ...{ from: 8.2, to: 3, reversed: true, steps: climbs, defaultPicked: ["p1"] },
-      format: { maximumFractionDigits: 1 },
+  render: () => (
+    <div className="flex flex-col gap-10">
+      <Shortfall {...rank} label="Was bis Platz 3 fehlt" />
+      <Shortfall {...rank} label="Was bis Platz 3 fehlt, als Maß" variant="measure" />
+    </div>
+  ),
+};
+
+/** As a test: what is picked never runs into what is missing in all, however long the key beside it is. */
+export const RankMeasureKeepsApart: Story = {
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {[472, 551, 552, 592, 640, 679, 680, 760].map((width) => (
+        <div key={width} style={{ width }}>
+          <Shortfall {...rank} label={`Was fehlt, auf ${width} px`} variant="measure" />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    /** The words themselves, also where they stick out of their box. */
+    const wordsOf = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
     };
-    return (
-      <div className="flex flex-col gap-10">
-        <Shortfall {...rank} label="Was bis Platz 3 fehlt" />
-        <Shortfall {...rank} label="Was bis Platz 3 fehlt, als Maß" variant="measure" />
-      </div>
-    );
+    for (const part of canvas.getAllByRole("group", { name: /^Was fehlt, auf/ })) {
+      const [name] = inSight(part, "name");
+      const missing = within(part)
+        .getAllByText(/bis zum Ziel$/)
+        .find((element) => element.checkVisibility())!;
+      const [one, other] = [wordsOf(name!), wordsOf(missing)];
+      const apart =
+        one.right + 8 <= other.left || other.bottom <= one.top || one.bottom <= other.top;
+      await expect(apart, part.getAttribute("aria-label")!).toBe(true);
+    }
   },
 };
 

@@ -465,6 +465,8 @@ const german = {
     toGoal: "bis zum Ziel",
     /** What steps and gap are counted in for a place in a ranking: „4,5 Plätze“, „1 Platz“. */
     places: (count: number): string => (count === 1 ? "Platz" : "Plätze"),
+    /** The same after `of`: „von 4,5 Plätzen“. */
+    ofPlaces: (count: number): string => (count === 1 ? "Platz" : "Plätzen"),
     /** Words around what stays missing (`missingAll` and its kin) where that is one place: „1 Platz fehlt“. */
     onePlace: (words: string): string => words.replace("fehlen", "fehlt"),
     /**
@@ -1764,6 +1766,7 @@ export const en: Messages = {
     of: "of",
     toGoal: "to the goal",
     places: (count) => (count === 1 ? "place" : "places"),
+    ofPlaces: (count) => (count === 1 ? "place" : "places"),
     onePlace: (words) => words,
     missingAll: {
       under: "or more missing, even with every step",

@@ -148,17 +148,22 @@ export function readWay(
   };
 }
 
+/** Up to this share of today's rise an estimate may begin with, and still be one without it. */
+const LEFT = 0.25;
+
 /**
  * Whether the estimate goes on from the level without today's rise, and not from today's figure: where
  * the rows say beside it what is left of the rise, and else by what it begins with. One that has the
  * rise in it falls with it, day by day; one that has not begins at the level, and drawn from today's
- * figure it would be a crash tomorrow.
+ * figure it would be a crash tomorrow. Only one that begins close to the level, or past it, is taken for
+ * that: a rise that closes fast may be nearer to the level by tomorrow too, and drawn from there it would
+ * climb and fall again.
  */
 function isLevels(rows: readonly WayRow[], today: number, said: boolean): boolean {
   const { value: now, without: level } = rows[today]!;
   const first = rows.find(({ ahead }, index) => index > today && ahead !== null)?.ahead;
   if (first == null || now === null || level === null) return false;
-  return said || Math.abs(first - level) < Math.abs(first - now);
+  return said || (first - level) / (now - level) <= LEFT;
 }
 
 /** Whether a value is as good as the target, on whichever side of it that is. */

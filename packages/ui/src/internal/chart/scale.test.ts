@@ -305,5 +305,7 @@ describe("the highest value there can be (`max`)", () => {
     });
     expect(rankAxis([3, 21], { max: 21 }).ticks).toEqual([1, 5, 10, 15, 21]);
     expect(rankAxis([3, 6], { max: 40 })).toEqual(rankAxis([3, 6]));
+    // Between two places there is no line, but there may be a point.
+    expect(rankAxis([1, 7.4], { max: 7.5 })).toEqual({ domain: [7.5, 1], ticks: [1, 3, 5, 7] });
   });
 });

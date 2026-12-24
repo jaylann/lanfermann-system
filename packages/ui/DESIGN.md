@@ -1002,7 +1002,10 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   estimate day by day, its edge dotted and its ground half as strong as over the measured days, so
   today is still the line between known and expected; where they do not, it ends today. Not taken: the
   same ground on both sides, which made the days ahead look measured, and the dotted edge alone, whose
-  curve belonged to nothing. An estimate that has the rise in it goes on from today's figure.
+  curve belonged to nothing. An estimate that has the rise in it goes on from today's figure. Which of
+  the two it is shows in its first day: with at most a quarter of the rise left it is one without it.
+  Nearer to the level than to today's figure was not enough: a rise that closes fast is that by tomorrow,
+  and its line climbed from the level and fell again.
   (picked overnight 2026-12-24, Justin to confirm; #707)
   **For a place in a ranking (`reversed`) it is the same picture.** 1 stands on top, so the way to a
   better place goes up and the measure opens upwards. What is a place is written as it is („Heute 7,5“);

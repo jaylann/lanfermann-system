@@ -293,9 +293,7 @@ describe("a rise that is still in today's figure", () => {
   it("lets an estimate of the level set off from the level, not from today's figure", () => {
     expect(startOf(html({ data: level, passing }), "ahead")).toBeCloseTo(at(780), 0);
     // One that has the rise in it goes on from what was measured, as one without a rise does.
-    expect(startOf(html({ passing }), "ahead")).toBeCloseTo(at(780), 0);
-    const falling = days.map((day) => (day.weiter === 900 ? { ...day, weiter: 1050 } : day));
-    expect(startOf(html({ data: falling, passing }), "ahead")).toBeCloseTo(at(1100), 0);
+    expect(startOf(html({ passing }), "ahead")).toBeCloseTo(at(1100), 0);
     expect(startOf(html({ data: level }), "ahead")).toBeCloseTo(at(1100), 0);
   });
 
@@ -414,6 +412,10 @@ describe("a place in a ranking", () => {
     const masked = ranked({ masked: true, lift: { label: "mit dem Schritt", value: 1 } });
     expect(words(masked)).not.toMatch(/7,5|2 Plätze|1 Platz/);
     expect(words(masked)).toContain("Plätze");
+    // Nor that it is a single one that is missing.
+    const one = words(ranked({ masked: true, target: { value: 4, label: "Ziel" } }));
+    expect(one).toContain("Es fehlen voraussichtlich");
+    expect(one).not.toMatch(/fehlt|Platz /);
   });
 
   it("speaks English", () => {

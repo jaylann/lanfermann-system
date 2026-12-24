@@ -95,6 +95,42 @@ describe("readWay", () => {
     expect(way.rows.map(({ without }) => without)).toEqual([5, 5, 6]);
   });
 
+  describe("where an estimate sets off from", () => {
+    /** A rise of 160 today, over a level of 480. */
+    const risen = [row({ value: 480, without: 480 }), row({ value: 640, without: 480 })];
+    const from = (...ahead: (Partial<WayRow> | number)[]) =>
+      readWay(
+        [
+          ...risen,
+          ...ahead.map((day) => row(typeof day === "number" ? { ahead: day } : { ...day })),
+        ],
+        more,
+      )?.sets;
+
+    it("is today's figure where the rise is still in the estimate, however fast it goes", () => {
+      expect(from(600, 560, 520)).toBe(640);
+      // Nearer to the level by tomorrow, and yet no level: from there it would climb and fall again.
+      expect(from(540, 485, 482)).toBe(640);
+      expect(from(522, 485)).toBe(640);
+    });
+
+    it("is the level where the estimate begins with at most a quarter of the rise, or under it", () => {
+      expect(from(520, 500)).toBe(480);
+      expect(from(481, 470)).toBe(480);
+      expect(from(420, 400)).toBe(480);
+    });
+
+    it("is the level wherever it says beside it what is left of the rise", () => {
+      expect(from({ ahead: 560, risen: 630 }, { ahead: 570, risen: 600 })).toBe(480);
+    });
+
+    it("tells a fall the same way", () => {
+      const fallen = [row({ value: 480, without: 480 }), row({ value: 320, without: 480 })];
+      const sets = (ahead: number) => readWay([...fallen, row({ ahead })], more)?.sets;
+      expect([sets(420), sets(450), sets(500)]).toEqual([320, 480, 480]);
+    });
+  });
+
   it("names the row from which on it stays at the target, not the first that touches it", () => {
     const values = [80, 95, 70, 92, 91].map((value) => row({ value }));
     expect(readWay(values, more)?.reached).toBe(3);

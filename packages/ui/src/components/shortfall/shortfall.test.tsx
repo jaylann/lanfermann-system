@@ -174,6 +174,22 @@ describe("a place in a ranking", () => {
     expect(textOf(<Shortfall {...rank} from={2.4} />)).toContain("Ziel erreicht");
   });
 
+  it("says of how many places it is in the case that asks for", () => {
+    const of = (props?: Partial<ShortfallProps>) => textOf(<Shortfall {...rank} {...props} />);
+    expect(of()).toContain("von 4,5 Plätzen bis zum Ziel");
+    // Where it stands by itself it is as it was.
+    expect(of()).not.toMatch(/von 4,5 Plätze |(?<!von )4,5 Plätzen/);
+    const close = { to: 6.5, steps: [{ name: "Fotos zeigen", value: 0.4 }] };
+    expect(of(close)).toContain("von 1 Platz bis zum Ziel");
+    expect(of({ masked: true })).toMatch(/von [^\d]*Plätzen bis zum Ziel/);
+    const english = (
+      <LocaleProvider locale="en">
+        <Shortfall {...rank} />
+      </LocaleProvider>
+    );
+    expect(textOf(english)).toContain("of 4.5 places to the goal");
+  });
+
   it("speaks English, and hides how many places it is", () => {
     const english = (
       <LocaleProvider locale="en">
@@ -182,6 +198,10 @@ describe("a place in a ranking", () => {
     );
     expect(textOf(english)).toContain("2.5 places");
     expect(textOf(<Shortfall {...rank} orientation="vertical" masked />)).not.toMatch(/\d,\d/);
+    // Nor that it is a single one.
+    const one = textOf(<Shortfall {...rank} to={4.5} orientation="vertical" masked />);
+    expect(one).toMatch(/fehlen mindestens/);
+    expect(one).not.toMatch(/Platz(?!ie)|fehlt/);
   });
 });
 

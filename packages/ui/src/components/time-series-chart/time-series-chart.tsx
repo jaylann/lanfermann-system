@@ -436,8 +436,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * ends today and, with a `distance`, the chart says that nobody can say yet.
    *
    * Where a rise is still in today's figure (`passing`), an estimate of the level without it sets off
-   * from that level, and one that has the rise in it from today's figure: whichever its first day is
-   * nearer to.
+   * from that level, and one that has the rise in it from today's figure. It counts as one without the
+   * rise where its first day has at most a quarter of it left; `passing.ahead` says so for certain.
    *
    * This, `lift`, `passing` and `distance` are for the one series of a chart (a `comparison` may stand
    * beside it) that is read for where it goes; with several and in a group they are ignored. For places
