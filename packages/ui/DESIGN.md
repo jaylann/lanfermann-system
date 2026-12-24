@@ -1104,6 +1104,10 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - **A hidden amount keeps its currency only where the row names it** (`currency`). Nothing is read
     out of its `text`, as „unter 10 €“ and „kaum etwas“ would then look different and tell a little
     from a lot. A text without a value and without a `currency` is glyphs alone, not the map's „€“.
+  - **Nothing is no secret.** While the amounts are hidden, a country without one still says so
+    („Frankreich · 0 Besucher“), as the map draws it so either way; glyphs there would claim an
+    amount. Everything else is hidden, also what has no colour: a refund, a text without a value, and
+    the page's own words for a nought. So the glyphs tell that something came in, never how much.
   - **The names are the page's where it has its own** (`names`, a table or a function), also of the
     countries without an amount, so no country is called one thing on the map and another beside it.
 - `Funnel` is a flow and what it loses: a row per step with its count and the share kept from

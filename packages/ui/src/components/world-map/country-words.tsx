@@ -35,9 +35,12 @@ export type CountryWords = {
   text: (code: string) => string | undefined;
   /** The second fact after the amount, where it may be read. */
   detail: (code: string) => string | undefined;
-  /** What a hidden amount still says: what kind of figure it is, never how large. */
-  hidden: (code: string) => Hidden;
-  /** The amount in words; „Ausgeblendet“ while the amounts are hidden. */
+  /**
+   * What a hidden amount still says: what kind of figure it is, never how large. `undefined` where
+   * none is hidden: the amounts are shown, or the country has none, which is said either way.
+   */
+  hidden: (code: string) => Hidden | undefined;
+  /** The amount in words; „Ausgeblendet“ where it is hidden. */
   amount: (code: string) => string;
   /** All of it, as assistive tech hears it: „Deutschland: 412 Besucher, 57 %“. */
   sentence: (code: string) => string;
@@ -97,16 +100,19 @@ export function useCountryWords({
       if (!words || found?.several || !/^[a-z]{3}$/i.test(currency)) return undefined;
       return maskUnit(language, { ...axisFormat(format), style: "currency", currency });
     };
-    const hidden = (code: string): Hidden => {
+    const hidden = (code: string): Hidden | undefined => {
+      const found = rows.get(code);
+      if (!masked || !found) return undefined;
+      // Nothing is no secret: the map draws the country so. Words the page has for a nought are one.
+      if (found.value === 0 && (found.several || !found.row.text)) return undefined;
       const sign = ownSign(code);
       if (sign) return { sign };
       // What a text without a value is in is not known, and it is not in what the map counts.
-      const found = rows.get(code);
-      if (found && isWorded(found)) return {};
+      if (isWorded(found)) return {};
       return { sign: maskUnit(language, axisFormat(format)), word: unit?.other };
     };
     const amount = (code: string) => {
-      if (!masked) return text(code) ?? written.amount(rows.get(code)?.value ?? 0);
+      if (!hidden(code)) return text(code) ?? written.amount(rows.get(code)?.value ?? 0);
       const { before = "", after = "" } = ownSign(code) ?? {};
       return [masking, `${before}${after}`.trim()].filter(Boolean).join(", ");
     };

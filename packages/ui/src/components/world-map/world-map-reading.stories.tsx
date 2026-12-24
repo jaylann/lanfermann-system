@@ -7,6 +7,7 @@ import {
   framed,
   lineOf,
   middleOf,
+  part,
   pointAt,
   pointAway,
   pointOn,
@@ -224,5 +225,71 @@ export const CoveredFound: Story = {
     await expect(covered).toContain("CH");
     await expect(await missedOn(canvasElement, covered)).toEqual([]);
     await clickIsFor(canvasElement, "CH");
+  },
+};
+
+/** Figures of which some are hidden and some are none: a refund, a nought and a text without a rate. */
+const someHidden: readonly WorldMapCountry[] = [
+  { code: "DE", value: 1284.5 },
+  { code: "PL", value: -12.5 },
+  { code: "CH", value: null, text: "512,50 CHF", currency: "CHF" },
+  { code: "NO", value: 0 },
+  { code: "ES", value: 0, text: "kaum etwas" },
+];
+
+/**
+ * While the amounts are hidden, a country without one says so as it does while they are shown, and
+ * every hidden amount is told apart from that: below zero, too, or in words alone.
+ */
+export const MaskedNothing: Story = {
+  name: "Masked, and nothing",
+  render: () => (
+    <InCard title="Umsatz nach Land">
+      <WorldMap
+        label="Umsatz nach Land, November 2026"
+        data={someHidden}
+        format={euro}
+        drawIn={false}
+        masked
+      />
+    </InCard>
+  ),
+  play: async ({ canvasElement, step, userEvent }) => {
+    const line = () => lineOf(canvasElement);
+    const read = async (code: string) => {
+      await pointAt(pointOn(canvasElement, code));
+      await waitFor(() => expect(line()).toHaveTextContent(countryName(code, "de")));
+    };
+    await step("none: no row for it, or a nought", async () => {
+      for (const code of ["FR", "NO"]) {
+        await read(code);
+        await expect(line()).toHaveTextContent(/· 0,00 €$/);
+        await expect(line().querySelector('[data-slot^="masked"]')).toBeNull();
+      }
+    });
+    await step(
+      "hidden: an amount, a refund, a text, and the page's own words for a nought",
+      async () => {
+        for (const code of ["DE", "PL", "CH", "ES"]) {
+          await read(code);
+          await expect(line()).not.toHaveTextContent(/\d|kaum/);
+          await expect(line().querySelector('[data-slot^="masked"]')).not.toBeNull();
+        }
+      },
+    );
+    await step("the keys and the table have only what is hidden", async () => {
+      await pointAway(canvasElement);
+      part(canvasElement, "map").focus();
+      for (const name of [
+        "Deutschland: Ausgeblendet",
+        "Polen: Ausgeblendet",
+        "Schweiz: Ausgeblendet",
+      ]) {
+        await userEvent.keyboard("{ArrowRight}");
+        await waitFor(() => expect(saidOf(canvasElement)).toHaveTextContent(name));
+      }
+      await expect(canvasElement.querySelectorAll("tbody tr")).toHaveLength(3);
+      await expect(canvasElement.querySelector("tbody")).not.toHaveTextContent(/\d|kaum/);
+    });
   },
 };

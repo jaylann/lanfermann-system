@@ -119,7 +119,8 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   /**
    * Whether the amounts are hidden: glyphs stand in their place and assistive tech hears
    * „Ausgeblendet“, while the countries keep their colours. So the map still tells where, and
-   * nothing tells how much. A `summary` is the caller's sentence and stays as it is. Left out, it
+   * nothing tells how much; a country without an amount says so („Frankreich · 0 Besucher“), as it
+   * does while they are shown. A `summary` is the caller's sentence and stays as it is. Left out, it
    * follows the nearest `MaskProvider`.
    */
   masked?: boolean;
@@ -270,12 +271,12 @@ export function WorldMap({
 
   /** The amount as it is drawn: hidden, the glyphs, with the unit in a form that gives no hint. */
   const amountDrawn = (code: string): ReactNode => {
-    if (!masked) return told.amount(code);
-    const { sign, word } = told.hidden(code);
+    const hidden = told.hidden(code);
+    if (!hidden) return told.amount(code);
     return (
       <>
-        <MaskedValue unit={sign} />
-        {word && ` ${word}`}
+        <MaskedValue unit={hidden.sign} />
+        {hidden.word && ` ${hidden.word}`}
       </>
     );
   };
@@ -469,11 +470,11 @@ export function WorldMap({
     const found = rows.get(code);
     const text = told.text(code);
     const value = text ?? written.value(found?.value ?? 0);
-    const { sign, word } = masked ? told.hidden(code) : {};
-    const counts = masked ? word : text === undefined && written.unit(found?.value ?? 0);
+    const hidden = told.hidden(code);
+    const counts = hidden ? hidden.word : text === undefined && written.unit(found?.value ?? 0);
     const detail = told.detail(code);
     const least =
-      `${first}${told.name(code)}${masked ? GLYPHS : value}`.length + (detail?.length ?? 0);
+      `${first}${told.name(code)}${hidden ? GLYPHS : value}`.length + (detail?.length ?? 0);
     return (
       <>
         <span
@@ -487,7 +488,7 @@ export function WorldMap({
           {told.linked(code, nameLink)}
         </span>
         <span className="flex shrink-0 text-fg-muted tabular-nums">
-          <span>· {masked ? <MaskedValue unit={sign} /> : value}</span>
+          <span>· {hidden ? <MaskedValue unit={hidden.sign} /> : value}</span>
           {counts && <WhereRoom letters={least + counts.length}> {counts}</WhereRoom>}
           {detail !== undefined && <WhereRoom letters={least}> · {detail}</WhereRoom>}
         </span>

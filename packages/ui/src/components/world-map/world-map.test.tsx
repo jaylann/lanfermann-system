@@ -306,6 +306,21 @@ describe("a masked world map", () => {
     ).toEqual(["Ausgeblendet"]);
   });
 
+  it("lists what is hidden, and no country that has nothing", () => {
+    const rows = [
+      { code: "DE", value: 1284.5 },
+      { code: "FR", value: 0 },
+      { code: "ES", value: null },
+      { code: "CH", value: null, text: "12,50 CHF", currency: "CHF" },
+      { code: "PL", value: -5 },
+    ];
+    expect(table(draw(rows, { format: euro, masked: true }))).toEqual([
+      ["Deutschland", "Ausgeblendet"],
+      ["Polen", "Ausgeblendet"],
+      ["Schweiz", "Ausgeblendet, CHF"],
+    ]);
+  });
+
   it("does not tell one from many by its unit", () => {
     const html = draw([{ code: "DE", value: 1 }], { unit: orders, masked: true });
     expect(readable(html)).toContain("Bestellungen");
