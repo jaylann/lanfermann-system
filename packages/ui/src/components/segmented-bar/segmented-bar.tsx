@@ -118,9 +118,13 @@ export function SegmentedBar({
   const ordered = scale === "ordered";
   const colorOf = (part: Part) => part.item.color ?? seriesColorAt(part.index);
   const isQuiet = (part: Part) => active !== null && active !== part.key;
+  // Pointing at the name of a part of nought lights nothing in the bar: were the drawn parts to step
+  // back for it, an ordered bar would be one pale wash without an order.
+  const isBack = (part: Part) =>
+    isQuiet(part) && (!ordered || drawn.some(({ key }) => key === active));
   const paintOf = (part: Part) => {
     if (!ordered) return seriesPaint(colorOf(part));
-    return isQuiet(part) ? orderedQuietPaint : orderedPaint(part.index + 1, data.length);
+    return isBack(part) ? orderedQuietPaint : orderedPaint(part.index + 1, data.length);
   };
   const percent = (value: number) => `${Math.round(value * 100000) / 1000}%`;
 
@@ -178,7 +182,7 @@ export function SegmentedBar({
               <div
                 key={part.key}
                 aria-hidden
-                data-quiet={isQuiet(part) ? "" : undefined}
+                data-quiet={isBack(part) ? "" : undefined}
                 onPointerEnter={() => setActive(part.key)}
                 // In forced colours a part keeps its colour, and the share printed on it. Its
                 // edge runs round the whole bar, which the cut leaves above and below the

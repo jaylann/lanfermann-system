@@ -129,7 +129,7 @@
   --lf-on-series-6: #13121c;
   --lf-on-series-muted: #fbfbfd;
 
-  /* White: on the second of five or six parts the off-white text falls just short on a sheet. */
+  /* White, for more room: the off-white text only just reads on the second of five or six parts. */
   --lf-on-ordered: #ffffff;
   --lf-ordered-reach: 1;
 

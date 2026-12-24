@@ -6,22 +6,20 @@ import { type SeriesColor, seriesPaint } from "@/internal/chart/series-color";
 import { swatchShape } from "@/internal/chart/swatch";
 import { cn } from "@/lib/cn";
 
-export type SeriesSwatchProps = Omit<ComponentProps<"span">, "children" | "color"> &
-  (
-    | {
-        /** The colour the part or the series wears in the chart: one of the six, or `muted`. */
-        color: SeriesColor;
-        step?: never;
-        of?: never;
-      }
-    | {
-        color?: never;
-        /** The place of the part in a `SegmentedBar` with `scale="ordered"`, counted from 1. */
-        step: number;
-        /** How many parts that bar has: as many as its `data`, those of nought too. */
-        of: number;
-      }
-  );
+type SquareProps = Omit<ComponentProps<"span">, "children" | "color">;
+
+export type SeriesSwatchProps = SquareProps & {
+  /** The colour the part or the series wears in the chart: one of the six, or `muted`. */
+  color: SeriesColor;
+};
+
+/** The square of a part in an ordered bar, which has a place and no colour of its own. */
+export type SeriesSwatchStepProps = SquareProps & {
+  /** The place of the part in a `SegmentedBar` with `scale="ordered"`, counted from 1. */
+  step: number;
+  /** How many parts that bar has: as many as its `data`, those of nought too. */
+  of: number;
+};
 
 /**
  * The small square a chart's legend sets before a name, for a list a page writes itself: beside
@@ -36,7 +34,16 @@ export type SeriesSwatchProps = Omit<ComponentProps<"span">, "children" | "color
  * to tell a part by its colour alone. A row without a colour in a chart takes none; for the state
  * of a thing there is `Badge`.
  */
-export function SeriesSwatch({ color, step, of, className, style, ...props }: SeriesSwatchProps) {
+export function SeriesSwatch({
+  color,
+  step,
+  of,
+  className,
+  style,
+  ...props
+}:
+  | (SeriesSwatchProps & { step?: never; of?: never })
+  | (SeriesSwatchStepProps & { color?: never })) {
   const { fill } = color === undefined ? orderedPaint(step, of) : seriesPaint(color);
   return (
     <span

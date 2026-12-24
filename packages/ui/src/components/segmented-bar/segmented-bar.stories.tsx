@@ -269,7 +269,7 @@ export const Ordered: Story = {
         // So that the strip shows the parts step back, and not the bar being drawn.
         drawIn={false}
       />
-      <SegmentedBar label="Verträge nach Ende" scale="ordered" data={renewals} />
+      <SegmentedBar label="Verträge nach Ende" scale="ordered" data={renewals} drawIn={false} />
     </div>
   ),
 };
@@ -366,6 +366,29 @@ export const OrderedSurfaces: Story = {
   render: () => <Places />,
 };
 
+/** Pointing at the name of a part of nought leaves the bar as it is, as a test. */
+export const OrderedNought: Story = {
+  name: "Ordered, pointing at nought",
+  render: () => (
+    <SegmentedBar
+      label="Verträge nach Ende"
+      scale="ordered"
+      data={[renewals[0]!, { name: "In zwei Jahren", value: 0 }, renewals[2]!]}
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const names = [...canvasElement.querySelectorAll("li")];
+    const quiet = () => canvasElement.querySelectorAll("[data-quiet]");
+    await userEvent.hover(names[2]!);
+    await waitFor(() => expect(quiet()).toHaveLength(1));
+    await userEvent.hover(names[1]!);
+    await waitFor(() => expect(quiet()).toHaveLength(0));
+    // Names that step back are pale by design, which the check for contrast would report.
+    await userEvent.unhover(canvasElement.querySelector('[data-slot="segmented-bar"]')!);
+    await waitFor(() => expect(names[0]).not.toHaveClass("opacity-50"));
+  },
+};
+
 /** A colour as the browser paints it: red, green and blue from 0 to 255. */
 function painted(colour: string): [number, number, number] {
   const canvas = document.createElement("canvas");
@@ -397,8 +420,8 @@ const partsOf = (bar: Element) => [
 
 /**
  * As a test, on every ground in both modes: each share reads on its step, the steps fall towards
- * the surface that is painted under the bar, and a part that steps back stays readable while the
- * palest one is pointed at.
+ * the surface that is painted under the bar. On the page, a part that steps back stays readable
+ * while the palest one is pointed at (`tokens.test.ts` holds that for every ground).
  */
 export const OrderedReads: Story = {
   name: "Ordered, as a test",
