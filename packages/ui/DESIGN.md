@@ -2611,8 +2611,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   read, and a picture is the picture itself with a hairline inside its edge. On its way it
   carries the system's arc where its symbol stands, and the symbol comes back where the arc
   was. A long name is cut in its middle as a file manager cuts it, exactly, with an ellipsis:
-  „Angebot-Ko…bst.pdf“, the extension and the last three letters kept (`MiddleTruncate`). A
-  failure is said in words, in a tile with the reason.
+  „Angebot-Ko…bst.pdf“, the extension and the last three letters kept (`MiddleTruncate`). It
+  is cut so in the server's HTML already, by the style sheet: the same end stands, and up to a
+  letter's room is left before it. The script then measures the exact cut, and nothing around the
+  name moves. A failure is said in words, in a tile with the reason.
 - **FileGrid** is the view of a folder in a file browser: tiles in as many columns as fit, in
   sections that each start on a row of their own (the folders, „Ordner“, then the files,
   „Dateien“) and share the grid's columns. It measures its columns and says how many. A

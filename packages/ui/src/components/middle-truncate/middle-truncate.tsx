@@ -1,11 +1,19 @@
 "use client";
 
-import { type ComponentProps, useLayoutEffect, useReducer, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 
 import { fitWaiting, keepFitted } from "./fit-together";
+import { splitText } from "./split-text";
 
 export type MiddleTruncateProps = Omit<ComponentProps<"span">, "children"> & {
   /** The whole text, as it is read out: „Angebot_Kowalski_Herbst.pdf“. */
@@ -13,6 +21,49 @@ export type MiddleTruncateProps = Omit<ComponentProps<"span">, "children"> & {
   /** How many letters before the extension stay after the ellipsis. */
   keep?: number;
 };
+
+const never = () => () => {};
+const inBrowser = () => false;
+const onServer = () => true;
+
+/**
+ * The text cut by the style sheet alone, for as long as no script has measured it: in the server's
+ * HTML, and in the browser's first render over it, which has to say the same.
+ *
+ * The whole text and the cut one share a box one line high that wraps. Where the whole text fits,
+ * it stands on the first line and leaves the cut one no width. Where it does not, it falls to the
+ * second line, which is clipped, and the cut one has the first to itself. So a text that fits is
+ * drawn in one piece, with no seam. Half a pixel of it may run over, as when it is measured, where
+ * widths are read rounded.
+ *
+ * The texts are drawn from attributes, which are no text of the page: what is copied or searched
+ * for is the one copy that is read out. They stand in pseudo-elements and not in elements of their
+ * own: every box counts in the first layout of a page with 2,000 names.
+ */
+function CutByStyle({ text, keep }: { text: string; keep: number }) {
+  const { start, end, way, startWay } = splitText(text, keep);
+  return (
+    <span
+      aria-hidden
+      data-text={text}
+      className="col-start-1 row-start-1 flex h-[1lh] flex-wrap content-start overflow-hidden whitespace-nowrap contain-inline-size after:-me-[0.5px] after:flex-[9999_0_auto] after:content-[attr(data-text)]"
+    >
+      <span
+        dir={way}
+        data-start={start}
+        data-end={end}
+        className={cn(
+          "flex min-w-0 flex-[1_1_0] overflow-hidden whitespace-pre",
+          // Gives way first, down to its ellipsis; only then does the end, from its front.
+          "before:min-w-[1em] before:shrink-[9999] before:overflow-hidden before:text-ellipsis before:content-[attr(data-start)]",
+          "after:flex after:min-w-0 after:justify-end after:overflow-hidden after:content-[attr(data-end)]",
+          startWay === "ltr" && "before:[direction:ltr]",
+          startWay === "rtl" && "before:[direction:rtl]",
+        )}
+      />
+    </span>
+  );
+}
 
 /**
  * A name too long for its place, cut in its middle with an ellipsis as a file manager cuts it:
@@ -22,13 +73,18 @@ export type MiddleTruncateProps = Omit<ComponentProps<"span">, "children"> & {
  * ellipsis.
  *
  * It is as wide as the whole text where that fits, and narrower where its place runs out: the
- * cut is measured in the text's own font and worked out again when the place changes. Assistive
- * tech hears the whole text, never the ellipsis.
+ * cut is measured in the text's own font and worked out again when the place changes. In the
+ * server's HTML it is cut as well, by the style sheet: the same end stays, and up to a letter's
+ * room is left before it until the script has measured. Assistive tech hears the whole text, never
+ * the ellipsis.
  */
 export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: MiddleTruncateProps) {
   const room = useRef<HTMLSpanElement>(null);
   const probe = useRef<HTMLSpanElement>(null);
-  const [shown, setShown] = useState(text);
+  // Only over the server's HTML: a name that comes later is measured before it is painted.
+  const fromServer = useSyncExternalStore(never, inBrowser, onServer);
+  /** The cut that was measured; `undefined` until there is one. */
+  const [shown, setShown] = useState(fromServer && text.trim() ? undefined : text);
   const [round, wake] = useReducer((count: number) => count + 1, 0);
   const fittedRound = useRef(0);
   // Measured on the page by an unseen copy in the text's own font: measured on a canvas, the cuts
@@ -59,9 +115,15 @@ export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: Mid
       className={cn("grid min-w-0 grid-cols-[minmax(0,max-content)]", className)}
       {...props}
     >
-      <span aria-hidden className="col-start-1 row-start-1 overflow-hidden whitespace-nowrap">
-        {shown}
-      </span>
+      {/* The measured cut stands in an element of its own, not in the other's: that one would have
+          to change from a flex box to a line, which a browser may count as a move. */}
+      {shown === undefined ? (
+        <CutByStyle text={text} keep={keep} />
+      ) : (
+        <span aria-hidden className="col-start-1 row-start-1 overflow-hidden whitespace-nowrap">
+          {shown}
+        </span>
+      )}
       {/* Unseen: where a cut is measured, as wide as its text. The box around it has no size and
           clips it, so the text takes no room and nothing around the name can be scrolled to it.
           The box stands in the grid: placed `absolute` it would hang off whatever is positioned
