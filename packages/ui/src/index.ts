@@ -1280,6 +1280,7 @@ export {
 export {
   WithinLimits,
   type WithinLimitsArea,
+  type WithinLimitsFormat,
   type WithinLimitsItem,
   type WithinLimitsProps,
   type WithinLimitsWords,

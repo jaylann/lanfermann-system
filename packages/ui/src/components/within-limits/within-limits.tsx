@@ -125,14 +125,14 @@ export type WithinLimitsProps = Omit<ComponentProps<"div">, "children"> & {
   /**
    * How amounts are written: `Intl.NumberFormat` options, bands of them by size
    * (`ChartNumberFormat`), or a function that writes one amount as text. The function gets the
-   * list's locale as the kit's own take it, so „2,5 s“ is `format={formatDuration}`.
+   * list's locale as the kit's own take it, so „7,5 s“ is `format={formatDuration}`.
    *
-   * A figure that would read as if it were within a limit it is past („2,5 s, mittel“ where good
-   * ends at 2,5 s) gets as many more decimals as it needs, up to three: „2,504 s“.
+   * A figure that would read as if it stood on the other side of a limit („25,1 mm, mittel“ where
+   * good ends at 25,1 mm) gets as many more decimals as it needs, up to three: „25,104 mm“.
    *
    * A function gives up what only options can do. Its text is never shortened, so where an amount
    * has little room it should be short itself. It writes the limits too, so it should not round
-   * them. A figure it writes like the limit it is past is said as a bound, „über 2,5 s“. Masked, no
+   * them. A figure it writes like the limit it is past is said as a bound, „über 7,5 s“. Masked, no
    * unit stands beside the glyphs. A Server Component can't hand one over.
    */
   format?: WithinLimitsFormat;

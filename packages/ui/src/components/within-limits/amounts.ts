@@ -10,7 +10,7 @@ import { endsOn, type Limits, standingOf, type Stood } from "./limits";
 /**
  * How amounts are written: `Intl.NumberFormat` options, bands of them by size (`ChartNumberFormat`),
  * or a function that writes one amount as text. The function is called with the list's locale as the
- * kit's own are, so `formatDuration` („2,5 s“) can be handed over as it is.
+ * kit's own are, so `formatDuration` („7,5 s“) can be handed over as it is.
  */
 export type WithinLimitsFormat =
   ChartNumberFormat | ((amount: number, options: { locale: string }) => string);
@@ -90,7 +90,7 @@ function withMore(
   };
 }
 
-/** The number that is read where `amount` is written with `options`: 2.5 where 2.504 is „2,5 s“. */
+/** The number that is read where `amount` is written with `options`: 25.1 where 25.104 is „25,1 mm“. */
 function readAs(amount: number, options: Intl.NumberFormatOptions, language: string): number {
   // In digits `Number` knows, whatever ones the language has.
   const format = numberFormatter(language, { ...options, numberingSystem: "latn" });
@@ -122,9 +122,9 @@ function limitPast({ verdict, side }: Stood, limits: Limits): number | undefined
 
 /**
  * The figure of a row, as the caller has it rounded, unless it would then belie the verdict beside
- * it: 2.504 where good ends at 2.5 is „2,504 s“, not „2,5 s, mittel“. It gets the fewest decimals
+ * it: 25.104 where good ends at 25.1 is „25,104 mm“, not „25,1 mm, mittel“. It gets the fewest decimals
  * more with which the written number has the verdict of the real one. Where a few are not enough, or
- * a function writes it, whose decimals nobody can add, it is said as a bound: „über 2,5 s“.
+ * a function writes it, whose decimals nobody can add, it is said as a bound: „über 25,1 mm“.
  */
 export function figureOf(
   amount: number,
