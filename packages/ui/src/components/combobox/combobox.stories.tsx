@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
 
 import {
   Combobox,
+  ComboboxChips,
   ComboboxCollection,
   ComboboxContent,
   ComboboxGroup,
@@ -219,6 +221,149 @@ export const Keyboard: Story = {
       // The sheet fades in: it is there before it can be seen.
       await waitFor(() => expect(screen.getByText("Kein Kunde gefunden.")).toBeVisible());
       await userEvent.keyboard("{Escape}");
+    });
+  },
+};
+
+/** Orders enough to scroll: the chosen one stands far below the first rows. */
+const ORDERS: ComboboxOption[] = Array.from({ length: 60 }, (_, index) => ({
+  value: `a-${2001 + index}`,
+  label: `Auftrag ${2001 + index}`,
+}));
+const CHOSEN_ORDER = ORDERS[44]!;
+const ORDER_GROUPS = [
+  { value: "Offen", items: ORDERS.slice(0, 30) },
+  { value: "Erledigt", items: ORDERS.slice(30) },
+];
+
+const orderRow = (order: ComboboxOption) => <ComboboxItem key={order.value} value={order} />;
+
+/** Lets the reader make an order that is not in the list yet. */
+function OrderMaker() {
+  const [orders, setOrders] = useState(ORDERS);
+  const [order, setOrder] = useState<ComboboxOption | null>(CHOSEN_ORDER);
+  return (
+    <Combobox
+      items={orders}
+      locale="de-DE"
+      value={order}
+      onValueChange={setOrder}
+      onCreate={(label) => {
+        const made = { value: label, label };
+        setOrders((before) => [...before, made]);
+        return made;
+      }}
+    >
+      <ComboboxInput aria-label="Auftrag, auch neu" />
+      <ComboboxContent>{orderRow}</ComboboxContent>
+    </Combobox>
+  );
+}
+
+/**
+ * However the list is opened (a press on the field, on the chevron, an arrow key), the chosen row
+ * is the marked one and stands in sight, so Enter leaves the choice as it is. Only typing marks
+ * the first match. In groups, with several chosen and with a row that creates, too.
+ */
+export const OpensOnChosen: Story = {
+  render: () => (
+    <div className="flex w-80 flex-col gap-4">
+      <Combobox items={ORDERS} locale="de-DE" defaultValue={CHOSEN_ORDER}>
+        <ComboboxInput aria-label="Auftrag" />
+        <ComboboxContent>{orderRow}</ComboboxContent>
+      </Combobox>
+      <Combobox items={ORDER_GROUPS} locale="de-DE" defaultValue={CHOSEN_ORDER}>
+        <ComboboxInput aria-label="Auftrag nach Stand" />
+        <ComboboxContent>
+          {(group: (typeof ORDER_GROUPS)[number]) => (
+            <ComboboxGroup key={group.value} items={group.items}>
+              <ComboboxGroupLabel>{group.value}</ComboboxGroupLabel>
+              <ComboboxCollection>{orderRow}</ComboboxCollection>
+            </ComboboxGroup>
+          )}
+        </ComboboxContent>
+      </Combobox>
+      <Combobox multiple items={ORDERS} locale="de-DE" defaultValue={[CHOSEN_ORDER]}>
+        <ComboboxChips aria-label="Aufträge" />
+        <ComboboxContent>{orderRow}</ComboboxContent>
+      </Combobox>
+      <OrderMaker />
+      <Combobox
+        items={ORDERS}
+        locale="de-DE"
+        defaultValue={{ value: "a-1987", label: "Auftrag 1987" }}
+      >
+        <ComboboxInput aria-label="Auftrag aus dem Archiv" />
+        <ComboboxContent>{orderRow}</ComboboxContent>
+      </Combobox>
+    </div>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const marked = () =>
+      screen.getByRole("listbox").querySelector<HTMLElement>("[data-highlighted]");
+    const press = {
+      field: (input: HTMLElement) => userEvent.click(input),
+      chevron: (input: HTMLElement) =>
+        userEvent.click(
+          within(input.closest<HTMLElement>('[data-slot="combobox-input-group"]')!).getByRole(
+            "button",
+            { name: "Liste öffnen" },
+          ),
+        ),
+      arrow: async (input: HTMLElement) => {
+        input.focus();
+        await userEvent.keyboard("{ArrowDown}");
+      },
+    };
+    const closed = () =>
+      waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+
+    for (const name of ["Auftrag", "Auftrag nach Stand", "Aufträge", "Auftrag, auch neu"]) {
+      const input = canvas.getByRole("combobox", { name });
+      for (const way of ["field", "chevron", "arrow"] as const) {
+        await step(
+          `${name}: opened by the ${way}, the chosen row is marked, in sight`,
+          async () => {
+            await press[way](input);
+            await waitFor(() => expect(marked()).toHaveTextContent(CHOSEN_ORDER.label));
+            await waitFor(async () => {
+              const list = screen.getByRole("listbox").getBoundingClientRect();
+              const row = marked()!.getBoundingClientRect();
+              await expect(row.top).toBeGreaterThanOrEqual(list.top - 1);
+              await expect(row.bottom).toBeLessThanOrEqual(list.bottom + 1);
+            });
+            await userEvent.keyboard("{Escape}");
+            await closed();
+          },
+        );
+      }
+    }
+
+    const input = canvas.getByRole("combobox", { name: "Auftrag" });
+    await step("Enter right after opening keeps the choice", async () => {
+      await press.field(input);
+      await waitFor(() => expect(marked()).toHaveTextContent(CHOSEN_ORDER.label));
+      await userEvent.keyboard("{Enter}");
+      await closed();
+      await expect(input).toHaveValue(CHOSEN_ORDER.label);
+    });
+
+    await step("Typing marks the first match", async () => {
+      await userEvent.clear(input);
+      await userEvent.keyboard("203");
+      await waitFor(() => expect(marked()).toHaveTextContent("Auftrag 2030"));
+      await userEvent.keyboard("{Escape}");
+      await closed();
+    });
+
+    await step("A chosen one that the list does not hold: no row is marked", async () => {
+      const archived = canvas.getByRole("combobox", { name: "Auftrag aus dem Archiv" });
+      await press.field(archived);
+      await waitFor(() => expect(screen.getByRole("listbox")).toBeVisible());
+      await expect(marked()).toBeNull();
+      await userEvent.keyboard("{Enter}");
+      await closed();
+      await expect(archived).toHaveValue("Auftrag 1987");
     });
   },
 };
