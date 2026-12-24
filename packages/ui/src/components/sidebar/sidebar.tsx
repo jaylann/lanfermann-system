@@ -850,18 +850,34 @@ function standing({ current, within, rail }: { current: boolean; within: boolean
   };
 }
 
-/** The subpages under an entry. They fold open and shut, and what stands below moves with them. */
+/**
+ * The subpages under an entry. They fold open and shut, and what stands below moves with them.
+ * One that comes in while the entry stands is `joining`; what is there on load is not.
+ */
 function SubpageList({
   open,
+  joining = false,
   className,
   children,
   ...props
-}: ComponentProps<"div"> & { open: boolean }) {
+}: ComponentProps<"div"> & { open: boolean; joining?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Only as it comes in. A list that kept its mark would open from nothing each time it is drawn
+  // again (its group unfolds, the sidebar is back from the drawer), and the group measures it
+  // while it is still shut. Asking for what runs lets the browser take the start up; the mark has
+  // done its work then.
+  useLayoutEffect(() => {
+    if (!joining) return;
+    box.current?.getAnimations();
+    box.current?.removeAttribute("data-joining");
+  }, [joining]);
   return (
     <div
       {...props}
+      ref={box}
       data-slot="sidebar-sub"
       data-open={open ? "" : undefined}
+      data-joining={joining ? "" : undefined}
       // Folded away they are still in the page, so they can fold open and shut; nothing in
       // them can be reached then.
       inert={!open}
@@ -1103,8 +1119,9 @@ function subpagesOf(sub: ReactNode): Subpages[] {
   return [{ key: (isValidElement(sub) ? sub.key : null) ?? "subpages", sub }];
 }
 
-/** A list that comes in while the entry stands: it opens from nothing (what is there on load does not). */
-const joins = "data-open:starting:grid-rows-[0fr] data-open:starting:opacity-0";
+/** A list that comes in while the entry stands: it opens from nothing. */
+const joins =
+  "data-joining:data-open:starting:grid-rows-[0fr] data-joining:data-open:starting:opacity-0";
 
 /**
  * A list that gives way to another one: its place closes on the spring the other opens on, so
@@ -1247,6 +1264,7 @@ export function SidebarMenu({
               onTransitionEnd={onceStill("grid-template-rows", own.onTransitionEnd)}
               onTransitionCancel={onceStill("grid-template-rows", own.onTransitionCancel)}
               open={unfolded && !place.leaving}
+              joining={place.joining}
               className={cn(place.joining && joins, place.leaving && sub ? givesWay : undefined)}
             >
               {place.item.sub}

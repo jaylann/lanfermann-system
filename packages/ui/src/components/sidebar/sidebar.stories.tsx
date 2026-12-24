@@ -1645,6 +1645,17 @@ export const MenuSubpagesKeyboard: Story = {
       },
     );
 
+    await step("hidden and drawn again, as in a group that unfolds, they stand open", async () => {
+      row.style.display = "none";
+      await expect(lists()[0]!.offsetHeight).toBe(0);
+      const film = filmed(row);
+      row.style.removeProperty("display");
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const drawn = film().flatMap((frame) => frame.filter((list) => list.height > 0));
+      await expect(drawn.length).toBeGreaterThan(0);
+      await expect(drawn.every((list) => list.height === list.full)).toBe(true);
+    });
+
     await step("left while they still fold open, they fold away from there", async () => {
       await choose("Artikel");
       await waitFor(() => expect(lists()).toHaveLength(0));
