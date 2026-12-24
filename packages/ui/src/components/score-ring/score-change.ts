@@ -28,14 +28,18 @@ const rankOf = (band: Band | undefined) =>
  * Which way is good news, read from what the bands say of the two ends of the scale: `up` for a
  * score that is good from 90, `down` for a load that is good up to 20. `none` where they do not
  * say: the ends are as good as each other, one of them is `neutral` or in no band, or a band
- * between them is better than both, so that neither way is good all along.
+ * between them is better than both, so that neither way is good all along. A band outside the
+ * scale has no say.
  */
 export function goodWay(bands: readonly Band[], min: number, max: number): "up" | "down" | "none" {
   const low = rankOf(bandOf(min, bands));
   const high = rankOf(bandOf(max, bands));
   if (low === undefined || high === undefined || low === high) return "none";
   const best = Math.max(low, high);
-  if (bands.some((band) => (rankOf(band) ?? 0) > best)) return "none";
+  const isBetterBetween = bands.some(
+    (band) => (band.from ?? min) <= max && (band.upTo ?? max) >= min && (rankOf(band) ?? 0) > best,
+  );
+  if (isBetterBetween) return "none";
   return high > low ? "up" : "down";
 }
 

@@ -39,6 +39,18 @@ describe("goodWay", () => {
   it("goes by the scale's own ends", () => {
     expect(goodWay([{ from: 4, tone: "success" }, { tone: "danger" }], 1, 5)).toBe("up");
     expect(goodWay([{ from: 4, tone: "success" }, { tone: "danger" }], 5, 10)).toBe("none");
+    // The good band lies outside the scale: what is left of the bands still says which way.
+    expect(goodWay(BANDS.up, 0, 80)).toBe("up");
+    expect(goodWay(BANDS.down, 30, 100)).toBe("down");
+  });
+
+  it("says neither where there is one band, and passes over a gap between two", () => {
+    expect(goodWay([{ tone: "success" }], 0, 100)).toBe("none");
+    const gap: Band[] = [
+      { from: 90, tone: "success" },
+      { upTo: 40, tone: "danger" },
+    ];
+    expect(goodWay(gap, 0, 100)).toBe("up");
   });
 });
 

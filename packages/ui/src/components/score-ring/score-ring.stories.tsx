@@ -352,5 +352,19 @@ export const ReadChange: Story = {
       const ring = row.querySelector('[data-slot="score-ring-ring"]')!.getBoundingClientRect();
       await expect(labels[0]! - ring.bottom > 20).toBe(hasChange);
     }
+
+    // A hidden ring keeps no line for the others, whether it stands before or after them.
+    const [first, second, , last] = [
+      ...rows[1]!.querySelectorAll<HTMLElement>('[data-slot="score-ring"]'),
+    ];
+    const label = second!.querySelector('[data-slot="score-ring-label"]')!;
+    const keepsLine = () => parseFloat(getComputedStyle(label).marginTop) > 0;
+    first!.hidden = true;
+    await expect(keepsLine()).toBe(true);
+    last!.hidden = true;
+    await expect(keepsLine()).toBe(false);
+    first!.hidden = false;
+    await expect(keepsLine()).toBe(true);
+    last!.hidden = false;
   },
 };
