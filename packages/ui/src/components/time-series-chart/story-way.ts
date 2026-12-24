@@ -84,7 +84,7 @@ type Made = {
 
 const euro = { style: "currency", currency: "EUR", maximumFractionDigits: 0 } as const;
 
-function make({
+export function make({
   rough = 60,
   label = "Einnahmen der letzten 30 Tage",
   format = euro,

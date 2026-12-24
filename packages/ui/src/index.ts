@@ -1336,7 +1336,11 @@ export {
   type ZoneGridZone,
 } from "./components/zone-grid/zone-grid";
 export { type ChartDetail } from "./internal/chart/details";
-export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
+export {
+  type ChartFormatBand,
+  type ChartFormatFunction,
+  type ChartNumberFormat,
+} from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { type UsualBetter, type UsualColors } from "./internal/chart/usual";
 export { readClipboard, writeClipboard } from "./internal/clipboard";

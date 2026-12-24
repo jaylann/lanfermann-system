@@ -27,6 +27,7 @@ import { forcedBand, forcedColumn, forcedRule, markInkOf } from "@/internal/char
 import {
   axisFormat,
   chartFormat,
+  type ChartFormatFunction,
   type ChartNumberFormat,
   writesWhole,
 } from "@/internal/chart/format";
@@ -86,16 +87,19 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
    */
   tone?: "neutral" | "accent";
   /**
-   * How values are written: `Intl.NumberFormat` options, or bands of them by size
+   * How values are written: `Intl.NumberFormat` options, bands of them by size
    * (`ChartNumberFormat`) for values that span orders of magnitude („0,000001 $“ beside
-   * „1,50 $“). The value axis takes the last band's.
+   * „1,50 $“), or a function that writes one amount as text (`ChartFormatFunction`, which says what
+   * it gives up). The function gets the chart's locale as the kit's own take it, so „2,5 s“ is
+   * `format={formatDuration}`. The value axis takes the last band's, or the function. A Server
+   * Component can't hand one over.
    */
-  format?: ChartNumberFormat;
+  format?: ChartNumberFormat | ChartFormatFunction;
   /**
    * Whether the values are whole numbers (visitors, orders, requests): the axis then marks
    * whole numbers only, so a quiet minute's top of 1 reads 0 and 1, not quarters. On where
-   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent). A `step` wins
-   * over it.
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent; a function that writes
+   * a half like a whole). A `step` wins over it.
    */
   integer?: boolean;
   /**
@@ -284,7 +288,7 @@ export function BarChart<Row>({
   legend = true,
   tone = "neutral",
   format,
-  integer = writesWhole(format),
+  integer: integerProp,
   step,
   locale,
   height = 240,
@@ -316,6 +320,7 @@ export function BarChart<Row>({
     HTMLDivElement
   >();
   const numbers = chartFormat(locale ?? tag, format);
+  const integer = integerProp ?? writesWhole(format, locale ?? tag);
   const masked = useMasked(maskedProp);
   const unit = maskUnit(locale ?? tag, axisFormat(format));
   /** A figure as it is said and written: not at all while the chart is masked. */

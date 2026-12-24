@@ -15,7 +15,9 @@ import {
   revenueMonths,
   serviceCostDays,
 } from "@/components/time-series-chart/story-data";
+import type { ChartFormatFunction } from "@/internal/chart/format";
 import { toTime } from "@/internal/chart/time";
+import { formatDuration } from "@/lib/format";
 
 import { BarChart, type BarChartProps } from "./bar-chart";
 import {
@@ -330,6 +332,75 @@ export const AmountsInBandsKeyboard: Story = {
       );
       await expect(cells).toEqual(["0,000001 $", "0,05 $", "0,30 $", "1,50 $"]);
     });
+  },
+};
+
+// Invented: what the search of a small library spends an answer's seconds on, by weekday.
+const answerParts = [
+  { tag: "Mo", verbindung: 0.31, suche: 1.74, seite: 0.43 },
+  { tag: "Di", verbindung: 0.28, suche: 1.52, seite: 0.39 },
+  { tag: "Mi", verbindung: 0.34, suche: 2.06, seite: 0.47 },
+  { tag: "Do", verbindung: 0.29, suche: 1.61, seite: 0.41 },
+  { tag: "Fr", verbindung: 0.52, suche: 2.83, seite: 0.6 },
+  { tag: "Sa", verbindung: 0.41, suche: 2.31, seite: 0.52 },
+];
+
+/** Two decimals for a value, and beside a line of the axis as many as it needs. */
+const seconds: ChartFormatFunction = (amount, { locale, decimals = 2 }) =>
+  formatDuration(amount, { locale, decimals });
+
+const answerChart = (props?: { masked?: boolean }) => (
+  <BarChart
+    className="w-[42rem] max-w-full"
+    label="Antwortzeit der Buchsuche nach Wochentag"
+    data={answerParts}
+    x="tag"
+    layout="stacked"
+    series={[
+      { key: "verbindung", label: "Verbindung" },
+      { key: "suche", label: "Suche" },
+      { key: "seite", label: "Seite" },
+    ]}
+    format={seconds}
+    {...props}
+  />
+);
+
+/** A function as `format`: „2,48 s“, where `Intl` has „2,48 Sek.“. The axis stays round. */
+export const FormatAsAFunction: Story = {
+  name: "Format as a function",
+  render: () => answerChart(),
+};
+
+/** Hidden, the unit the function writes stays beside the glyphs. */
+export const FormatAsAFunctionMasked: Story = {
+  name: "Format as a function, masked",
+  render: () => answerChart({ masked: true }),
+};
+
+/** As a test: the readout, the sum, the keys and the table are the function's text, the axis is round. */
+export const FormatAsAFunctionKeyboard: Story = {
+  name: "Format as a function: keyboard",
+  render: () => answerChart(),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    canvas.getByRole("group", { name: /Antwortzeit der Buchsuche/ }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        /^Mo: Verbindung 0,31\ss, Suche 1,74\ss, Seite 0,43\ss, Summe 2,48\ss$/,
+      ),
+    );
+    await expect(canvasElement.querySelector('[data-slot="chart-readout"]')).toHaveTextContent(
+      /2,48\ss\s*Summe/,
+    );
+    const lines = [...canvasElement.querySelectorAll('[data-slot="rolling-number"] .sr-only')];
+    await expect(lines.map((line) => line.textContent)).toEqual([
+      "0\u00a0s",
+      "1\u00a0s",
+      "2\u00a0s",
+      "3\u00a0s",
+      "4\u00a0s",
+    ]);
   },
 };
 

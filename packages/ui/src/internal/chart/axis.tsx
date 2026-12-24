@@ -2,16 +2,23 @@
 
 import { useEffect, useState } from "react";
 
-import { RollingNumber } from "@/components/rolling-number/rolling-number";
+import { RollingFigure } from "@/components/rolling-number/rolling-number";
 import { cn } from "@/lib/cn";
 
 import { forcedRule } from "./forced-colors";
-import { axisOptions } from "./format";
+import { axisOptions, chartFormat, type ChartFormatFunction } from "./format";
 import { lane, laneAt } from "./lane";
-import { type Bend, placeOn } from "./spike-axis";
+import { type Bend, placeOn, type SpikeAxis } from "./spike-axis";
 
 /** A line of a value axis: its place in the order, its value, and its share up the plot. */
-export type AxisTick = { key: number; value: number; at: number; leaving: boolean };
+export type AxisTick = {
+  key: number;
+  value: number;
+  at: number;
+  leaving: boolean;
+  /** It stands at a value of its own, the top of a spike, and at no step of the axis. */
+  own: boolean;
+};
 
 type Kept = {
   ticks: readonly number[];
@@ -25,6 +32,10 @@ type Kept = {
  * downwards, so the lines of an axis that is turned over are not taken for the ones before.
  */
 const keyOf = (index: number, [start, end]: [number, number]) => (start > end ? -1 - index : index);
+
+/** Where an axis with these ends gives way, its last line stands at the spike's own value. */
+export const ownLine = ({ domain, bend }: Pick<SpikeAxis, "domain" | "bend">): number | undefined =>
+  bend && domain[1];
 
 /**
  * The lines of a value axis, each kept by its place in the order rather than by its value: when
@@ -53,6 +64,7 @@ export function useAxisTicks(
         value,
         at: placeOn(kept, value),
         leaving: true,
+        own: value === ownLine(kept),
       }))
       .filter((tick) => !standing.has(tick.key));
     setKept({
@@ -82,6 +94,7 @@ export function useAxisTicks(
       value,
       at: placeOn({ domain, bend }, value),
       leaving: false,
+      own: value === ownLine({ domain, bend }),
     })),
     ...kept.leaving,
   ];
@@ -114,7 +127,7 @@ export function AxisLabels({
 }: {
   ticks: readonly AxisTick[];
   locale?: Intl.LocalesArgument;
-  format?: Intl.NumberFormatOptions;
+  format?: Intl.NumberFormatOptions | ChartFormatFunction;
   /** The chart is masked: every number of the axis is glyphs, the lines stay where they are. */
   masked?: boolean;
   /**
@@ -128,7 +141,14 @@ export function AxisLabels({
   // The lines that stand decide the decimals together, as the column's sizer does. A line on
   // its way out keeps the ones it was written with, so it does not round as it fades.
   const standing = ticks.filter((tick) => !tick.leaving).map((tick) => tick.value);
-  const options = axisOptions(format, standing, locale);
+  const own = ticks.find((tick) => tick.own && !tick.leaving)?.value;
+  const written = (lines: readonly number[], own?: number) =>
+    typeof format === "function"
+      ? chartFormat(locale, format).axisFor(lines, own)
+      : axisOptions(format, lines, locale);
+  const lines = written(standing, own);
+  const formatOf = (tick: AxisTick) =>
+    tick.leaving ? written([...standing, tick.value], tick.own ? tick.value : undefined) : lines;
   return (
     <>
       {ticks.map((tick) => (
@@ -150,14 +170,12 @@ export function AxisLabels({
               marked && "leading-4",
             )}
           >
-            <RollingNumber
+            <RollingFigure
               value={tick.value}
               masked={masked}
               maskLength={AXIS_GLYPHS}
               locale={locale}
-              format={
-                tick.leaving ? axisOptions(format, [...standing, tick.value], locale) : options
-              }
+              format={formatOf(tick)}
             />
           </span>
           {marked && tick.at > 0 && (

@@ -2,7 +2,13 @@
  * How a `WithinLimits` writes its amounts: a figure rounded as the caller asks, but never so far
  * that it contradicts its verdict, and a limit never rounded. Pure and server-safe.
  */
-import { type ChartNumberFormat, compact, optionsFor } from "@/internal/chart/format";
+import {
+  type ChartFormatFunction,
+  type ChartNumberFormat,
+  compact,
+  optionsFor,
+  withoutNoise,
+} from "@/internal/chart/format";
 import { numberFormatter } from "@/lib/format";
 
 import { endsOn, type Limits, standingOf, type Stood } from "./limits";
@@ -12,8 +18,7 @@ import { endsOn, type Limits, standingOf, type Stood } from "./limits";
  * or a function that writes one amount as text. The function is called with the list's locale as the
  * kit's own are, so `formatDuration` („7,5 s“) can be handed over as it is.
  */
-export type WithinLimitsFormat =
-  ChartNumberFormat | ((amount: number, options: { locale: string }) => string);
+export type WithinLimitsFormat = ChartNumberFormat | ChartFormatFunction;
 
 /** An amount as its figure is written, then without its unit, then short as well: „2,4 Mio.“. */
 export type Writes = Record<"full" | "bare" | "short", (amount: number) => string>;
@@ -27,9 +32,6 @@ function once(write: (amount: number) => string): (amount: number) => string {
     return text;
   };
 }
-
-/** `amount` without what adding floats leaves: 0.7 + 0.1 is 0.8, also for who rounds it down. */
-const withoutNoise = (amount: number) => Number(amount.toPrecision(15));
 
 /** The most decimals a limit is written with: past them is only what adding floats leaves. */
 const MOST = 12;
