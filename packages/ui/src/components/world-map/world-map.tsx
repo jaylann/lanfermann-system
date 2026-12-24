@@ -1,6 +1,5 @@
 "use client";
 
-import { Globe02Icon, SearchAddIcon } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
   type CSSProperties,
@@ -14,10 +13,8 @@ import {
   useState,
 } from "react";
 
-import { Button } from "@/components/button/button";
 import { HeatLegend } from "@/components/heatmap/heat-legend";
 import { heatStepColor, type HeatTone } from "@/components/heatmap/heat-scale";
-import { Icon } from "@/components/icon/icon";
 import { linkVariants } from "@/components/link/link-variants";
 import { useMasked } from "@/components/masked/mask-context";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
@@ -28,6 +25,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { type CountryNames, CountryTable, useCountryWords } from "./country-words";
+import { MapKey } from "./map-key";
 import {
   type Counted,
   MapCountries,
@@ -38,6 +36,7 @@ import {
   ReadOutline,
 } from "./map-shapes";
 import type { WorldMapCountry } from "./types";
+import { wholeFromClasses, type WorldMapWholeFrom } from "./whole-from";
 import {
   countryAt,
   countryNear,
@@ -49,10 +48,9 @@ import {
   standsIn,
   stepsOf,
   tallyOf,
-  transformOf,
   underAMark,
+  viewOf,
   WIDTH,
-  zoomOf,
 } from "./world";
 
 /** The words a `WorldMap` says on its own (`words`). */
@@ -109,6 +107,16 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
    * runs to the text colour, for a page where Indigo is spent.
    */
   tone?: HeatTone;
+  /**
+   * Whether the map opens on the whole world, and not on the countries that bring most of the
+   * amount: always, or from a width of its own on (`WorldMapWholeFrom`). `"@lg"` shows the world at
+   * a glance on a wide card, and a phone, where Germany would be 7px wide, still opens close up.
+   * With a width the view follows the map's width until the key or the arrow keys change it; from
+   * then on it stays as the reader left it. It is right in the server's page, nothing zooms on load,
+   * and nothing when the amounts arrive. The key says the way back from the start. Without effect
+   * where the amounts come from far apart, as the map then shows the whole world anyway.
+   */
+  defaultWhole?: boolean | WorldMapWholeFrom;
   /** The words at the two ends of the scale. */
   scaleLabels?: [less: string, more: string];
   /**
@@ -174,8 +182,6 @@ function WhereRoom({ letters, children }: { letters: number; children: ReactNode
 
 /** A mark of a small country that a pointer can be on. */
 const MARK = '[data-slot="world-map-mark"][data-code]';
-/** The frame of the whole world, so that the zoom goes from one to the other. */
-const WORLD = [0, 0, WIDTH, HEIGHT] as const;
 
 /** How many countries without a place on the map are named before the rest is counted. */
 const MOST_OFF_MAP = 3;
@@ -189,6 +195,7 @@ export function WorldMap({
   locale,
   names,
   tone = "accent",
+  defaultWhole = false,
   scaleLabels,
   drawIn = true,
   masked: maskedProp,
@@ -217,7 +224,8 @@ export function WorldMap({
   const [pointed, setPointed] = useState<string | null>(null);
   const [keyed, setKeyed] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  const [whole, setWhole] = useState(false);
+  /** The view the key or the arrows went to; until then the map stands as `defaultWhole` says. */
+  const [chosen, setChosen] = useState<boolean>();
   /** Whether the countries have come in: what is drawn anew from then on stands there at once. */
   const [arrived, setArrived] = useState(false);
 
@@ -239,7 +247,9 @@ export function WorldMap({
     () => frameOf(ranked, (code) => rows.get(code)?.value ?? 0),
     [ranked, rows],
   );
-  const framed = frame !== null && !whole;
+  const whole = chosen ?? defaultWhole;
+  const byWidth = frame !== null && typeof whole === "string";
+  const view = viewOf(whole === true ? null : frame, byWidth);
 
   const codes = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const told = useCountryWords({
@@ -341,7 +351,11 @@ export function WorldMap({
   /** From the frame to the whole world, or back. */
   const turn = () => {
     onKey.current = false;
-    setWhole(!whole);
+    // Where the map goes by its width, only the page knows what it shows.
+    const shown = () =>
+      map.current !== null &&
+      Number(getComputedStyle(map.current).getPropertyValue("--map-whole")) === 1;
+    setChosen(!(typeof whole === "string" ? shown() : whole));
   };
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
@@ -441,7 +455,7 @@ export function WorldMap({
     setKeyed(code);
     // The keys go to every country, so the map shows the whole world once one is cut by its frame.
     const place = PLACES.get(code);
-    if (frame && place && !standsIn(place, frame)) setWhole(true);
+    if (frame && place && !standsIn(place, frame)) setChosen(true);
   };
 
   // --- drawing in ---------------------------------------------------------------------------------
@@ -506,13 +520,11 @@ export function WorldMap({
   };
   const reading = shapeOf(active);
   const naming = shapeOf(named);
-  const shown = framed ? frame : WORLD;
-  const [left, top, right, bottom] = shown;
   const plot = (
     <div
       ref={map}
       data-slot="world-map-map"
-      data-framed={framed || undefined}
+      data-framed={(frame !== null && whole === false) || undefined}
       role="group"
       aria-roledescription={words.chart}
       aria-label={`${label}. ${words.hint}`}
@@ -533,17 +545,20 @@ export function WorldMap({
         if (event.currentTarget.contains(event.relatedTarget)) return;
         setKeyed(null);
       }}
-      className="min-w-0 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-      style={{ "--map-zoom": zoomOf(shown) } as CSSProperties}
+      className={cn(
+        "min-w-0 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+        byWidth && wholeFromClasses[whole].map,
+      )}
+      style={{ "--map-zoom": view.zoom } as CSSProperties}
     >
       <div
         data-slot="world-map-view"
         style={
           {
-            "--cut-left": left > 0 ? 1 : 0,
-            "--cut-top": top > 0 ? 1 : 0,
-            "--cut-right": right < WIDTH ? 1 : 0,
-            "--cut-bottom": bottom < HEIGHT ? 1 : 0,
+            "--cut-left": view.cut.left,
+            "--cut-top": view.cut.top,
+            "--cut-right": view.cut.right,
+            "--cut-bottom": view.cut.bottom,
           } as CSSProperties
         }
       >
@@ -555,7 +570,7 @@ export function WorldMap({
           <g
             ref={layer}
             className="transition-[transform] spring-glide motion-reduce:transition-none"
-            style={{ transform: transformOf(shown) }}
+            style={{ transform: view.transform }}
             onAnimationEnd={onArrival}
           >
             <MapCountries {...shapes} />
@@ -617,7 +632,7 @@ export function WorldMap({
       )}
       {...props}
     >
-      <div className="@container isolate flex min-w-0 flex-col gap-3">
+      <div className="@container/map isolate flex min-w-0 flex-col gap-3">
         <div
           data-slot="world-map-head"
           // By width alone, never by whether there is a key, so nothing moves when amounts arrive.
@@ -646,9 +661,9 @@ export function WorldMap({
           <div className="pointer-events-none flex min-h-5 flex-wrap items-center justify-between gap-x-3">
             <HeatLegend className="shrink-0" labels={scaleLabels} tone={tone} />
             {frame && (
-              <Button
-                variant="quiet"
-                size="sm"
+              <MapKey
+                whole={whole}
+                words={words}
                 // At the line's end also where it has to wrap (long words at the scale's ends). Its
                 // room for a finger lies over the map, which would take the lower part of it.
                 className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full [--touch-target-z:1]"
@@ -656,24 +671,7 @@ export function WorldMap({
                   onKey.current = true;
                 }}
                 onClick={turn}
-              >
-                <Icon icon={whole ? SearchAddIcon : Globe02Icon} size={14} />
-                {/* As wide as the longer word, so nothing around it moves when it changes. Beside
-                    the scale there is room for it from a phone of 360px on; below, its icon. */}
-                <span className="sr-only @[17.4rem]:not-sr-only @[17.4rem]:grid">
-                  {[words.wholeMap, words.framedMap].map((word, index) => (
-                    <span
-                      key={index}
-                      className={cn(
-                        "col-start-1 row-start-1 text-start",
-                        index === (whole ? 0 : 1) && "invisible",
-                      )}
-                    >
-                      {word}
-                    </span>
-                  ))}
-                </span>
-              </Button>
+              />
             )}
           </div>
         </div>

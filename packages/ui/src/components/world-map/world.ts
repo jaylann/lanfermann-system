@@ -241,8 +241,43 @@ export const zoomOf = (frame: Box): number => WIDTH / (frame[2] - frame[0]);
 export function transformOf(frame: Box): string {
   const [left, top] = frame;
   const zoom = zoomOf(frame);
-  const round = (value: number) => Math.round(value * 1000) / 1000;
   return `translate(${round(-left * zoom)}px, ${round(-top * zoom)}px) scale(${round(zoom)})`;
+}
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/** How the map stands, for CSS: how close, which sides are cut (1) or end (0), and where it lies. */
+export type View = {
+  zoom: number | string;
+  cut: Readonly<Record<"left" | "top" | "right" | "bottom", number | string>>;
+  transform: string;
+};
+
+/**
+ * The view of a frame; the whole world for `null`. `byWidth` is one that shows the frame or the
+ * whole world by the map's own width: every number then follows `--map-whole` (`whole-from.ts`), so
+ * the page a server sends stands right at any width, before a script has run.
+ */
+export function viewOf(frame: Box | null, byWidth = false): View {
+  const box = frame ?? ([0, 0, WIDTH, HEIGHT] as const);
+  const [left, top, right, bottom] = box;
+  const of = (framed: number, world: number) =>
+    byWidth ? `calc(${world} + ${round(framed - world)} * (1 - var(--map-whole)))` : framed;
+  const zoom = zoomOf(box);
+  const away = (value: number) => `calc(${round(value)}px * (1 - var(--map-whole)))`;
+  return {
+    zoom: of(zoom, 1),
+    cut: {
+      left: of(left > 0 ? 1 : 0, 0),
+      top: of(top > 0 ? 1 : 0, 0),
+      right: of(right < WIDTH ? 1 : 0, 0),
+      bottom: of(bottom < HEIGHT ? 1 : 0, 0),
+    },
+    // Both forms are a way and then a scale, so a press moves straight from one to the other.
+    transform: byWidth
+      ? `translate(${away(-left * zoom)}, ${away(-top * zoom)}) scale(${of(zoom, 1)})`
+      : transformOf(box),
+  };
 }
 
 // --- the pointer --------------------------------------------------------------------------------

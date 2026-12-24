@@ -16,6 +16,12 @@
   inherits: true;
   initial-value: 1;
 }
+/* 1 where a map that goes by its own width shows the whole world, 0 where it shows its frame. */
+@property --map-whole {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 @property --cut-left {
   syntax: "<number>";
   inherits: false;

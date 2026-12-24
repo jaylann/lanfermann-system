@@ -57,6 +57,36 @@ export const Default: Story = {
   ),
 };
 
+/** Opened on the whole world, which a wide card has the room for; the key then goes close up. */
+export const OpensWhole: Story = {
+  name: "Opens on the whole world",
+  render: () => (
+    <InCard>
+      <Visitors data={visitorsWithShare} defaultWhole />
+    </InCard>
+  ),
+};
+
+/**
+ * Opened on the whole world from a width of its own on (`"@lg"`, 512px): the wide card shows it at a
+ * glance, and the narrow one opens close up, where one can tell Germany from its neighbours.
+ */
+export const OpensWholeFromAWidth: Story = {
+  name: "Opens on the whole world from a width on",
+  parameters: { visual: { viewport: { width: 1030, height: 420 } } },
+  render: () => (
+    <div className="flex items-start gap-6">
+      {[578, 390].map((width) => (
+        <div key={width} style={{ width }}>
+          <InCard className="w-full">
+            <Visitors data={visitorsWithShare} defaultWhole="@lg" />
+          </InCard>
+        </div>
+      ))}
+    </div>
+  ),
+};
+
 /** Visitors from everywhere: no part of the world has most of them, so all of it is shown. */
 export const FarApart: Story = {
   name: "Far apart",

@@ -17,6 +17,7 @@ import {
   tallyOf,
   transformOf,
   underAMark,
+  viewOf,
   WIDTH,
   zoomOf,
 } from "./world";
@@ -186,6 +187,44 @@ describe("the amounts", () => {
     ]);
     expect(ranked).toEqual(["DE"]);
     expect(elsewhere).toEqual(["CONSTRUCTOR", "__PROTO__", "", "T1"]);
+  });
+});
+
+describe("a view that goes by the map's own width", () => {
+  /** A `calc()` of the view, worked out for a map that shows its frame (0) or the whole world (1). */
+  const worked = (value: number | string, whole: 0 | 1) => {
+    const found = /^calc\((-?[\d.]+)(px)?(?: \+ (-?[\d.]+))? \* \(1 - var\(--map-whole\)\)\)$/.exec(
+      String(value),
+    );
+    if (!found) throw new Error(`Not by the width: ${value}`);
+    const [, first, , more] = found;
+    return more === undefined
+      ? Number(first) * (1 - whole)
+      : Number(first) + Number(more) * (1 - whole);
+  };
+  const frame = [500, 100, 750, 210.5] as const;
+  const wide = viewOf(frame, true);
+
+  it("is the frame's below it and the world's from it on", () => {
+    for (const [whole, view] of [
+      [0, viewOf(frame)],
+      [1, viewOf(null)],
+    ] as const) {
+      expect(worked(wide.zoom, whole)).toBe(view.zoom);
+      for (const side of ["left", "top", "right", "bottom"] as const)
+        expect(worked(wide.cut[side], whole), side).toBe(view.cut[side]);
+      const [x, y, scale] = [
+        ...wide.transform.matchAll(/calc\((?:[^()]|\([^()]*(?:\([^()]*\))?\))*\)/g),
+      ];
+      expect([x, y, scale].map((each) => worked(each![0], whole) + 0)).toEqual(
+        [...view.transform.matchAll(/-?[\d.]+/g)].map((each) => Number(each[0]) + 0),
+      );
+    }
+  });
+
+  it("is the frame's own where nothing goes by the width", () => {
+    expect(viewOf(frame).transform).toBe(transformOf(frame));
+    expect(viewOf(frame).zoom).toBe(zoomOf(frame));
   });
 });
 

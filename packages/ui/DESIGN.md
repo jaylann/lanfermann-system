@@ -1104,6 +1104,14 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - **A hidden amount keeps its currency only where the row names it** (`currency`). Nothing is read
     out of its `text`, as „unter 10 €“ and „kaum etwas“ would then look different and tell a little
     from a lot. A text without a value and without a `currency` is glyphs alone, not the map's „€“.
+  - **A page may open it on the whole world** (`defaultWhole`: always, or from a width of its own on,
+    by the names `Table`'s `showFrom` has, `"@sm"` to `"@4xl"`), where a wide card should show the
+    world at a glance. The default stays the frame at every width, since on the whole world Germany
+    is 7px wide on a phone and 13px on a card of 530px. It is the view before anyone touches the
+    map, as every `default…` is: with a width the view follows the map's width until the key or the
+    arrows change it, and the key says „Vergrößern“ from the start. CSS decides by the container
+    alone, so the server's page is right at any width and nothing zooms on load or when the amounts
+    arrive. (picked overnight 2026-12-24, Justin to confirm; #600)
   - **Nothing is no secret.** While the amounts are hidden, a country without one still says so
     („Frankreich · 0 Besucher“), as the map draws it so either way; glyphs there would claim an
     amount. Everything else is hidden, also what has no colour: a refund, a text without a value, and
