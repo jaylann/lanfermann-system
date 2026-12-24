@@ -124,6 +124,9 @@ export type DatabaseViewCalendarProps = {
    * that warns is chosen as any other is. Where „+n“ has two digits a single mark is left: the
    * kept one's, else that of one that warns, and a red one is counted.
    *
+   * In a week, a card too narrow for its mark and its time drops the mark. One that warns stays,
+   * and the time is not shown in its place.
+   *
    * The view draws no warning of its own: that is `renderMark`'s. The day's list and what
    * assistive tech hears stay as they are, so let the record's words say what is wrong as well.
    * It is called with every draw: keep it quick.
@@ -330,7 +333,10 @@ function Calendar({
     [span, date, narrow, first],
   );
   const keepsEntry = useCallback((entry: CalendarEntry) => keeps(entry.item), [keeps]);
-  const warnsEntry = useCallback((entry: CalendarEntry) => markWarns(entry.item), [markWarns]);
+  const warnsEntry = useCallback(
+    (entry: Pick<CalendarEntry, "item">) => markWarns(entry.item),
+    [markWarns],
+  );
   const keys = useMemo(
     () =>
       sight === null

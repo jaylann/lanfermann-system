@@ -3324,6 +3324,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   lane at the far right (an entry would change sides as it is opened, and „+n“ would lose its
   place), and over the others as the draft lies (what stands at the same time, and „+n“, would be
   covered) (picked overnight 2026-12-24, Justin to confirm; #617).
+  In a week whose days are narrow, two cards side by side never cut a time: the mark goes first,
+  which the wash repeats, then the time as a whole, and the title takes both lines. A mark that
+  warns stays and the time goes in its place. It goes by the card's own width, so by the box the
+  calendar stands in: in German no mark under about 1065px and no time under about 785, with
+  twelve hours under about 1345 and 1065; the hours at the edge say it roughly, and assistive tech
+  hears the time as ever. In forced colours such a card shows no kind, as its wash is gone too.
+  Not taken: the time first (it was dropped where it still fits, for a mark that says what the
+  wash does), and cards that overlap as lines over the whole column (a 10:00 stood at 10:22, and in
+  a calendar the place is the time) (picked overnight 2026-12-24, Justin to confirm; #653).
   A page says whose mark warns (`calendarMarkWarns`, a yes or no per record), since the option does
   not tell a slot that nobody confirmed from the others held. It is for a phone's month alone,
   which keeps that mark in sight on a full day, in its place by its time, as it does a red one and
