@@ -429,7 +429,7 @@ export const OwnFoot: Story = {
         </ul>
         <div
           data-scroll-foot=""
-          className="sticky bottom-0 flex justify-end gap-2 rounded-b-xl border-t border-hairline bg-surface p-3"
+          className="sticky bottom-px mx-px mb-px flex justify-end gap-2 rounded-b-xl border-t border-hairline bg-surface p-3"
         >
           <Button variant="secondary">Alle prüfen</Button>
           <Button>Senden</Button>
