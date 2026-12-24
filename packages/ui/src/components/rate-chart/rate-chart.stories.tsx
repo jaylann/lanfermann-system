@@ -1,0 +1,274 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, waitFor, within } from "storybook/test";
+
+import { Card, CardBar, CardContent } from "@/components/card/card";
+import { Heading } from "@/components/heading/heading";
+import { shownOf } from "@/components/time-series-chart/story-markers";
+import { cn } from "@/lib/cn";
+
+import { RateChart, type RateChartProps } from "./rate-chart";
+import {
+  busy,
+  calm,
+  events,
+  holes,
+  months,
+  shop,
+  sparse,
+  tiny,
+  weeks,
+  weighed,
+} from "./story-data";
+
+const PLOT = '[data-slot="rate-chart-plot"]';
+
+const meta = {
+  title: "Components/RateChart",
+  component: RateChart,
+  parameters: {
+    layout: "padded",
+    visual: { viewport: { width: 832, height: 430 }, target: PLOT },
+  },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj;
+
+/** As it stands in an app: on a card under its name, which says what the share is. */
+function Rate({
+  title,
+  wide = false,
+  ...chart
+}: Partial<RateChartProps> & { title: string; wide?: boolean }) {
+  return (
+    <Card className={cn("w-full", wide ? "max-w-[66rem]" : "max-w-[50rem]")}>
+      <CardBar>
+        <Heading level={2} size="label">
+          {title}
+        </Heading>
+      </CardBar>
+      <CardContent className="px-5">
+        <RateChart label={title} data={shop} of="Besuchen" {...chart} />
+      </CardContent>
+    </Card>
+  );
+}
+
+const orderRate = "Bestellquote, je vier Wochen";
+
+/**
+ * A year of a small shop's order page, with what happened. Four of twelve stretches left what
+ * chance allows for so few visits; the others only look as if they had.
+ */
+export const Default: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 832, height: 470 },
+      motion: [
+        { name: "read", hover: PLOT },
+        { name: "leave", hover: PLOT, then: { click: "h2", at: 600 } },
+        { name: "keys", focus: PLOT, key: "Home" },
+      ],
+    },
+  },
+  render: () => <Rate title={orderRate} markers={events} />,
+};
+
+/** Its marks told apart: a name and a day for what counts, a notch for the rest. */
+export const Named: Story = {
+  parameters: { visual: { viewport: { width: 1100, height: 520 } } },
+  render: () => <Rate title={orderRate} markers={weighed} wide />,
+};
+
+/** The same shares with many visits: chance has hardly any room, and most stretches differ. */
+export const ManyVisits: Story = {
+  name: "Many visits",
+  render: () => <Rate title={orderRate} data={busy} />,
+};
+
+/** Up and down, and all of it chance: the answer is one line of words. */
+export const Calm: Story = {
+  render: () => <Rate title={orderRate} data={calm} />,
+};
+
+/** Four things that are no low share: nought, not known, too few to say, still being counted. */
+export const Unsure: Story = {
+  parameters: { visual: { viewport: { width: 832, height: 460 } } },
+  render: () => <Rate title={orderRate} data={holes} incomplete />,
+};
+
+/** Hardly any visits: no stretch says anything, and the chart says so instead of drawing a course. */
+export const TooFew: Story = {
+  name: "Too few",
+  render: () => <Rate title="Bestellquote, je zwei Wochen" data={sparse} />,
+};
+
+/** Two years of weeks: the ground is evened out, and what is clear are dots. */
+export const TwoYears: Story = {
+  name: "Two years",
+  render: () => <Rate title="Bestellquote, je Woche" data={weeks} />,
+};
+
+/** Shares under one percent are written with two decimals. */
+export const TinyShares: Story = {
+  name: "Tiny shares",
+  render: () => (
+    <Rate title="Reklamationsquote, je vier Wochen" data={tiny} of="Bestellungen" better="less" />
+  ),
+};
+
+/** Whole months, held against a promise, where less is better. */
+export const LessIsBetter: Story = {
+  name: "Less is better",
+  render: () => (
+    <Rate title="Stornoquote je Monat" data={months} of="Bestellungen" usual={0.03} better="less" />
+  ),
+};
+
+/** `colors="accent"`: Indigo for good news, for a page that keeps to one hue. */
+export const Accent: Story = {
+  render: () => <Rate title={orderRate} data={busy} colors="accent" />,
+};
+
+/** Hidden shares and counts: how it went, and how clearly, still shows. */
+export const Masked: Story = {
+  render: () => <Rate title={orderRate} masked />,
+};
+
+/** One stretch by itself has nothing it could be held against. */
+export const First: Story = {
+  parameters: { visual: { viewport: { width: 832, height: 180 } } },
+  render: () => <Rate title={orderRate} data={shop.slice(-1)} />,
+};
+
+export const Empty: Story = {
+  render: () => <Rate title={orderRate} data={[]} />,
+};
+
+/** On a phone the readout stands over the plot, so the finger covers nothing it says. */
+export const Phone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 520 } } },
+  render: () => <Rate title={orderRate} markers={events} />,
+};
+
+/** The list of what happened that is open: it stands at the end of the page. */
+const listOf = () => within(document.body).getByRole("dialog", { name: "Ereignisse" });
+
+export const Keyboard: Story = {
+  args: { onActiveChange: fn(), onPointClick: fn() },
+  render: (handlers) => <Rate title={orderRate} markers={events} {...handlers} />,
+  play: async ({ args, canvas, canvasElement, userEvent, step }) => {
+    const { onActiveChange, onPointClick } = args as Record<string, ReturnType<typeof fn>>;
+    const plot = canvas.getByRole("group", { name: /Bestellquote/ });
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+
+    await step("Tab reaches the plot, the first arrow the latest stretch", async () => {
+      await userEvent.tab();
+      await expect(plot).toHaveFocus();
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(readout()).toHaveTextContent("23. Nov. – 20. Dez."));
+      await expect(onActiveChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ index: 11, stretch: shop[11], markers: [events[9]] }),
+      );
+    });
+
+    await step("A stretch says its share, what it means, what it was counted on", async () => {
+      await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
+      await expect(said).toHaveTextContent(
+        /^13\. Apr\. – 10\. Mai: 10,6 % klar höher, 7,8 % üblich, 96 von 905 Besuchen/,
+      );
+      await waitFor(() => expect(readout()).toHaveTextContent("klar höher"));
+    });
+
+    await step("Page Up goes to what happened before, Space lists it", async () => {
+      await userEvent.keyboard("{PageUp}");
+      await waitFor(() => expect(readout()).toHaveTextContent("Versand ab 35 € frei"));
+      await userEvent.keyboard(" ");
+      const list = await waitFor(() => listOf());
+      await expect(list).toHaveTextContent(/^16\. März – 12\. Apr\. · 9,8 %Versand ab 35 € frei/);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(plot).toHaveFocus());
+      await userEvent.keyboard("{ArrowRight}");
+    });
+
+    await step("Enter chooses it, Escape leaves", async () => {
+      await userEvent.keyboard("{Enter}");
+      await expect(onPointClick).toHaveBeenLastCalledWith(
+        expect.objectContaining({ index: 3, stretch: shop[3] }),
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
+      await expect(onActiveChange).toHaveBeenLastCalledWith(null);
+    });
+  },
+};
+
+/** The pointer reads and chooses a stretch, and opens what happened in it; so does a finger. */
+export const Pointer: Story = {
+  args: { onActiveChange: fn(), onPointClick: fn() },
+  render: (handlers) => <Rate title={orderRate} markers={events} {...handlers} />,
+  play: async ({ args, canvas, canvasElement, userEvent, step }) => {
+    const { onActiveChange, onPointClick } = args as Record<string, ReturnType<typeof fn>>;
+    const plot = canvas.getByRole("group", { name: /Bestellquote/ });
+    const readout = () => canvasElement.querySelector('[data-shown] [data-slot="chart-readout"]');
+    const figures = () => [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-slot="rate-chart-figure"]'),
+    ];
+    const chip = (stretch: number) =>
+      shownOf(canvasElement, "time-series-chart-flag").find(
+        ({ dataset }) => dataset.mark === String(stretch),
+      )!;
+    /** Something the pointer does at a stretch, a little right of its middle. */
+    const at = (type: string, stretch: number, pointerType = "mouse") => {
+      const { left, top, width, height } = plot.getBoundingClientRect();
+      plot.dispatchEvent(
+        new PointerEvent(type, {
+          ...{ bubbles: true, pointerId: 5, pointerType },
+          clientX: left + ((stretch + 0.8) / shop.length) * width,
+          clientY: top + height / 3,
+        }),
+      );
+    };
+
+    await step("Anywhere over a stretch reads it, and the figures make room", async () => {
+      at("pointermove", 3);
+      await waitFor(() => expect(readout()).toHaveTextContent(/10,6 % ?klar höher/));
+      await expect(onActiveChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ index: 3, stretch: shop[3], markers: [] }),
+      );
+      await waitFor(() => expect(figures().every((one) => one.matches(".opacity-0"))).toBe(true));
+      at("click", 3);
+      await expect(onPointClick).toHaveBeenLastCalledWith(expect.objectContaining({ index: 3 }));
+    });
+
+    await step(
+      "A chip reads its stretch; a press lists what happened and chooses nothing",
+      async () => {
+        onPointClick!.mockClear();
+        await userEvent.hover(chip(5));
+        await waitFor(() =>
+          expect(readout()).toHaveTextContent("Test in einem Verbrauchermagazin"),
+        );
+        await userEvent.click(chip(5));
+        const list = await waitFor(() => listOf());
+        await expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+        await expect(list).toHaveTextContent(/^8\. Juni – 5\. Juli · 5,6 %/);
+        await expect(onPointClick).not.toHaveBeenCalled();
+        await expect(figures().every((one) => one.matches(".opacity-0"))).toBe(true);
+        await userEvent.click(canvasElement);
+        await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith(null));
+      },
+    );
+
+    await step("A finger reads while it is down", async () => {
+      at("pointerdown", 8, "touch");
+      await waitFor(() => expect(readout()).toHaveTextContent(/6,2 % ?klar niedriger/));
+      at("pointermove", 9, "touch");
+      await waitFor(() => expect(readout()).toHaveTextContent("im Rahmen des Zufalls"));
+      at("pointerup", 9, "touch");
+      await waitFor(() => expect(readout()).toBeNull());
+      await expect(onActiveChange).toHaveBeenLastCalledWith(null);
+    });
+  },
+};

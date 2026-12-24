@@ -16,6 +16,7 @@ import { HeatLegend } from "@/components/heatmap/heat-legend";
 import { Heatmap } from "@/components/heatmap/heatmap";
 import { Meter } from "@/components/meter/meter";
 import { OfHundred } from "@/components/of-hundred/of-hundred";
+import { RateChart } from "@/components/rate-chart/rate-chart";
 import { Sankey } from "@/components/sankey/sankey";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
 import { Shortfall } from "@/components/shortfall/shortfall";
@@ -29,7 +30,9 @@ import { ZoneGrid } from "@/components/zone-grid/zone-grid";
 
 import {
   forcedBand,
+  forcedBetween,
   forcedBox,
+  forcedChance,
   forcedColumn,
   forcedCurrent,
   forcedCurrentRow,
@@ -111,6 +114,7 @@ const recipeClasses = [
   ...Object.values(forcedPointerDot),
   ...Object.values(forcedMark),
   ...Object.values(forcedHairline),
+  forcedChance,
   forcedSpan(),
   forcedRule,
   forcedBand,
@@ -195,6 +199,10 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
   "forced-colors:border-l": ["border-left-style: var(--tw-border-style); border-left-width: 1px"],
   "forced-colors:border-r": ["border-right-style: var(--tw-border-style); border-right-width: 1px"],
+  // What chance allows, in a legend: as soft as its ground in the plot.
+  "forced-colors:bg-[color-mix(in_srgb,GrayText_20%,Canvas)]": [
+    "background-color: color-mix(in srgb,GrayText 20%,Canvas)",
+  ],
   "forced-colors:border-dashed": ["--tw-border-style: dashed; border-style: dashed"],
   "forced-colors:opacity-100": ["opacity: 100%"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
@@ -303,6 +311,15 @@ const links = [
   { from: "Hub", to: "Sonstige", value: 1 },
 ];
 const nodes = [{ name: "Hub" }, { name: "Claude", color: 3 as const }, { name: "Sonstige" }];
+
+/** Shares of all sizes: as usual, clearly more, on too few, not known, still being counted. */
+const rates = [
+  { from: "2026-07-01", part: 80, whole: 1000 },
+  { from: "2026-08-01", part: 160, whole: 1000 },
+  { from: "2026-09-01", part: 1, whole: 9 },
+  { from: "2026-10-01", part: null, whole: null },
+  { from: "2026-11-01", part: 70, whole: 1000 },
+];
 
 /** Each chart whose filled marks all take one ink, and that ink. */
 const charts: [name: string, ink: MarkInk, draw: ReactNode][] = [
@@ -465,6 +482,10 @@ const sources: [name: string, draw: ReactNode][] = [
         { name: "Verluste", other: 1, value: 0, counting: true, limits: { good: { to: 2 } } },
       ]}
     />,
+  ],
+  [
+    "a RateChart with every kind of stretch",
+    <RateChart key="rate" data={rates} of="Besuchen" label="Bestellquote" incomplete />,
   ],
   ["a Sparkline", <Sparkline key="sparkline" data={[1, 3, 2]} variant="area" />],
   [
@@ -833,6 +854,27 @@ describe("the lines of a time series in forced colours", () => {
       />,
     );
     const discs = filled(html);
+    expect(discs.length).toBeGreaterThan(0);
+    for (const disc of discs) expect(wears(disc, forcedBox.text)).toBe(true);
+  });
+});
+
+describe("a rate with room for chance in forced colours", () => {
+  const html = renderToStaticMarkup(
+    <RateChart data={rates} of="Besuchen" label="Bestellquote" incomplete />,
+  );
+  const slot = (name: string) => withAttribute(html, `data-slot="rate-chart-${name}"`);
+
+  it("keeps the ground soft in the system's grey, and draws the usual in it", () => {
+    expect(slot("chance").length).toBeGreaterThan(0);
+    for (const ground of slot("chance")) expect(wears(ground, forcedBetween.quiet)).toBe(true);
+    for (const usual of slot("usual")) expect(wears(usual, forcedRule)).toBe(true);
+  });
+
+  it("inks the line and its marks as text, the clear part by its weight", () => {
+    const [clear] = slot("clear");
+    expect(clear && wears(clear, forcedStroke.text)).toBe(true);
+    const discs = slot("mark").filter((mark) => mark.attributes.includes('data-kind="solid"'));
     expect(discs.length).toBeGreaterThan(0);
     for (const disc of discs) expect(wears(disc, forcedBox.text)).toBe(true);
   });

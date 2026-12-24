@@ -100,3 +100,5 @@ marz = "marz"
 tages = "tages"
 # A funnel's steps in its tests („Klicks aus der Suche“).
 klicks = "klicks"
+# What a marker's kind is called in a chart's tests („Presse“).
+presse = "presse"
