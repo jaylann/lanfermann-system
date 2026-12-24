@@ -1,11 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MaskProvider } from "@/components/masked/mask-context";
 import { formatDuration } from "@/lib/format";
 import { LocaleProvider } from "@/locale/locale";
 
-import { WithinLimits, type WithinLimitsItem, type WithinLimitsProps } from "./within-limits";
+import {
+  WithinLimits,
+  type WithinLimitsArea,
+  type WithinLimitsItem,
+  type WithinLimitsProps,
+} from "./within-limits";
 
 const sources = ["Geplant", "Gemessen"] as const;
 const time: WithinLimitsItem = {
@@ -182,41 +187,62 @@ describe("a WithinLimits", () => {
   });
 
   it("gives nothing away while a function writes it", () => {
-    const seen = new Set<string>();
-    const write = (amount: number) => {
-      seen.add(`<${amount}>`);
-      return `<${amount}>`;
-    };
+    const write = vi.fn((amount: number) => `${amount} Schritte`);
     for (const variant of ["default", "compact"] as const) {
       const html = drawn({}, { masked: true, format: write, variant });
       expect(html).not.toMatch(/>[^<]*\d[^<]*</);
-      for (const text of seen) expect(html).not.toContain(text.slice(1, -1) + "&gt;");
+      expect(html).not.toContain("Schritte");
     }
+    // It isn't even asked.
+    expect(write).not.toHaveBeenCalled();
   });
 
   it("does not tell by its markup how long a hidden limit is", () => {
-    // Where the words change with the width, each wording stands there: hidden, there is one.
-    const limits = (good: number, fair: number) => ({ good: { to: good }, fair: { to: fair } });
-    const hidden = (good: number, fair: number) =>
-      drawn({ limits: limits(good, fair), value: good, other: null }, { masked: true }).replaceAll(
-        /<svg.*?<\/svg>/g,
-        "",
+    // The words, and with them the markup, go by the room an amount has: hidden, all are as long.
+    const lists = [
+      [{ good: { to: 8 }, fair: { to: 16 } }, { good: { to: 8 } }],
+      [{ good: { from: 4, to: 8 }, fair: { from: 2, to: 16 } }, { good: { to: 8 } }],
+    ];
+    const list = (limits: (typeof lists)[number], times: number, props: object) => {
+      const area = ({ from, to }: WithinLimitsArea) => ({
+        ...(from && { from: from * times }),
+        ...(to && { to: to * times }),
+      });
+      return renderToStaticMarkup(
+        <WithinLimits
+          sources={["Vorgabe des Herstellers", "Gemessen"]}
+          format={{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }}
+          data={limits.map(({ good, fair }, index) => ({
+            name: `Reihe ${"AB"[index]}`,
+            other: 6 * times,
+            value: 9 * times,
+            limits: { good: area(good), fair: fair && area(fair) },
+          }))}
+          {...props}
+        />,
       );
-    expect(hidden(8, 16)).toBe(hidden(8_000_000, 16_000_000));
-    expect(drawn({ limits: limits(8, 16) })).not.toBe(drawn({ limits: limits(8e6, 16e6) }));
+    };
+    for (const limits of lists) {
+      for (const variant of ["default", "compact"]) {
+        const [short, long] = [1, 2 ** 23].map((times) => list(limits, times, { variant }));
+        expect(short).not.toBe(long);
+        const hidden = [1, 2 ** 23].map((times) => list(limits, times, { variant, masked: true }));
+        expect(hidden[0]).toBe(hidden[1]);
+      }
+    }
   });
 
   it("says in a compact row where good is, under its name and for the eye alone", () => {
     const html = drawn({}, { variant: "compact" });
     // Heard is the same sentence as ever.
     expect(heard(html)).toBe(heard(drawn({})));
-    expect(html).toContain('gut <span class="inline-block max-w-full">bis 45</span>');
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*>gut\u00a0bis 45<\/span>/);
     expect(html).not.toContain("schlecht über 90</span>");
     expect(marks(html)).toBe(2);
     const none = drawn({ limits: undefined }, { variant: "compact" });
     expect(heard(none)).toBe("Wartezeit, ohne Grenzen. Geplant: 20; Gemessen: 70");
     const hidden = drawn({}, { variant: "compact", masked: true });
-    expect(hidden).toMatch(/gut <span class="inline-block max-w-full">bis <span/);
+    expect(hidden).toMatch(/>gut\u00a0bis <span/);
     expect(hidden).not.toMatch(/>[^<]*\d[^<]*</);
   });
 

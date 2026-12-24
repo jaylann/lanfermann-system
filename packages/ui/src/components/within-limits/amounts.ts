@@ -18,6 +18,9 @@ export type WithinLimitsFormat =
 /** An amount as its figure is written, then without its unit, then short as well: „2,4 Mio.“. */
 export type Writes = Record<"full" | "bare" | "short", (amount: number) => string>;
 
+/** `amount` without what adding floats leaves: 0.7 + 0.1 is 0.8, also for who rounds it down. */
+const withoutNoise = (amount: number) => Number(amount.toPrecision(15));
+
 /** The most decimals a limit is written with: past them is only what adding floats leaves. */
 const MOST = 12;
 
@@ -27,7 +30,7 @@ const MOST = 12;
  */
 export function writesOf(format: WithinLimitsFormat | undefined, language: string): Writes {
   if (typeof format === "function") {
-    const write = (amount: number) => format(amount, { locale: language });
+    const write = (amount: number) => format(withoutNoise(amount), { locale: language });
     return { full: write, bare: write, short: write };
   }
   const exact = (amount: number) => {
@@ -51,10 +54,13 @@ export function writesOf(format: WithinLimitsFormat | undefined, language: strin
       .join("")
       .trim();
   return {
-    full: (amount) => exact(amount).format(amount),
-    bare: (amount) => bare(amount, exact(amount)),
+    full: (amount) => exact(amount).format(withoutNoise(amount)),
+    bare: (amount) => bare(withoutNoise(amount), exact(amount)),
     short: (amount) =>
-      bare(amount, numberFormatter(language, compact(optionsFor(format, amount), MOST, 0))),
+      bare(
+        withoutNoise(amount),
+        numberFormatter(language, compact(optionsFor(format, amount), MOST, 0)),
+      ),
   };
 }
 
@@ -104,12 +110,16 @@ function readAs(amount: number, options: Intl.NumberFormatOptions, language: str
   if (size === 0) return 0;
   // A percent counts in hundredths, „1,2 Mio.“ in millions: the power of ten the amount itself has.
   const { style, notation } = format.resolvedOptions();
+  const inPowers = Math.round(Math.log10(Math.abs(amount) / size));
   const power =
     notation === "standard"
       ? style === "percent"
         ? -2
         : 0
-      : Math.round(Math.log10(Math.abs(amount) / size));
+      : // Compact, what is less than one is written as it is.
+        notation === "compact"
+        ? Math.max(0, inPowers)
+        : inPowers;
   return Math.sign(amount) * size * 10 ** power;
 }
 
@@ -127,13 +137,14 @@ function limitPast({ verdict, side }: Stood, limits: Limits): number | undefined
  * a function writes it, whose decimals nobody can add, it is said as a bound: „über 25,1 mm“.
  */
 export function figureOf(
-  amount: number,
+  given: number,
   stood: Stood | null,
   limits: Limits | null,
   format: WithinLimitsFormat | undefined,
   language: string,
   words: { above: string; below: string },
 ): string {
+  const amount = withoutNoise(given);
   const { full } = writesOf(format, language);
   const past = stood && limits ? limitPast(stood, limits) : undefined;
   const asBound = () => `${stood?.side === "over" ? words.above : words.below} ${full(past!)}`;

@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { textWidth } from "@/internal/text-width";
 
-import { captionsOf, limitsSentence, narrowPhrases, type Say, STEPS, widthOf } from "./captions";
+import {
+  captionsOf,
+  goodUnderName,
+  limitsSentence,
+  narrowPhrases,
+  type Say,
+  STEPS,
+  widthOf,
+} from "./captions";
 import {
   CLEAR,
   type Columns,
@@ -349,16 +357,28 @@ describe("the words of the limits", () => {
     expect(said(only, " h", [less, only])).toEqual(["gut bis 4 h", null, "schlecht über 4 h"]);
   });
 
-  it("lose their unit, then their verdict, before they begin left of their tick", () => {
+  it("are shorter at a tick before they begin left of it, and keep their unit at good", () => {
     const at = (width: number, limits: Limits, unit: string) => said(limits, unit, [limits], width);
     expect(at(330, upTo(8, 16), " Std.")).toEqual([
       "gut bis 8 Std.",
       "schlecht über 16 Std.",
       undefined,
     ]);
-    expect(at(318, upTo(8, 16), " Std.")).toEqual(["gut bis 8", "schlecht über 16", undefined]);
-    expect(at(280, more, " %")).toEqual(["gut ab 94", "schlecht unter 88", undefined]);
-    expect(at(260, more, " %")).toEqual(["gut ab 94", "unter 88", undefined]);
+    expect(at(318, upTo(8, 16), " Std.")).toEqual([
+      "gut bis 8 Std.",
+      "schlecht über 16",
+      undefined,
+    ]);
+    expect(at(318, more, " %")).toEqual(["gut ab 94 %", "schlecht unter 88 %", undefined]);
+    expect(at(280, more, " %")).toEqual(["gut ab 94 %", "schlecht unter 88", undefined]);
+    expect(at(240, more, " %")).toEqual(["gut ab 94 %", "unter 88", undefined]);
+    // Long ones are said short before they lose their zeros, unless they have none to lose.
+    expect(at(300, upTo(24_000_000, 28_000_000), " €")).toEqual([
+      "gut bis 24 Mio.",
+      "über 28 Mio.",
+      undefined,
+    ]);
+    expect(at(300, upTo(24_123_456, 28_123_456), " €")[1]).toBe("über 28123456");
     // Beside the band there is more room than from the tick on.
     const only: Limits = { good: { to: 120 } };
     expect(said(only, " Std.", [less, only], 280)).toEqual([
@@ -366,6 +386,13 @@ describe("the words of the limits", () => {
       null,
       "schlecht über 120 Std.",
     ]);
+  });
+
+  it("stand under a name with „gut“ at its amount, a long one said short", () => {
+    const under = (limits: Limits, unit: string) => goodUnderName(limits, say(unit));
+    expect(under(upTo(8, 16), " Std.")).toBe("gut\u00a0bis 8\u00a0Std.");
+    expect(under(range, " °C")).toBe("gut\u00a019 bis 23\u00a0°C");
+    expect(under(upTo(24_000_000, 28_000_000), " Euro")).toBe("gut\u00a0bis 24\u00a0Mio.");
   });
 
   it.each(STEPS)("have the room they are said in on a plot of %i px", (width) => {
@@ -382,7 +409,8 @@ describe("the words of the limits", () => {
       for (const unit of units) {
         const { good: where, poor } = narrowPhrases(limits, columns, say(unit), width);
         expect(textWidth(where.words, 12)).toBeLessThanOrEqual(columns.goodTo * width);
-        expect(textWidth(poor!, 12)).toBeLessThanOrEqual((1 - columns.fairTo) * width);
+        // Past its tick by a px or two at the most, which is what the room is estimated to.
+        expect(textWidth(poor!, 12)).toBeLessThanOrEqual((1 - columns.fairTo) * width + 1.5);
       }
     }
   });
@@ -410,6 +438,13 @@ describe("the words of the limits", () => {
       good: { from: 190_000_000, to: 260_000_000 },
       fair: { from: 160_000_000, to: 290_000_000 },
     };
+    // Too long to stand beside each other on the smallest phone.
+    const from = (limits: Limits) =>
+      narrowPhrases(limits, columnsOf([limits]), say(" €")).outer.map((bound) => bound.from);
+    expect([from(long), from(range)]).toEqual([
+      [260, 260],
+      [240, 240],
+    ]);
     expect(said(long, " €")).toEqual([
       "gut 190 Mio. bis 260 Mio.",
       [

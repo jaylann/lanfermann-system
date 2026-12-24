@@ -454,7 +454,7 @@ export const Narrowing: Story = {
   parameters: { visual: { skip: true } },
   render: () => (
     <div className="flex flex-col gap-5">
-      {[260, 280, 300, 320, 330, 345, 390, 520, 640, 700, 960].map((width) => (
+      {[248, 260, 280, 300, 320, 330, 345, 390, 520, 640, 700, 960].map((width) => (
         <div key={width} style={{ width }} lang="de" className="flex flex-col gap-5">
           <WithinLimits
             aria-label={`Zustände bei ${width}`}

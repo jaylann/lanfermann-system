@@ -1462,8 +1462,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     not final has a mark that comes apart, a dashed line to it and „läuft noch“; one nobody knows is
     a word in italics and no mark; a row without limits has no band and says „ohne Grenzen“.
   - Under 40rem each row keeps its own piece of the band and says its limits in a sentence, since a
-    head would be far from the last of them. The words at a tick never begin before it, so a row
-    says what has room at its width: a step wider, it has its unit again. In forced colours the band
+    head would be far from the last of them. The words at a tick never begin before it: at a
+    width that lacks the room they alone lose their unit, then a long amount is said short, then
+    „schlecht“ goes. A step wider they have it again. In forced colours the band
     is an edge in `GrayText`, the marks are `CanvasText`, and the verdict is in its symbol and word
     alone.
   - **`variant="compact"` is for a pane or a drawer**, at about two thirds of the height: „gut bis
@@ -1471,7 +1472,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     Where poor begins is only heard there, as the verdict says when it is reached. From 40rem on it is
     the same table with closer rows.
   - A long name of a source breaks, balanced and at the end of its column, before the names of the
-    rows get narrower than 7.5rem.
+    rows get narrower than 7.5rem or than their longest word. Only what is really in a column counts
+    (its figures and verdicts too), and a broken head takes no more than its two lines need.
   - For one goal per row on a scale of its own use a `Bullet`, for how many of many are good a
     `SegmentedBar`, for which of a few zones a place is in a `ZoneGrid`.
 - `TrackRecord` is what several kinds of tries brought, and which kind works: a row per kind, every

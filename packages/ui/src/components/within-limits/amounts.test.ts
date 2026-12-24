@@ -65,6 +65,13 @@ describe("a figure beside its limits", () => {
     expect(figure(0.1 + 0.2, { good: { to: 0.3 } }, whole)).toBe("0");
     expect(figure(0.1 + 0.2, { good: { to: 0.3 } }, { maximumFractionDigits: 1 })).toBe("0,3");
     expect(figure(1.1 * 3, { good: { to: 3.3 } }, percent)).toBe("330 %");
+    // Rounded one way, a float would be a whole step.
+    const down = { style: "percent", maximumFractionDigits: 0, roundingMode: "floor" };
+    expect(figure(0.7 + 0.1, { good: { from: 0.8 } }, down as Intl.NumberFormatOptions)).toBe(
+      "80 %",
+    );
+    const { full } = writesOf(down as Intl.NumberFormatOptions, "de-DE");
+    expect(plain(full(0.7 + 0.1))).toBe("80 %");
   });
 
   it("counts digits where digits are what is counted, and drops the steps it was rounded in", () => {

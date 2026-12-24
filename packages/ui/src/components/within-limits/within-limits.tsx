@@ -5,8 +5,8 @@ import { type ComponentProps, type CSSProperties, Fragment, type ReactNode } fro
 
 import { Icon } from "@/components/icon/icon";
 import { useMasked } from "@/components/masked/mask-context";
-import { maskUnit } from "@/components/masked/mask-unit";
-import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { type MaskUnit, maskUnit } from "@/components/masked/mask-unit";
+import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
 import { axisFormat } from "@/internal/chart/format";
 import { known } from "@/internal/chart/scale";
 import { forcedInk } from "@/internal/forced-colors";
@@ -18,15 +18,15 @@ import { useLocale } from "@/locale/locale";
 import { figureOf, type WithinLimitsFormat, writesOf } from "./amounts";
 import {
   captionsOf,
-  goodBound,
+  goodUnderName,
   INSET,
   limitsSentence,
   type NarrowPhrases,
   narrowPhrases,
   type Say,
   STEPS,
-  widthOf,
 } from "./captions";
+import { headWidths, leastNames, type SourceColumn } from "./heads";
 import {
   type Columns,
   columnsOf,
@@ -128,11 +128,12 @@ export type WithinLimitsProps = Omit<ComponentProps<"div">, "children"> & {
    * list's locale as the kit's own take it, so „7,5 s“ is `format={formatDuration}`.
    *
    * A figure that would read as if it stood on the other side of a limit („25,1 mm, mittel“ where
-   * good ends at 25,1 mm) gets as many more decimals as it needs, up to three: „25,104 mm“.
+   * good ends at 25,1 mm) gets as many more decimals as it needs, up to three: „25,104 mm“. Past
+   * those it is said as a bound, „über 25,1 mm“.
    *
    * A function gives up what only options can do. Its text is never shortened, so where an amount
    * has little room it should be short itself. It writes the limits too, so it should not round
-   * them. A figure it writes like the limit it is past is said as a bound, „über 7,5 s“. Masked, no
+   * them. A figure it writes like the limit it is past is a bound at once, „über 7,5 s“. Masked, no
    * unit stands beside the glyphs. A Server Component can't hand one over.
    */
   format?: WithinLimitsFormat;
@@ -175,6 +176,62 @@ function rowOf(item: WithinLimitsItem, hasOther: boolean): Row {
       ? null
       : { value: amount, ...standingOf(amount, limits, item.max, values) };
   return { item, limits, value, other, valueStands: stands(value), otherStands: stands(other) };
+}
+
+/** How the amounts of a row are written. */
+type Written = {
+  /** The words about its limits. Masked, every amount in them is `HIDDEN`. */
+  say: Say;
+  /** Its two figures; empty for one nobody knows, and masked. */
+  figures: Record<"value" | "other", string>;
+  /** What stands beside the glyphs of a masked figure. */
+  unit?: MaskUnit;
+};
+
+/** Stands in a phrase where an amount is hidden: no text holds it, and all are as long. */
+const HIDDEN = "\u0000";
+
+function writtenOf(
+  { value, other, valueStands, otherStands, limits }: Row,
+  format: WithinLimitsFormat | undefined,
+  words: WithinLimitsWords,
+  language: string,
+  isMasked: boolean,
+): Written {
+  if (isMasked) {
+    const hide = () => HIDDEN;
+    return {
+      say: { ...words, full: hide, bare: hide, short: hide },
+      figures: { value: "", other: "" },
+      // What a function writes around a number is read off no amount but a real one.
+      unit: typeof format === "function" ? undefined : maskUnit(language, axisFormat(format)),
+    };
+  }
+  const figure = (amount: number | null, stood: Stood | null) =>
+    amount === null ? "" : figureOf(amount, stood, limits, format, language, words);
+  return {
+    say: { ...words, ...writesOf(format, language) },
+    figures: { value: figure(value, valueStands), other: figure(other, otherStands) },
+  };
+}
+
+const isCountingAt = ({ item }: Row, of: "value" | "other") =>
+  of === "value" && item.counting === true;
+
+/** How a figure is judged; null for one that is not final, or that nothing judges. */
+const judgedOf = (row: Row, of: "value" | "other"): Stood | null =>
+  isCountingAt(row, of) ? null : row[`${of}Stands`];
+
+/** What stands under a figure: its verdict where it is not good, or that it still counts. */
+function noteOf(
+  row: Row,
+  of: "value" | "other",
+  words: WithinLimitsWords,
+  sided: boolean,
+): string | null {
+  if (isCountingAt(row, of)) return words.counting;
+  const judged = judgedOf(row, of);
+  return judged && judged.verdict !== "good" ? verdictWord(words, judged, sided) : null;
 }
 
 /** „mittel“, or where a list has ranges the end a value left: „etwas zu hoch“, „viel zu hoch“. */
@@ -222,11 +279,40 @@ export function WithinLimits({
     missing: messages.charts.countUnknown,
     ...wordsProp,
   };
-  const rows = data.map((item) => rowOf(item, sources !== undefined));
-  const columns = columnsOf(rows.map(({ limits }) => limits));
   const language = locale ?? tag;
+  const rows = data
+    .map((item) => rowOf(item, sources !== undefined))
+    .map((row) => ({
+      ...row,
+      ...writtenOf(row, row.item.format ?? format, words, language, masked),
+    }));
+  const columns = columnsOf(rows.map(({ limits }) => limits));
   const isCompact = variant === "compact";
   const space = SPACE[variant];
+
+  /** What stands in the column of a source, which its head has to go with. */
+  const columnOf = (head: string, of: "value" | "other"): SourceColumn => {
+    const known = rows.filter((row) => row[of] !== null);
+    return {
+      head,
+      figures: known.map(({ figures, unit }) =>
+        masked
+          ? `${unit?.before ?? ""}${"0".repeat(MASK_LENGTH)}${unit?.after ?? ""}`
+          : figures[of],
+      ),
+      verdicts: known.flatMap((row) => noteOf(row, of, words, columns.sided) ?? []),
+      missing: rows.flatMap((row) => (row[of] === null ? (row.item.missing ?? words.missing) : [])),
+    };
+  };
+  const [otherRoom, valueRoom] = sources
+    ? headWidths([columnOf(sources[0], "other"), columnOf(sources[1], "value")])
+    : [];
+  const names = leastNames(
+    data.map(({ name, unit }) => (unit ? `${name}, ${unit}` : name)),
+    isCompact
+      ? rows.flatMap(({ limits, say }) => (limits ? goodUnderName(limits, say) : words.noLimits))
+      : [],
+  );
 
   return (
     <div data-slot="within-limits" className={cn("@container min-w-0", className)} {...props}>
@@ -237,6 +323,8 @@ export function WithinLimits({
         style={{ "--plot": `${columns.least / 16}rem` } as CSSProperties}
         className={cn(
           "grid gap-x-3 @[40rem]:gap-x-5",
+          // How wide a word in the place of a figure gets before it breaks.
+          "[--missing:4.5rem] @[37rem]:[--missing:6.5rem] @[48rem]:[--missing:100cqi]",
           space.list,
           sources
             ? "grid-cols-[minmax(0,1fr)_auto_auto] @[40rem]:grid-cols-[fit-content(13rem)_minmax(var(--plot),1fr)_minmax(5rem,auto)_minmax(5rem,auto)]"
@@ -246,10 +334,11 @@ export function WithinLimits({
         <li
           aria-hidden
           data-slot="within-limits-head"
+          style={{ "--names": names } as CSSProperties}
           className={cn(
             "col-span-full grid grid-cols-subgrid items-end pb-1.5",
-            // What the names of the rows (7.5rem), the gaps and the plot leave for the two heads.
-            "[--heads:calc(100cqi-9rem)] @[40rem]:[--heads:calc(100cqi-var(--plot)-11.25rem)]",
+            // What the names of the rows, the gaps and the plot leave for the two columns.
+            "[--column:0rem] [--heads:calc(100cqi-var(--names)-1.5rem)] @[40rem]:[--column:5rem] @[40rem]:[--heads:calc(100cqi-var(--names)-var(--plot)-3.75rem)]",
             !sources && "hidden @[40rem]:grid",
           )}
         >
@@ -260,22 +349,22 @@ export function WithinLimits({
             <>
               <SourceHead
                 mark={<Ring />}
+                markWidth={14}
                 name={sources[0]}
-                beside={sources[1]}
+                style={otherRoom}
                 className="col-start-2 @[40rem]:col-start-3"
               />
               <SourceHead
                 mark={<Disc className="text-fg" />}
+                markWidth={8}
                 name={sources[1]}
-                beside={sources[0]}
+                style={valueRoom}
               />
             </>
           )}
         </li>
         {rows.map((row, index) => {
-          const { item, limits } = row;
-          const written = item.format ?? format;
-          const say: Say = { ...words, ...writesOf(written, language) };
+          const { item, limits, say } = row;
           const isLinked = item.href !== undefined || item.render !== undefined;
           // Heard after the name. Hidden limits are not said: a verdict and a mark still are.
           const limitsHeard = !limits
@@ -283,15 +372,7 @@ export function WithinLimits({
             : masked
               ? ""
               : `, ${limitsSentence(limits, columns.sided, say)}`;
-          const amount = {
-            row,
-            words,
-            sided: columns.sided,
-            format: written,
-            language,
-            isMasked: masked,
-            space,
-          };
+          const amount = { row, words, sided: columns.sided, isMasked: masked, space };
           return (
             <li
               key={item.key ?? item.name}
@@ -337,13 +418,9 @@ export function WithinLimits({
                   // Beside the verdict, where the figures leave it free.
                   <span
                     aria-hidden
-                    className="block text-xs leading-4 text-fg-muted @[40rem]:hidden"
+                    className="block text-xs leading-4 wrap-break-word text-fg-muted @[40rem]:hidden"
                   >
-                    {limits ? (
-                      <WhereGood limits={limits} say={say} isMasked={masked} />
-                    ) : (
-                      words.noLimits
-                    )}
+                    {limits ? <WhereGood limits={limits} say={say} /> : words.noLimits}
                   </span>
                 )}
               </span>
@@ -432,47 +509,59 @@ const SPACE = {
 };
 type Space = (typeof SPACE)["default"];
 
-/** A ring and the gap after it, in the head of a source. */
-const MARK = 20;
-
 /**
  * The name of a source over its figures. A long one gives way to the names of the rows, which are
- * what the list is about: it breaks where they would else have less than 7.5rem. What the other head
- * does not need is its own.
+ * what the list is about: it breaks, on as few lines as its room lets it.
  */
 function SourceHead({
   mark,
+  markWidth,
   name,
-  beside,
+  style,
   className,
 }: {
   mark: ReactNode;
+  markWidth: number;
   name: string;
-  /** The name of the other source. */
-  beside: string;
+  /** How wide it may be (`headWidths`), in the letters of the list. */
+  style: CSSProperties | undefined;
   className?: string;
 }) {
-  const [, first = name, rest = ""] = /^(\S+)(.*)$/s.exec(name.trim()) ?? [];
-  const other = `${(MARK + widthOf(beside)) / 16}rem`;
+  const before = markWidth + 6;
   return (
-    <span
-      style={{ maxWidth: `max(min(5.75rem, 30cqi), var(--heads) / 2, var(--heads) - ${other})` }}
-      className={cn(
+    <span className={cn("ml-auto w-fit", className)} style={style}>
+      <span
         // Beside the verdicts its last line stands on theirs, which are 20px high.
-        "@[40rem]:pb-[calc((1.25rem-1lh)/2)]",
-        "ml-auto w-fit text-right text-xs text-balance wrap-break-word hyphens-auto text-fg-muted",
-        className,
-      )}
-    >
-      {/* The mark goes where the first word goes. */}
-      <span className="inline-flex max-w-full gap-1.5 align-top">
-        <span className="flex h-lh items-center">{mark}</span>
-        <span className="min-w-0">{first}</span>
+        className="block text-right text-xs text-balance wrap-break-word text-fg-muted @[40rem]:pb-[calc((1.25rem-1lh)/2)]"
+      >
+        {name.split(" ").map((word, index) => (
+          <Fragment key={index}>
+            {index > 0 && " "}
+            <span
+              // Inside a word only where it is long, or the list too narrow for it.
+              className={word.length > LONG_WORD ? "hyphens-auto" : "@max-[19rem]:hyphens-auto"}
+              style={index === 0 ? { paddingLeft: before } : undefined}
+            >
+              {index === 0 && (
+                // Out of the line, or the line could break after it.
+                <span
+                  className="absolute inline-flex h-lh items-center"
+                  style={{ marginLeft: -before }}
+                >
+                  {mark}
+                </span>
+              )}
+              {word}
+            </span>
+          </Fragment>
+        ))}
       </span>
-      {rest}
     </span>
   );
 }
+
+/** From more letters on a word of a head may be wider than the least a head has. */
+const LONG_WORD = 12;
 
 /** The verdicts over their columns, each at the line what stands under it begins at. */
 function Heads({ columns, words }: { columns: Columns; words: WithinLimitsWords }) {
@@ -631,34 +720,21 @@ const Tick = ({ share, className }: { share: number; className: string }) => (
   />
 );
 
-/**
- * Where good is, in words that break before its amounts and not inside them. Hidden, the amounts are
- * glyphs: „gut“ alone, under a name, would be a verdict.
- */
-function WhereGood({ limits, say, isMasked }: Omit<LimitWordsProps, "columns">) {
-  const hide = () => HIDDEN;
-  const bound = isMasked ? goodBound(limits, say, hide, hide) : goodBound(limits, say);
-  return (
-    <>
-      {`${say.good} `}
-      <span className="inline-block max-w-full">
-        {bound.split(HIDDEN).map((words, index) => (
-          <Fragment key={index}>
-            {index > 0 && <MaskedValue count={3} />}
-            {words}
-          </Fragment>
-        ))}
-      </span>
-    </>
-  );
-}
-
-/** Stands in a phrase where an amount is hidden: no text holds it. */
-const HIDDEN = "\u0000";
+/** Under a name, where good is. Hidden, its amounts are glyphs: „gut“ alone would be a verdict. */
+const WhereGood = ({ limits, say }: Pick<LimitWordsProps, "limits" | "say">) =>
+  goodUnderName(limits, say)
+    .split(HIDDEN)
+    .map((words, index) => (
+      <Fragment key={index}>
+        {index > 0 && <MaskedValue count={3} />}
+        {words}
+      </Fragment>
+    ));
 
 /** A row's words for a step are shown from it on, up to the step the next ones are for. */
 const FROM: Record<(typeof STEPS)[number], string> = {
-  260: "block",
+  240: "block",
+  260: "hidden @[16.25rem]:block",
   280: "hidden @[17.5rem]:block",
   300: "hidden @[18.75rem]:block",
   318: "hidden @[19.875rem]:block",
@@ -668,7 +744,8 @@ const FROM: Record<(typeof STEPS)[number], string> = {
   372: "hidden @[23.25rem]:block",
 };
 const UP_TO: Record<(typeof STEPS)[number], string> = {
-  260: "",
+  240: "",
+  260: "@[16.25rem]:hidden",
   280: "@[17.5rem]:hidden",
   300: "@[18.75rem]:hidden",
   318: "@[19.875rem]:hidden",
@@ -683,10 +760,8 @@ const UP_TO: Record<(typeof STEPS)[number], string> = {
  * room is known for each step of width, so the server draws all that differ and CSS shows one.
  */
 function Phrases(props: LimitWordsProps) {
-  const { limits, columns, say, isMasked } = props;
-  // Hidden, not even where the words change may tell how long a limit is.
-  const steps = isMasked ? STEPS.slice(0, 1) : STEPS;
-  const said = steps.map((step) => ({ step, phrases: narrowPhrases(limits, columns, say, step) }));
+  const { limits, columns, say } = props;
+  const said = STEPS.map((step) => ({ step, phrases: narrowPhrases(limits, columns, say, step) }));
   const wordings = said.filter(
     ({ phrases }, index) =>
       index === 0 || JSON.stringify(phrases) !== JSON.stringify(said[index - 1]!.phrases),
@@ -745,14 +820,14 @@ function Phrase({
       )}
       {/* Hidden, the bounds at the ticks say nothing, and a tick alone is taken for something else. */}
       {!isMasked &&
-        outer.map(({ share, verdict, words }) => (
-          <Fragment key={share}>
+        outer.map(({ share, verdict, words, from }) => (
+          <span key={share} className={FROM[from]}>
             <Tick share={share} className={tick} />
             <Under share={share}>
               {verdict && <span className="hidden @[18.75rem]:inline">{`${verdict} `}</span>}
               {words}
             </Under>
-          </Fragment>
+          </span>
         ))}
     </span>
   );
@@ -786,31 +861,27 @@ const heard = "sr-only m-0";
 
 /** A figure, and under it what there is to say about it: its verdict where it is not good. */
 function Amount({
-  row: { item, limits, value, other, valueStands, otherStands },
+  row,
   of,
   words,
   sided,
-  format,
-  language,
   isMasked,
   space,
 }: {
-  row: Row;
+  row: Row & Written;
   of: "value" | "other";
   words: WithinLimitsWords;
   sided: boolean;
-  format: WithinLimitsFormat | undefined;
-  language: string;
   isMasked: boolean;
   space: Space;
 }) {
   const { messages } = useLocale();
-  const amount = of === "value" ? value : other;
-  if (amount === null) {
+  const { item, figures, unit } = row;
+  if (row[of] === null) {
     return (
       <span
         className={cn(
-          "ml-auto block w-fit max-w-18 min-w-min text-sm text-fg-muted italic @[37rem]:max-w-26 @[48rem]:max-w-none",
+          "ml-auto block w-fit max-w-(--missing) min-w-min text-sm text-fg-muted italic",
           space.missing,
         )}
       >
@@ -818,9 +889,9 @@ function Amount({
       </span>
     );
   }
-  const standing = of === "value" ? valueStands : otherStands;
-  const isCounting = of === "value" && item.counting === true;
-  const judged = isCounting ? null : standing;
+  const isCounting = isCountingAt(row, of);
+  const judged = judgedOf(row, of);
+  const note = noteOf(row, of, words, sided);
   return (
     <span className="flex flex-col items-end">
       <span
@@ -832,22 +903,17 @@ function Amount({
         {isMasked ? (
           <>
             <span className={heard}>{messages.masked.hidden}</span>
-            <MaskedValue
-              // What a function writes around a number is read off no amount but a real one.
-              unit={
-                typeof format === "function" ? undefined : maskUnit(language, axisFormat(format))
-              }
-            />
+            <MaskedValue unit={unit} />
           </>
         ) : (
-          figureOf(amount, standing, limits, format, language, words)
+          figures[of]
         )}
       </span>
       {(isCounting || judged) && <span className={heard}>, </span>}
       {isCounting && (
         <Said className="text-fg-muted">
           <OpenDisc />
-          {words.counting}
+          {note}
         </Said>
       )}
       {judged?.verdict === "good" && <span className={heard}>{words.good}</span>}
@@ -858,7 +924,7 @@ function Amount({
             size={12}
             className={forcedInk}
           />
-          {verdictWord(words, judged, sided)}
+          {note}
         </Said>
       )}
     </span>
