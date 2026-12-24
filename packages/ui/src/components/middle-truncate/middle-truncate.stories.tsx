@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { createRef, StrictMode, useLayoutEffect, useState } from "react";
+import { createRef, type ReactNode, StrictMode, useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { expect, waitFor } from "storybook/test";
 
 import { MiddleTruncate } from "./middle-truncate";
@@ -150,6 +152,246 @@ export const WidensNothing: Story = {
         page.removeAttribute("dir");
       }
     });
+  },
+};
+
+/** What is cut in the places it stands in: a name, a path, a link, a title, and one that fits. */
+const TEXTS = [
+  "Backstube_Ofen_Nahaufnahme_bearbeitet_final_Druck.jpg",
+  "/muster/herbst/angebote/preisliste-gesamt/seite-14",
+  "https://muster.example/herbstkatalog-und-preisliste/uebersicht/2026.pdf",
+  "Protokoll der Besprechung zum neuen Schaufenster im Haus am See",
+  "Entwu\u0308rfe_Fru\u0308hjahr_und_Sommer_fu\u0308r_die_Backstube_Gru\u0308n.pdf",
+  "Angebot.pdf",
+];
+
+function Places() {
+  const places: [string, (name: ReactNode) => ReactNode][] = [
+    ["Karte", (name) => <div className="w-60 rounded-xs bg-well px-2 py-1">{name}</div>],
+    [
+      "Zeile",
+      (name) => (
+        <div className="flex items-baseline gap-2">
+          <span>Datei</span>
+          {name}
+          <span className="shrink-0 text-fg-muted">84 KB</span>
+        </div>
+      ),
+    ],
+    [
+      "Tabelle",
+      (name) => (
+        <table className="w-full table-fixed">
+          <tbody>
+            <tr>
+              <td className="py-1">{name}</td>
+              <td className="w-20 py-1 ps-2 text-fg-muted">gestern</td>
+            </tr>
+          </tbody>
+        </table>
+      ),
+    ],
+  ];
+  return (
+    <div className="flex flex-col gap-4 text-control text-fg">
+      {places.map(([place, stand]) => (
+        <div key={place} data-place={place} className="flex flex-col gap-1">
+          {TEXTS.map((text) => (
+            <div key={text}>{stand(<MiddleTruncate text={text} />)}</div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Hebrew names, on a page of either way: the start is read first, and the extension ends it. */
+const HEBREW = [
+  "הצעת מחיר לחלון הראווה החדש של המאפייה ליד האגם",
+  "הצעת_מחיר_לחלון_הראווה_החדש.pdf",
+];
+
+function BothWays() {
+  return (
+    <div className="flex flex-col gap-1 text-control text-fg">
+      {(["ltr", "rtl"] as const).map((dir) =>
+        [TEXTS[2]!, ...HEBREW].map((text) => (
+          <div key={dir + text} dir={dir} className="w-52 rounded-xs bg-well px-2 py-1">
+            <MiddleTruncate text={text} />
+          </div>
+        )),
+      )}
+    </div>
+  );
+}
+
+/** From no room at all to one a long name fits in. */
+const ROOMS = ["w-0", "w-4", "w-10", "w-20", "w-40", "w-60", "w-120"];
+
+/** Names whose letters are written in parts: a cut goes through none of them. */
+const IN_PARTS = [
+  "Entwu\u0308rfe_Fru\u0308hjahr_und_Sommer_Gru\u0308n.pdf",
+  "Urlaub_am_Meer_mit_der_Familie_👩‍👩‍👧📷👋🏽.zip",
+  "Protokoll der Besprechung im Haus am See",
+];
+
+function Rooms() {
+  return (
+    <div className="flex flex-col gap-3 text-control text-fg">
+      {ROOMS.map((room) => (
+        <div key={room} data-room={room} className="flex flex-col gap-1">
+          {IN_PARTS.map((text) => (
+            <div key={text} className={`${room} bg-well`}>
+              <MiddleTruncate text={text} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A part as it comes from a server, before any script of the page has run. */
+function FromServer({ children }: { children: ReactNode }) {
+  return <div data-server dangerouslySetInnerHTML={{ __html: renderToString(children) }} />;
+}
+
+/**
+ * The server's HTML, with no script run over it: cut by the style sheet, with the same end kept.
+ * What a letter is too wide for stays free before that end, until the cut is measured (#611).
+ */
+export const BeforeItsScript: Story = {
+  render: () => (
+    <FromServer>
+      <Places />
+    </FromServer>
+  ),
+  parameters: { visual: { viewport: { width: 390, height: 640 } } },
+};
+
+/** The same for a text from right to left, on a page of either way. */
+export const BeforeItsScriptBothWays: Story = {
+  render: () => (
+    <FromServer>
+      <BothWays />
+    </FromServer>
+  ),
+  parameters: { visual: { viewport: { width: 390, height: 260 } } },
+};
+
+/**
+ * The two cuts side by side, from no room at all to one the name fits in: on the left the server's
+ * HTML, on the right the same names measured. They end alike; the measured one may show a letter
+ * more.
+ */
+export const ServerBesideScript: Story = {
+  render: () => (
+    <div className="flex gap-8">
+      <section className="flex w-120 flex-col gap-2">
+        <p className="text-sm text-fg-muted">Vom Server</p>
+        <FromServer>
+          <Rooms />
+        </FromServer>
+      </section>
+      <section className="flex w-120 flex-col gap-2">
+        <p className="text-sm text-fg-muted">Nachgemessen</p>
+        <Rooms />
+      </section>
+    </div>
+  ),
+  parameters: { visual: { viewport: { width: 1064, height: 660 } } },
+};
+
+/** The room in px in which a letter, the ellipsis and every end used here stand whole. */
+const ROOMY = 90;
+
+/** What the style sheet cut is measured, and nothing around it moves (#611). */
+export const TakesOver: Story = {
+  render: () => (
+    <FromServer>
+      <Places />
+      <BothWays />
+      <Rooms />
+    </FromServer>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const host = canvasElement.querySelector<HTMLElement>("[data-server]")!;
+    const names = [...host.querySelectorAll<HTMLElement>('[data-slot="middle-truncate"]')];
+    const textOf = (name: Element) => name.querySelector(".sr-only")!.textContent;
+    const drawnWidth = (element: Element, part: string) =>
+      parseFloat(getComputedStyle(element, part).width);
+    /** How wide a text is in a name's font, where nothing cuts it. */
+    const widthOf = (name: Element, text: string) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = "position:absolute;white-space:pre";
+      probe.textContent = text;
+      name.append(probe);
+      const { width } = probe.getBoundingClientRect();
+      probe.remove();
+      return width;
+    };
+    /** Every box that is not a name's own inside. */
+    const boxes = () =>
+      [...host.querySelectorAll("*")]
+        .filter((element) => !element.parentElement!.closest('[data-slot="middle-truncate"]'))
+        .map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return [x, y, width, height];
+        });
+    await document.fonts.ready;
+    const before = boxes();
+
+    await step("before it, a text that fits stands whole and a long one is cut", async () => {
+      for (const name of names) {
+        const cut = name.firstElementChild!.firstElementChild as HTMLElement;
+        const room = name.getBoundingClientRect().width;
+        const long = widthOf(name, textOf(name)) > room + 0.5;
+        await expect(cut.getBoundingClientRect().width).toBeCloseTo(long ? room : 0, 1);
+        if (!long) continue;
+        const { start, end } = cut.dataset;
+        // The start gives way, and the end stands whole where there is room for a letter before it.
+        await expect(drawnWidth(cut, "::before")).toBeLessThan(widthOf(name, start!));
+        if (room < ROOMY) continue;
+        await expect(drawnWidth(cut, "::after")).toBeCloseTo(widthOf(name, end!), 0);
+      }
+    });
+    await step("before it, the page holds each text once", async () => {
+      for (const name of names) {
+        await expect(name.innerText.trim()).toBe(textOf(name));
+      }
+    });
+    const cuts = names.map((name) => ({
+      end: name.querySelector<HTMLElement>("[data-end]")!.dataset.end!,
+      long: widthOf(name, textOf(name)) > name.getBoundingClientRect().width + 0.5,
+    }));
+
+    const errors: unknown[] = [];
+    const root = hydrateRoot(
+      host,
+      <>
+        <Places />
+        <BothWays />
+        <Rooms />
+      </>,
+      { onRecoverableError: (error) => errors.push(error) },
+    );
+    await waitFor(() => expect(host.querySelector("[data-end]")).toBeNull());
+
+    await step("after it, nothing around the names has moved", async () => {
+      await expect(errors).toEqual([]);
+      await expect(boxes()).toEqual(before);
+    });
+    await step("after it, each long text ends as it did", async () => {
+      for (const [i, name] of names.entries()) {
+        const shown = name.firstElementChild!.textContent;
+        const { end, long } = cuts[i]!;
+        if (!long) await expect(shown).toBe(textOf(name));
+        else await expect(shown).toContain("…");
+        // Where there is less room, the measured cut gives up the kept letters one by one.
+        if (long && name.clientWidth >= ROOMY) await expect(shown.endsWith(end)).toBe(true);
+      }
+    });
+    root.unmount();
   },
 };
 
