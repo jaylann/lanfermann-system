@@ -201,7 +201,8 @@ export function narrowPhrases(
     const [goodEnd, fairEnd] = endsOn(limits, side);
     // The rows around it have a stretch after the band that is fair; this one says it has none.
     const isPoorAtOnce = hasFair && fairEnd === undefined;
-    const poorRoom = isPoorAtOnce ? (1 - goodTo) * width - 2 * INSET : (1 - fairTo) * width + SLACK;
+    // Beside the band there is always as much room as there is at a tick on the widest plot.
+    const poorRoom = (1 - fairTo) * (isPoorAtOnce ? STEPS.at(-1)! : width);
     const form = (write: Say["full"], verdict = `${say.poor} `) => ({
       good: goodPhrase(limits, say, write),
       poor: `${verdict}${wordOf(side, say)} ${write((fairEnd ?? goodEnd)!)}`,
@@ -214,8 +215,8 @@ export function narrowPhrases(
       form(say.short, ""),
     ];
     const said = firstWithRoom(forms, ({ good, poor }) => [
-      [good, (goodTo - goodFrom) * width + SLACK],
-      ...(hasFair ? [[poor, poorRoom] as const] : []),
+      [good, (goodTo - goodFrom) * Math.min(width, PHONE)],
+      ...(hasFair ? [[poor, poorRoom + SLACK] as const] : []),
     ]);
     return {
       good: { words: said.good, share: goodTo, align: "end" },
@@ -225,7 +226,7 @@ export function narrowPhrases(
     };
   }
 
-  const band = (goodTo - goodFrom) * Math.min(width, PHONE);
+  const band = (goodTo - goodFrom) * PHONE;
   const outside = (1 - fairTo) * PHONE;
   const isBetween = isRange(limits);
   // A range stands under the middle of its band and may reach past it, up to what is at the ticks.

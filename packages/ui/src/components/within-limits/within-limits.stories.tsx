@@ -5,8 +5,21 @@ import { expect, within } from "storybook/test";
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { formatDuration } from "@/lib/format";
 
-import { blood, bloodWords, calm, degrees, delivery, hard, rooms, roomWords } from "./story-data";
+import {
+  blood,
+  bloodWords,
+  calls,
+  calm,
+  degrees,
+  delivery,
+  hard,
+  millimetres,
+  parts,
+  rooms,
+  roomWords,
+} from "./story-data";
 import { WithinLimits, type WithinLimitsItem } from "./within-limits";
 
 const meta = {
@@ -223,6 +236,110 @@ export const LongAmounts: Story = {
         ]}
       />
     </Sheet>
+  ),
+};
+
+/**
+ * `variant="compact"`, for a pane: each row says where good is under its name, beside the verdict,
+ * and keeps its marks. With two sources and with one.
+ */
+export const Compact: Story = {
+  parameters: { visual: { viewport: { width: 400, height: 1000 } } },
+  render: () => (
+    <div className="flex flex-col gap-5">
+      <Sheet title="Lieferdienst im Oktober" width="w-[22.5rem]">
+        <WithinLimits
+          aria-label="Lieferdienst im Oktober"
+          data={delivery}
+          sources={deliverySources}
+          words={{ missing: "nicht erfasst" }}
+          variant="compact"
+        />
+      </Sheet>
+      <Sheet title="Temperaturen in der Nacht" width="w-[22.5rem]">
+        <WithinLimits
+          aria-label="Temperaturen in der Nacht"
+          data={rooms}
+          format={degrees}
+          words={roomWords}
+          variant="compact"
+        />
+      </Sheet>
+    </div>
+  ),
+};
+
+/** Compact where the pane has room for the plot beside the names: the same table, closer. */
+export const CompactWide: Story = {
+  name: "Compact, wide",
+  render: () => (
+    <Sheet title="Lieferdienst im Oktober">
+      <WithinLimits
+        aria-label="Lieferdienst im Oktober"
+        data={delivery}
+        sources={deliverySources}
+        words={{ missing: "nicht erfasst" }}
+        variant="compact"
+      />
+    </Sheet>
+  ),
+};
+
+/** Units `Intl` writes otherwise: a function writes every amount, here the kit's `formatDuration`. */
+export const Durations: Story = {
+  render: () => (
+    <Sheet title="Telefondienst der Praxis">
+      <WithinLimits
+        aria-label="Telefondienst der Praxis"
+        data={calls}
+        sources={["Im Mai", "Im Juni"]}
+        format={formatDuration}
+      />
+    </Sheet>
+  ),
+};
+
+/** Rounded, 25,104 mm would read as the limit it is past: such a figure keeps its decimals. */
+export const JustPastALimit: Story = {
+  name: "Just past a limit",
+  render: () => (
+    <Sheet title="Maße nach der Zeichnung">
+      <WithinLimits
+        aria-label="Maße nach der Zeichnung"
+        data={parts}
+        sources={["Erste Messung", "Zweite Messung"]}
+        format={millimetres}
+        words={{ over: "zu groß", under: "zu klein" }}
+      />
+    </Sheet>
+  ),
+};
+
+const longSources = ["Durchschnitt im Vorjahr", "Seit dem Umbau"] as const;
+
+/** Long names of the sources break before the names of the rows do. */
+export const LongSources: Story = {
+  name: "Long sources",
+  parameters: { visual: { viewport: { width: 760, height: 1040 } } },
+  render: () => (
+    <div className="flex flex-col gap-5" lang="de">
+      <Sheet title="Lieferdienst, nebeneinander" width="w-[42.5rem]">
+        <WithinLimits
+          aria-label="Lieferdienst, nebeneinander"
+          data={delivery}
+          sources={longSources}
+          words={{ missing: "nicht erfasst" }}
+        />
+      </Sheet>
+      <Sheet title="Lieferdienst, schmal" width="w-[22.5rem]">
+        <WithinLimits
+          aria-label="Lieferdienst, schmal"
+          data={delivery}
+          sources={longSources}
+          words={{ missing: "nicht erfasst" }}
+        />
+      </Sheet>
+    </div>
   ),
 };
 

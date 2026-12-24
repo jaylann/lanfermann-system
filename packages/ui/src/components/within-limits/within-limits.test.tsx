@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { MaskProvider } from "@/components/masked/mask-context";
+import { formatDuration } from "@/lib/format";
 import { LocaleProvider } from "@/locale/locale";
 
 import { WithinLimits, type WithinLimitsItem, type WithinLimitsProps } from "./within-limits";
@@ -147,6 +148,76 @@ describe("a WithinLimits", () => {
       </MaskProvider>,
     );
     expect(heard(provided)).toContain("Ausgeblendet");
+  });
+
+  it("writes with a function what options have no word for, in its own language", () => {
+    expect(
+      heard(
+        drawn({ limits: { good: { to: 45 }, fair: { to: 5400 } } }, { format: formatDuration }),
+      ),
+    ).toBe(
+      "Wartezeit, gut bis 45 s, schlecht über 1 h 30 min. " +
+        "Geplant: 20 s, gut; Gemessen: 1 min 10 s, mittel",
+    );
+    const english = renderToStaticMarkup(
+      <LocaleProvider locale="en">
+        <WithinLimits data={[{ ...time, value: 7.4 }]} format={formatDuration} />
+      </LocaleProvider>,
+    );
+    expect(heard(english)).toContain("7.4 s, good");
+    // A row's own wins over the list's.
+    const own = drawn({ format: (amount) => `${amount} Schritte` }, { format: formatDuration });
+    expect(heard(own)).toContain("Gemessen: 70 Schritte, mittel");
+  });
+
+  it("writes no figure that belies its verdict", () => {
+    const limits = { good: { to: 7.5 } };
+    const tenths = { maximumFractionDigits: 1 };
+    expect(heard(drawn({ limits, other: 7.49, value: 7.504, format: tenths }))).toBe(
+      "Wartezeit, gut bis 7,5. Geplant: 7,5, gut; Gemessen: 7,504, schlecht",
+    );
+    expect(heard(drawn({ limits, other: 7.504, value: 7.2, format: formatDuration }))).toBe(
+      "Wartezeit, gut bis 7,5 s. Geplant: über 7,5 s, schlecht; Gemessen: 7,2 s, gut",
+    );
+  });
+
+  it("gives nothing away while a function writes it", () => {
+    const seen = new Set<string>();
+    const write = (amount: number) => {
+      seen.add(`<${amount}>`);
+      return `<${amount}>`;
+    };
+    for (const variant of ["default", "compact"] as const) {
+      const html = drawn({}, { masked: true, format: write, variant });
+      expect(html).not.toMatch(/>[^<]*\d[^<]*</);
+      for (const text of seen) expect(html).not.toContain(text.slice(1, -1) + "&gt;");
+    }
+  });
+
+  it("does not tell by its markup how long a hidden limit is", () => {
+    // Where the words change with the width, each wording stands there: hidden, there is one.
+    const limits = (good: number, fair: number) => ({ good: { to: good }, fair: { to: fair } });
+    const hidden = (good: number, fair: number) =>
+      drawn({ limits: limits(good, fair), value: good, other: null }, { masked: true }).replaceAll(
+        /<svg.*?<\/svg>/g,
+        "",
+      );
+    expect(hidden(8, 16)).toBe(hidden(8_000_000, 16_000_000));
+    expect(drawn({ limits: limits(8, 16) })).not.toBe(drawn({ limits: limits(8e6, 16e6) }));
+  });
+
+  it("says in a compact row where good is, under its name and for the eye alone", () => {
+    const html = drawn({}, { variant: "compact" });
+    // Heard is the same sentence as ever.
+    expect(heard(html)).toBe(heard(drawn({})));
+    expect(html).toContain('gut <span class="inline-block max-w-full">bis 45</span>');
+    expect(html).not.toContain("schlecht über 90</span>");
+    expect(marks(html)).toBe(2);
+    const none = drawn({ limits: undefined }, { variant: "compact" });
+    expect(heard(none)).toBe("Wartezeit, ohne Grenzen. Geplant: 20; Gemessen: 70");
+    const hidden = drawn({}, { variant: "compact", masked: true });
+    expect(hidden).toMatch(/gut <span class="inline-block max-w-full">bis <span/);
+    expect(hidden).not.toMatch(/>[^<]*\d[^<]*</);
   });
 
   it("speaks the provider's language and writes its figures, and the list's own words win", () => {

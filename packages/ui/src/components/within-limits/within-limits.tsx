@@ -118,10 +118,30 @@ export type WithinLimitsProps = Omit<ComponentProps<"div">, "children"> & {
   data: readonly WithinLimitsItem[];
   /**
    * The names of the two sources, over their figures: the one a value is held against, then the one
-   * that counts, `["Geplant", "Gemessen"]`. Left out, there is one figure per row and no head for it.
+   * that counts, `["Geplant", "Gemessen"]`. A long one breaks before the names of the rows do. Left
+   * out, there is one figure per row and no head for it.
    */
   sources?: readonly [other: string, value: string];
+  /**
+   * How amounts are written: `Intl.NumberFormat` options, bands of them by size
+   * (`ChartNumberFormat`), or a function that writes one amount as text. The function gets the
+   * list's locale as the kit's own take it, so „2,5 s“ is `format={formatDuration}`.
+   *
+   * A figure that would read as if it were within a limit it is past („2,5 s, mittel“ where good
+   * ends at 2,5 s) gets as many more decimals as it needs, up to three: „2,504 s“.
+   *
+   * A function gives up what only options can do. Its text is never shortened, so where an amount
+   * has little room it should be short itself. It writes the limits too, so it should not round
+   * them. A figure it writes like the limit it is past is said as a bound, „über 2,5 s“. Masked, no
+   * unit stands beside the glyphs. A Server Component can't hand one over.
+   */
   format?: WithinLimitsFormat;
+  /**
+   * `compact` is for a narrow place, a pane or a drawer: smaller letters and about two thirds of the
+   * height. Each row says where good is under its name, beside the verdict, and its marks stand
+   * below on their piece of the band; where poor begins is only heard. Beside a plot (from 40rem on)
+   * it is the same table with closer rows.
+   */
   variant?: "default" | "compact";
   /** The locale the amounts are written with; else that of the nearest `LocaleProvider`. */
   locale?: string;
@@ -438,13 +458,15 @@ function SourceHead({
     <span
       style={{ maxWidth: `max(min(5.75rem, 30cqi), var(--heads) / 2, var(--heads) - ${other})` }}
       className={cn(
-        "ml-auto w-fit text-right text-xs leading-4 text-balance wrap-break-word hyphens-auto text-fg-muted @[40rem]:py-0.5",
+        // Beside the verdicts its last line stands on theirs, which are 20px high.
+        "@[40rem]:pb-[calc((1.25rem-1lh)/2)]",
+        "ml-auto w-fit text-right text-xs text-balance wrap-break-word hyphens-auto text-fg-muted",
         className,
       )}
     >
       {/* The mark goes where the first word goes. */}
       <span className="inline-flex max-w-full gap-1.5 align-top">
-        <span className="flex h-4 items-center">{mark}</span>
+        <span className="flex h-lh items-center">{mark}</span>
         <span className="min-w-0">{first}</span>
       </span>
       {rest}
