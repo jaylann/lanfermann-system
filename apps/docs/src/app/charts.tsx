@@ -3,6 +3,8 @@ import {
   BarList,
   Bullet,
   Dumbbell,
+  Expectation,
+  ExpectationRow,
   Funnel,
   HeatGrid,
   HeatLegend,
@@ -50,6 +52,15 @@ const hours = Array.from({ length: 24 }, (_, hour) => hour);
 const visits = Array.from({ length: 7 }, (_, day) => hours.map((hour) => visitsAt(day, hour)));
 // Seven rows of 24 counts, Monday first; the rows come back from the locale's first weekday.
 const week = weekByHour(visits);
+
+/** Offers sent on the same day, which are to bring more orders: the ninth of 28 days. */
+const trial = {
+  from: "2026-11-09",
+  days: 28,
+  expected: 0.12,
+  chance: 0.07,
+  measured: [-0.21, -0.08, 0.04, 0.12, 0.09, 0.11, 0.13, 0.1, 0.12],
+};
 
 /** Enquiries by district, for a figure of the page's own in the heat scale. */
 const districts = [
@@ -254,6 +265,8 @@ export function Charts({ ground }: { ground: string }) {
           },
         ]}
       />
+      <Expectation label={`Angebote am selben Tag (${ground})`} today="2026-11-17" {...trial} />
+      <ExpectationRow {...trial} />
       <Waterfall
         label={`Ergebnis im November (${ground})`}
         height={140}
