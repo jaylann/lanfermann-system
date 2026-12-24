@@ -1123,6 +1123,8 @@ const german = {
     lessThanOne: "unter 1",
     /** The real figures under such a rate. */
     exact: (value: string, of: string) => `genau ${value} von ${of}`,
+    /** In its place where the figure is more than what it is out of: „386 von 340“ is no mistake. */
+    moreThan: (more: string, of: string) => `${more} mehr als ${of}`,
     /** In the figure's place where nobody knows it. */
     unknown: "Nicht bekannt",
     /** Under it: what nobody knows, read on with the caller's words. */
@@ -2134,6 +2136,7 @@ export const en: Messages = {
     under: "Under 1",
     lessThanOne: "under 1",
     exact: (value, of) => `exactly ${value} of ${of}`,
+    moreThan: (more, of) => `${more} more than ${of}`,
     unknown: "Not known",
     howMany: (of) => `How many of ${of}`,
     howManyOfThem: "How many of the",

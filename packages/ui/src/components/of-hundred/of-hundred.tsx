@@ -11,7 +11,7 @@ import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { MarkKey, Picture, type PictureSize } from "./picture";
-import { type MarkKind, shareOf, things } from "./share";
+import { hasPicture, type MarkKind, shareOf, things } from "./share";
 
 /** One kind of the things, by its name and how many there are: „mit einem Leihrad“, 138. */
 export type OfHundredPart = { name: string; value: number };
@@ -34,7 +34,8 @@ export type OfHundredProps = Omit<ComponentProps<"div">, "children"> &
     /**
      * How many of them: the real amount in whole numbers, never a percentage. `null` where nobody
      * knows: the part then says so and asks the question instead of drawing a nought nobody counted.
-     * More than `of` is written as it is given, beside marks that are all full.
+     * More than `of` (more came back this month than was lent in it) is written as it is given, with
+     * how many more; each mark is then one of these, and all are full.
      */
     value: number | null;
     /**
@@ -56,8 +57,8 @@ export type OfHundredProps = Omit<ComponentProps<"div">, "children"> &
     says: string | { one: string; other: string };
     /**
      * What `value` is made of, in two parts. For three or more parts use a `SegmentedBar`. Left out
-     * where they do not add up to `value`, where a single mark counts, which cannot be divided,
-     * where there are too few, and where there are too many to draw.
+     * where they do not add up to `value`, where a single mark counts, which cannot be divided, and
+     * where there are too few. Where there are too many to draw, they are told without their marks.
      */
     parts?: readonly [OfHundredPart, OfHundredPart];
     /**
@@ -130,8 +131,9 @@ const type = {
  * is one of them: „5 von 9 Proben“. Of more, a hundred marks stand for all („35 von je 100“), with
  * the real figures under them, and the parts add up to the figure. None and all keep their real
  * number („620 von 620“), unless some have not decided. Less than one of a hundred is told as one
- * in so many („1 von je 480“). There are always as many marks as the sentence is out of; past a
- * thousand it stands alone. None, not known, too few and not yet decided all look different.
+ * in so many („1 von je 480“). There are as many marks as the sentence is out of, or as the figure
+ * where that is more; past a thousand the words stand alone. None, not known, too few and not yet
+ * decided all look different.
  *
  * Assistive tech reads one sentence with everything in it. Read, not operated: flat, and it
  * stands still.
@@ -174,7 +176,14 @@ export function OfHundred({
     const outOf = (share.rate ? words.ofEvery : words.of)(number(share.whole));
     const single = !share.under && new Intl.PluralRules(tag).select(share.figure) === "one";
     const told = single ? verb.one : verb.other;
-    const exact = share.rate ? words.exact(number(things(value)), number(whole)) : undefined;
+    const counted = things(value);
+    /** Beside a rate the real figures; and that more than all of them is no mistake. */
+    const exact = share.rate
+      ? words.exact(number(counted), number(whole))
+      : counted > whole
+        ? words.moreThan(number(counted - whole), number(whole))
+        : undefined;
+    const isDrawn = hasPicture(share.runs);
     const names: Record<MarkKind, string | undefined> = {
       lit: share.divided ? parts?.[0].name : undefined,
       later: parts?.[1].name,
@@ -203,8 +212,8 @@ export function OfHundred({
       exact && `${legend.length > 0 ? ";" : ","} ${exact}`,
     ].join("");
     shown = (
-      <div className={share.runs.length > 0 ? layouts[size].box : undefined}>
-        {share.runs.length > 0 && <Picture runs={share.runs} size={size} few={few !== undefined} />}
+      <div className={isDrawn ? layouts[size].box : undefined}>
+        {isDrawn && <Picture runs={share.runs} size={size} few={few !== undefined} />}
         <Words
           size={size}
           note={note}
@@ -235,27 +244,30 @@ export function OfHundred({
             <span className="whitespace-nowrap">{outOf}</span> {noun} {told}
           </Text>
           {legend.length > 0 && (
-            // Three columns for the whole list, so the counts end and the names begin on one line.
+            // The same columns for the whole list, so the counts end and the names begin on one line.
             <ul
               aria-hidden
               data-slot="of-hundred-legend"
               className={cn(
-                "grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-0.5",
+                "grid gap-x-2 gap-y-0.5",
+                isDrawn ? "grid-cols-[auto_auto_minmax(0,1fr)]" : "grid-cols-[auto_minmax(0,1fr)]",
                 type[size].legend,
               )}
             >
               {legend.map(({ kind, trace, count, name }) => (
-                <li key={kind} className="col-span-3 grid grid-cols-subgrid">
-                  {/* A pixel less than the line: digits stand above its middle. */}
-                  <span className="flex h-[calc(1lh-1px)] items-center">
-                    <MarkKey
-                      runs={share.runs}
-                      kind={kind}
-                      trace={trace}
-                      few={few !== undefined}
-                      size={size}
-                    />
-                  </span>
+                <li key={kind} className="col-span-full grid grid-cols-subgrid">
+                  {isDrawn && (
+                    // A pixel less than the line: digits stand above its middle.
+                    <span className="flex h-[calc(1lh-1px)] items-center">
+                      <MarkKey
+                        runs={share.runs}
+                        kind={kind}
+                        trace={trace}
+                        few={few !== undefined}
+                        size={size}
+                      />
+                    </span>
+                  )}
                   <span className="text-end font-medium text-fg tabular-nums">{count}</span>
                   <span className={cn("min-w-0 text-fg-body", breaking)}>{name}</span>
                 </li>

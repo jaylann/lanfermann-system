@@ -87,6 +87,11 @@ const damaged: OfHundredProps = {
   says: { one: "kam beschädigt an", other: "kamen beschädigt an" },
 };
 
+const returned = (inTime: number, late: number): OfHundredProps["parts"] => [
+  { name: "pünktlich", value: inTime },
+  { name: "verspätet", value: late },
+];
+
 /** Several, each on a card of its own. */
 function Cards({ children }: { children: ReactNode }) {
   return (
@@ -249,6 +254,42 @@ export const TooFewAndUnknown: Story = {
     <Cards>
       {card({ value: 2, of: 6, noun: "Angeboten", says: "sind angenommen", tooFew: true })}
       {card(byTrain)}
+    </Cards>
+  ),
+};
+
+/**
+ * More than the whole: more came back in a month than was lent in it. Every mark is one that came
+ * back, so its parts are still told, and a line says how many more they are.
+ */
+export const MoreThanAll: Story = {
+  name: "More than all",
+  parameters: { visual: { viewport: { width: 780, height: 520 } } },
+  render: () => (
+    <Cards>
+      {card({
+        value: 386,
+        of: 340,
+        noun: "Büchern",
+        says: "kamen im Januar zurück",
+        parts: returned(301, 85),
+        note: "Auch solche, die im Dezember ausgeliehen wurden.",
+      })}
+      {card({
+        value: 14,
+        of: 9,
+        noun: "Leihrädern",
+        says: "kamen am Montag zurück",
+        parts: returned(8, 6),
+      })}
+      {card({
+        value: 1480,
+        of: 1210,
+        noun: "Büchern",
+        says: "kamen im ganzen Jahr zurück",
+        parts: returned(1105, 375),
+      })}
+      {card({ value: 7, of: 5, noun: "Schlüsseln", says: "wurden heute abgegeben" })}
     </Cards>
   ),
 };

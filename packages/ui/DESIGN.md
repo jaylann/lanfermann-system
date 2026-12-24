@@ -1103,7 +1103,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - **There are as many marks as the sentence is out of.** Up to a hundred things each mark is one
     („5 von 9 Proben“). More are a hundred („35 von je 100“), and only then the real figures stand
     under it („genau 301 von 860“). None and all are said and drawn in the real number, as there is
-    nothing to scale, unless some have not decided. Past a thousand marks the sentence stands alone.
+    nothing to scale, unless some have not decided. Past a thousand marks the words stand alone, with
+    the parts in them.
+  - **More than the whole is no share** („386 von 340 Büchern“, where more came back in a month than
+    was lent in it): which of the 340 are among them nobody can say. So each mark is one of the 386,
+    all are full and in their two parts, and a line says that it is meant („46 mehr als 340“).
   - **Nothing is rounded to nought or to all.** The marks are given out by largest remainder, one at
     least to whatever there is any of, so the marks always add up, the two parts to the figure and
     all of them to a hundred. Less than one of a hundred is told as one in so many („1 von je 480“),
@@ -1519,17 +1523,18 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     small, and the arrow touches neither end: a disc on a line was a slider, and readers wanted to
     drag it. Places passed on the way are not marked under the arrow; in the block their numbers are.
   - **Each mark stands at its place, and the arrow gives way.** Where the two are too close for one,
-    there is only the ring and the disc, and nearer still the disc lies on the ring's line: the ring
-    stays closed, since a halo that cut it open left a "C". A head without a line read as a "back"
-    button, an arrow without its ring as heading further up than it does, and 1,4 with its disc
-    pushed clear of the ring as place 2. Our disc is moved off the dot at either end as well, and a
-    ring between the two with it, so 13 of 14 is never the last one. In a row a place of a list
-    longer than ten is narrower than a mark: there the number beside it is the exact one.
+    there is only the ring and the disc, and nearer still the disc stands right beside the ring, never
+    on it: partly covered, a goal less than a place away was hardly seen (#655), and a halo that cut the
+    ring open left a "C". A head without a line read as a "back" button, and an arrow without its ring
+    as heading further up than it does. Our disc is moved off the dot at either end as well, and a
+    ring between the two with it, so 13 of 14 is never the last one. In a row a place is hardly wider
+    than a mark, so 1,4 stands where 2 does: there the number beside it is the exact one.
   - **Past the end the list is broken** by two short strokes, on the arrow and so in its colour, in
     grey where there is nothing to reach. The scale stops there; from 27 to 10 is further than drawn.
     A goal that is past the end as well has a break on either side, and no arrow.
   - Only what lies above the own place is within reach. Known only to be past the end („hinter
-    Platz 10“) our disc is grey; a place nobody knows is the word alone. A long list marks the round
+    Platz 10“) our disc is grey; a place nobody knows is the word alone, also where the page writes the
+    places itself: a scale without a disc said nothing. A long list marks the round
     places people count in, and the first and the last, unless a ring stands right beside one, and a
     stretch within reach by its two ends: squeezed in between them, small rings read as dots.
   - **Something always says that the number is a place, and which way is up**: the numbered places

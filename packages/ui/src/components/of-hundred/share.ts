@@ -21,7 +21,7 @@ export type Share = {
   under: boolean;
   /** Whether the marks that count are told apart by their part. One mark is not divided. */
   divided: boolean;
-  /** The marks, by kind; empty where there is nothing to draw. */
+  /** The marks, by kind; empty where there is nothing at all. */
   runs: MarkRun[];
 };
 
@@ -29,6 +29,15 @@ export type Share = {
 const HUNDRED = 100;
 /** The most marks one drawing takes: „1 von je 1.000“. More of them would be dust, so none stand. */
 const MOST = 1000;
+
+/** How many marks some runs hold. */
+export const countOf = (runs: readonly MarkRun[]) => runs.reduce((all, run) => all + run.count, 0);
+
+/** Whether marks are drawn. Of too many, what they are made of is told in words alone. */
+export const hasPicture = (runs: readonly MarkRun[]) => {
+  const count = countOf(runs);
+  return count > 0 && count <= MOST;
+};
 
 /**
  * Whole numbers that add up to `total` and stand as close to `amounts` as whole numbers come (the
@@ -65,8 +74,8 @@ export const things = (amount: number) =>
   Number.isFinite(amount) ? Math.max(0, Math.round(amount)) : 0;
 
 /**
- * The marks of `value` out of `of`, and the figures the sentence says for them. There are always as
- * many marks as the sentence is out of: nine for „5 von 9“, a hundred for „35 von je 100“.
+ * The marks of `value` out of `of`, and the figures the sentence says for them. There are as many
+ * marks as the sentence is out of: nine for „5 von 9“, a hundred for „35 von je 100“.
  *
  * - Up to a hundred things each is a mark, so few look like few. More are drawn as a hundred.
  * - Less than one of a hundred is never rounded up to one: it is one in so many. With undecided
@@ -74,6 +83,9 @@ export const things = (amount: number) =>
  *   everything beside the figure: it keeps a mark, which is a `trace`.
  * - None and all of so many are said and drawn as they are: there is nothing to scale. While some
  *   have not decided, it is still a share of them.
+ * - More than all of them („386 von 340“) is no share: which of the whole are among them, nobody can
+ *   tell. So each mark is one of the `value`, as many as there are and all full, and its parts are
+ *   still true of them.
  */
 export function shareOf({
   value,
@@ -83,16 +95,18 @@ export function shareOf({
 }: {
   value: number;
   of: number;
-  /** What `value` is made of. Left out where they do not add up to it. */
+  /** What `value` is made of. Not told where they do not add up to it. */
   parts?: readonly [number, number];
   open?: number;
 }): Share {
   const whole = things(of);
-  const lit = Math.min(things(value), whole);
-  const undecided = Math.min(things(open), whole - lit);
-  const rest = whole - lit - undecided;
+  const lit = things(value);
+  /** Everything there is a mark for. */
+  const all = Math.max(whole, lit);
+  const undecided = Math.min(things(open), all - lit);
+  const rest = all - lit - undecided;
   const said = {
-    figure: things(value),
+    figure: lit,
     whole,
     rate: false,
     rare: false,
@@ -109,22 +123,18 @@ export function shareOf({
       whole: many,
       rate: lit > 1,
       rare: true,
-      runs:
-        many > MOST
-          ? []
-          : [
-              { kind: "lit", count: 1 },
-              { kind: "rest", count: many - 1 },
-            ],
+      runs: [
+        { kind: "lit", count: 1 },
+        { kind: "rest", count: many - 1 },
+      ],
     };
   }
 
   const settled = undecided === 0 && (lit === 0 || rest === 0);
   const rate = whole > HUNDRED && !settled;
-  if (!rate && whole > MOST) return { ...said, runs: [] };
   const [marks = 0, openMarks = 0, restMarks = 0] = apportion(
     [lit, undecided, rest],
-    rate ? HUNDRED : whole,
+    rate ? HUNDRED : all,
   );
   const [one, other] = [things(parts[0]), things(parts[1])];
   const several = Number(one > 0) + Number(other > 0);

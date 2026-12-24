@@ -1,7 +1,7 @@
 import { forcedStroke } from "@/internal/chart/forced-colors";
 import { cn } from "@/lib/cn";
 
-import type { MarkKind, MarkRun } from "./share";
+import { countOf, type MarkKind, type MarkRun } from "./share";
 
 /** The marks of one size, in px of a text of 16px; drawn in rem, so they grow with the words. */
 type Scale = {
@@ -44,8 +44,6 @@ const strokes: Record<"lit" | "later" | "few" | "open" | "rest", string> = {
   open: cn("stroke-fg-muted", forcedStroke.text),
   rest: cn("stroke-line", forcedStroke.quiet),
 };
-
-const countOf = (runs: readonly MarkRun[]) => runs.reduce((all, run) => all + run.count, 0);
 
 type Place = readonly [x: number, y: number];
 
