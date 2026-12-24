@@ -42,7 +42,7 @@ import {
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
-import { showsValue, UnknownWord } from "./database-view-value";
+import { hasReason, showsValue, UnknownWord } from "./database-view-value";
 import { ItemMenuEntries } from "./item-menu";
 import {
   type DatabaseSection,
@@ -145,7 +145,7 @@ function UnknownValues({
       <div
         key={JSON.stringify([unknown.word, unknown.reason])}
         data-slot="database-view-unknown-line"
-        data-value-details={hintIds(properties)}
+        data-value-details={hasReason(unknown) ? hintIds(properties) : undefined}
         className="-mx-1 flex min-h-6 max-w-[calc(100%+0.5rem)] min-w-0 flex-wrap items-center gap-x-1 rounded-sm px-1 text-sm text-fg-muted transition-[background-color] spring-snap data-showing:bg-hover"
       >
         {properties.map((property, at) => {

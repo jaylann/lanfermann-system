@@ -30,28 +30,37 @@ import { formatDatabaseNumber } from "./number-text";
 import { OptionChip, type OptionChipLook, OptionLine, optionLineBox } from "./option-chip";
 import type { DatabasePerson, DatabaseProperty, DatabaseUnknown, DatabaseValue } from "./types";
 
+/** Whether a word says why. One without a reason opens nothing. */
+export const hasReason = ({ reason }: DatabaseUnknown): boolean => reason.trim() !== "";
+
 /**
  * The word in the place of a value nobody knows, in the italics of the words in an empty field.
- * Every such word has a reason, so a line under each would say nothing new and drown the figures
- * that carry one: the dotted line comes with the pointer or the focus on the record. Assistive tech
- * hears the reason after the word.
+ * Nearly every such word has a reason, so a line under each would say nothing new and drown the
+ * figures that carry one: the dotted line comes with the pointer or the focus on the record. A
+ * finger has neither, so for it the line is there from the start and says that a tap opens the
+ * reason. Assistive tech hears the reason after the word.
  */
 export function UnknownWord({ unknown }: { unknown: DatabaseUnknown }) {
+  const says = hasReason(unknown);
   return (
     <>
       <span
         data-slot="database-view-unknown"
         className={cn(
           "truncate text-sm text-fg-muted italic",
-          "underline decoration-transparent decoration-dotted decoration-1 underline-offset-[3px] transition-[text-decoration-color] spring-snap",
-          "[[data-selection-item]:is(:hover,:focus-within)_&]:decoration-fg-muted",
-          // The system's colours leave no line transparent, so there it is drawn only when it comes.
-          "forced-colors:no-underline forced-colors:[[data-selection-item]:is(:hover,:focus-within)_&]:underline",
+          says && [
+            "underline decoration-transparent decoration-dotted decoration-1 underline-offset-[3px] transition-[text-decoration-color] spring-snap",
+            "[[data-selection-item]:is(:hover,:focus-within)_&]:decoration-fg-muted",
+            "pointer-coarse:in-data-selection-item:decoration-fg-muted",
+            // The system's colours leave no line transparent, so there it is drawn only when it comes.
+            "forced-colors:no-underline forced-colors:[[data-selection-item]:is(:hover,:focus-within)_&]:underline",
+            "forced-colors:pointer-coarse:in-data-selection-item:underline",
+          ],
         )}
       >
         {unknown.word}
       </span>
-      <span className="sr-only">{`, ${unknown.reason}`}</span>
+      {says && <span className="sr-only">{`, ${unknown.reason}`}</span>}
     </>
   );
 }

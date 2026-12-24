@@ -1088,7 +1088,10 @@ export function DatabaseView({
     ],
   );
 
-  const { props: detailsProps, ...valueDetails } = useValueDetails(view.type === "board");
+  const { props: detailsProps, ...valueDetails } = useValueDetails(
+    view.type === "board",
+    onOpen !== undefined,
+  );
 
   return (
     <DatabaseViewContext value={state}>

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { expect, fn, waitFor, within } from "storybook/test";
 
@@ -46,10 +46,16 @@ type DemoProps = {
   views?: DatabaseViewConfig[];
   view?: string;
   narrow?: DatabaseTableNarrow;
+  /** Keeps the title in place while a table scrolls sideways. */
+  pin?: boolean;
   /** The record whose details stand open beside the records. */
   details?: string;
   /** Hears the records after each change. */
   onSaved?: (items: DatabaseItem[]) => void;
+  /** `false`: a page without anything to open. */
+  opens?: boolean;
+  /** Hears which record was opened, by one press as on a touch screen. */
+  onOpened?: (id: string) => void;
 };
 
 /** Someone else at work: a record changes with no hand on this page. */
@@ -63,8 +69,11 @@ function Demo({
   views = PAGE_VIEWS,
   view,
   narrow,
+  pin,
   details: initialDetails,
   onSaved,
+  opens = true,
+  onOpened,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails ?? null);
@@ -81,7 +90,7 @@ function Demo({
     elsewhere.addEventListener("change", onChange);
     return () => elsewhere.removeEventListener("change", onChange);
   }, []);
-  const content = <DatabaseViewContent tableNarrow={narrow} />;
+  const content = <DatabaseViewContent tableNarrow={narrow} tablePinTitle={pin} />;
   return (
     <DatabaseView
       aria-label="Seiten"
@@ -95,7 +104,15 @@ function Demo({
       defaultView={view}
       // Records another system keeps: nothing is made, renamed or erased here.
       can={{ create: false, rename: false, duplicate: false, delete: false, reorder: false }}
-      onOpen={setDetails}
+      openOn={onOpened ? "click" : undefined}
+      onOpen={
+        opens
+          ? (id) => {
+              setDetails(id);
+              onOpened?.(id);
+            }
+          : undefined
+      }
     >
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
@@ -215,6 +232,34 @@ export const Phone: Story = {
       views={[{ id: "t", label: "Seiten", type: "table", shown: ["anfragequote", "klicks"] }]}
     />
   ),
+};
+
+/** The same with a finger's tap on „zu wenige“: its reason stands under it, and nothing opened. */
+export const PhoneReason: Story = {
+  name: "Phone, a reason open",
+  parameters: { visual: { viewport: { width: 390, height: 620 } } },
+  render: function Render() {
+    const root = useRef<HTMLDivElement>(null);
+    const [pending, setPending] = useState(true);
+    useEffect(() => {
+      const timer = window.setTimeout(() => {
+        const word = root.current!.querySelector('[data-slot="database-view-unknown"]')!;
+        const { left, top } = word.getBoundingClientRect();
+        const at = { bubbles: true, cancelable: true, clientX: left + 8, clientY: top + 8 };
+        word.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch" }));
+        word.dispatchEvent(new MouseEvent("click", at));
+        setPending(false);
+      }, 100);
+      return () => window.clearTimeout(timer);
+    }, []);
+    return (
+      <div ref={root} data-visual-pending={pending || undefined}>
+        <Demo
+          views={[{ id: "t", label: "Seiten", type: "table", shown: ["anfragequote", "klicks"] }]}
+        />
+      </div>
+    );
+  },
 };
 
 /** Beside its name this word has no room on a card, but a row of its own holds it. */
@@ -1080,5 +1125,203 @@ export const StillMouse: Story = {
       mouseAt(under, 204, 201);
       await sheetSays(FEW);
     });
+  },
+};
+
+/** One of the reasons left empty: its word says all there is to say. */
+const WITHOUT_A_REASON = PAGE_PROPERTIES.map((property): DatabaseProperty => {
+  if (property.type !== "number") return property;
+  return {
+    ...property,
+    unknown: (item) => {
+      const said = property.unknown?.(item);
+      return said?.word === "k. A." ? { ...said, reason: "" } : (said ?? null);
+    },
+  };
+});
+const NARROW: DatabaseViewConfig[] = [
+  { id: "t", label: "Seiten", type: "table", shown: ["klickrate", "anfragequote"] },
+];
+const onOpened = fn();
+
+/** A finger's tap on `target`, `right` px beside its middle. */
+async function tap(
+  userEvent: { pointer: (input: object[]) => Promise<unknown> },
+  target: Element,
+  right = 0,
+) {
+  const { left, top, width, height } = target.getBoundingClientRect();
+  const coords = { clientX: left + width / 2 + right, clientY: top + height / 2 };
+  const under = document.elementFromPoint(coords.clientX, coords.clientY)!;
+  await userEvent.pointer([
+    { keys: "[TouchA>]", target: under, coords },
+    { keys: "[/TouchA]", target: under, coords },
+  ]);
+}
+const tapped =
+  (keys: boolean): Story["play"] =>
+  async ({ canvasElement, step, userEvent }) => {
+    const body = canvasElement.ownerDocument.body;
+    const sheet = () => body.querySelector('[data-slot="hover-card-content"]');
+    const wordOf = (id: string, property: string) =>
+      canvasElement.querySelector(
+        `[data-selection-item="${id}"] [data-property="${property}"] [data-slot="database-view-unknown"], [data-selection-item="${id}"] [data-value-details~="${property}"] [data-slot="database-view-unknown"]`,
+      )!;
+    const editing = () => body.querySelector("[data-popup-open]");
+    onOpened.mockClear();
+
+    await step("A tap on the word opens the reason, not the record nor a field", async () => {
+      await tap(userEvent, wordOf("schnitt", "klickrate"));
+      await waitFor(() => expect(sheet()).toHaveTextContent("Unter 10 Klicks im Zeitraum"));
+      await expect(onOpened).not.toHaveBeenCalled();
+      await expect(editing()).toBeNull();
+    });
+
+    await step("A second tap closes it, a third opens it again", async () => {
+      await tap(userEvent, wordOf("schnitt", "klickrate"));
+      await waitFor(() => expect(sheet()).toBeNull());
+      await tap(userEvent, wordOf("schnitt", "klickrate"));
+      await waitFor(() => expect(sheet()).toBeVisible());
+    });
+
+    await step("A tap on another word opens that one's instead", async () => {
+      await tap(userEvent, wordOf("team", "anfragequote"));
+      await waitFor(() =>
+        expect(sheet()).toHaveTextContent("Auf dieser Seite wird nicht gemessen"),
+      );
+      await expect(onOpened).not.toHaveBeenCalled();
+    });
+
+    await step("A finger beside the short word is still on it", async () => {
+      const word = wordOf("team", "anfragequote");
+      await tap(userEvent, word);
+      await waitFor(() => expect(sheet()).toBeNull());
+      await tap(userEvent, word, word.getBoundingClientRect().width / 2 + 3);
+      await waitFor(() => expect(sheet()).toBeVisible());
+      await expect(onOpened).not.toHaveBeenCalled();
+    });
+
+    await step("Farther out, past the value but in a finger's room, it closes it too", async () => {
+      const word = wordOf("team", "anfragequote");
+      const value = word.closest("[data-value-details]")!.getBoundingClientRect();
+      const past = value.width / 2 + 3;
+      await tap(userEvent, word, past);
+      await waitFor(() => expect(sheet()).toBeNull());
+      await tap(userEvent, word, past);
+      await waitFor(() => expect(sheet()).toBeVisible());
+      await expect(onOpened).not.toHaveBeenCalled();
+    });
+
+    await step("A tap anywhere else closes it", async () => {
+      await tap(userEvent, canvasElement.querySelector('[data-slot="database-view-toolbar"]')!);
+      await waitFor(() => expect(sheet()).toBeNull());
+    });
+
+    await step("The rest of the record still opens it", async () => {
+      const title = canvasElement.querySelector(
+        '[data-selection-item="schnitt"] [data-slot="database-view-title"]',
+      )!;
+      await tap(userEvent, title);
+      await waitFor(() => expect(onOpened).toHaveBeenLastCalledWith("schnitt"));
+      await expect(sheet()).toBeNull();
+    });
+
+    await step("With a record chosen, a tap on the word still opens the reason", async () => {
+      onOpened.mockClear();
+      canvasElement.querySelector<HTMLElement>('[data-selection-item="team"]')!.focus();
+      await userEvent.keyboard("[Space]");
+      await waitFor(() =>
+        expect(canvasElement.querySelector('[data-selection-item="team"]')).toHaveAttribute(
+          "aria-selected",
+          "true",
+        ),
+      );
+      await tap(userEvent, wordOf("schnitt", "klickrate"));
+      await waitFor(() => expect(sheet()).toHaveTextContent("Unter 10 Klicks im Zeitraum"));
+      await expect(onOpened).not.toHaveBeenCalled();
+      await expect(editing()).toBeNull();
+      await tap(userEvent, wordOf("schnitt", "klickrate"));
+      await waitFor(() => expect(sheet()).toBeNull());
+    });
+
+    if (!keys) return;
+    await step("A mouse on the word still opens the field that changes it", async () => {
+      await userEvent.click(wordOf("schnitt", "klickrate").closest("button")!);
+      await waitFor(() => expect(editing()).not.toBeNull());
+    });
+  };
+
+/** For a finger the word is a key of its own: its reason opens by a tap, and nothing else does. */
+export const Tapped: Story = {
+  render: () => <Demo views={NARROW} onOpened={onOpened} />,
+  play: tapped(false),
+};
+
+/** The same where the word stands on the key that changes the value. */
+export const TappedOnAKey: Story = {
+  render: () => <Demo properties={EDITED} views={NARROW} onOpened={onOpened} />,
+  play: tapped(true),
+};
+
+/** A word without a reason opens nothing and has no line: a tap on it is one on its record. */
+export const TappedWithoutAReason: Story = {
+  render: () => <Demo properties={WITHOUT_A_REASON} views={NARROW} onOpened={onOpened} />,
+  play: async ({ canvasElement, userEvent }) => {
+    onOpened.mockClear();
+    const cell = canvasElement.querySelector('[data-selection-item="team"]')!;
+    const word = cell.querySelector('[data-slot="database-view-unknown"]')!;
+    await expect(word).toHaveTextContent("k. A.");
+    await expect(word.closest("[data-value-details]")).toBeNull();
+    await expect(getComputedStyle(word).textDecorationLine).toBe("none");
+    await expect(cell).not.toHaveTextContent("k. A.,");
+    await tap(userEvent, word);
+    await waitFor(() => expect(onOpened).toHaveBeenLastCalledWith("team"));
+  },
+};
+
+/** A word that has gone under the pinned title is not what a finger there is on. */
+export const TappedUnderTheTitle: Story = {
+  render: () => (
+    <div className="w-80">
+      <Demo
+        views={[{ ...NARROW[0]!, widths: { klickrate: 240, anfragequote: 240 } }]}
+        narrow="scroll"
+        pin
+        onOpened={onOpened}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement, step, userEvent }) => {
+    onOpened.mockClear();
+    const record = canvasElement.querySelector('[data-selection-item="schnitt"]')!;
+    const word = record.querySelector('[data-slot="database-view-unknown"]')!;
+    const title = record.querySelector('[data-slot="database-view-title"]')!;
+    let scroller = record.parentElement!;
+    while (scroller.scrollWidth <= scroller.clientWidth) scroller = scroller.parentElement!;
+    const middle = (element: Element) => {
+      const { left, width } = element.getBoundingClientRect();
+      return left + width / 2;
+    };
+    await step("the table is scrolled until the word lies under the title", async () => {
+      scroller.scrollLeft = middle(word) - middle(title);
+      await waitFor(() => expect(Math.abs(middle(word) - middle(title))).toBeLessThan(3));
+    });
+    await step("a tap there opens the record", async () => {
+      await tap(userEvent, title);
+      await waitFor(() => expect(onOpened).toHaveBeenLastCalledWith("schnitt"));
+      const { body } = canvasElement.ownerDocument;
+      await expect(body.querySelector('[data-slot="hover-card-content"]')).toBeNull();
+    });
+  },
+};
+
+/** Without a record to open, a tap on such a key still fills the number in. */
+export const TappedWithNothingToOpen: Story = {
+  render: () => <Demo properties={EDITED} views={NARROW} opens={false} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const word = canvasElement.querySelector('[data-slot="database-view-unknown"]')!;
+    await tap(userEvent, word);
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getByRole("textbox", { name: "Klickrate" })).toBeVisible());
   },
 };

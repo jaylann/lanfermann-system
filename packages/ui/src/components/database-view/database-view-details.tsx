@@ -52,7 +52,7 @@ function reasonAt(
 ): string | undefined {
   const [before, own] = [index - 1, index].map((at) => {
     const property = properties[at];
-    return property && unknownOf(property, item)?.reason;
+    return (property && unknownOf(property, item)?.reason.trim()) || undefined;
   });
   return own === before ? undefined : own;
 }

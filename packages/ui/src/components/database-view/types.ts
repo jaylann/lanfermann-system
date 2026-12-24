@@ -155,8 +155,11 @@ export type DatabaseUnknown = {
   word: string;
   /**
    * Why it is not known, in a few words in sentence case, no full stop: „Unter 10 Klicks im
-   * Zeitraum“. It opens beside the word under a resting pointer and for the record that has the
-   * keyboard, stands under it in the details, and assistive tech hears it after the word.
+   * Zeitraum“. It opens beside the word under a resting pointer, by a tap on the word (which then
+   * opens neither the record nor what changes the value; in a view that opens no records, the tap
+   * changes a value that can be changed, where the word stands on its key) and for the record that has the keyboard,
+   * stands under it in the details, and assistive tech hears it after the word. With an empty one
+   * the word stands alone and opens nothing.
    */
   reason: string;
 };
