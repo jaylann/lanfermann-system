@@ -47,6 +47,12 @@ function onTwoLines(head: string): number {
   );
 }
 
+/**
+ * Whether a word of a head is wider than the 5.75rem it has at the least, its ring before it, less
+ * the 2px a browser may set it wider.
+ */
+export const isLongWord = (word: string): boolean => textWidth(word, 12) + RING > 90;
+
 /** The least the names of the rows keep: 7.5rem and their longest word, or all they need. */
 export function leastNames(names: readonly string[], under: readonly string[]): string {
   const words = names.flatMap(wordsIn);
@@ -57,7 +63,8 @@ export function leastNames(names: readonly string[], under: readonly string[]): 
 /**
  * The most each head may take: all it needs while the names of the rows keep theirs, else what two
  * lines of it need. `var(--heads)` is what the names leave for both columns, `var(--column)` the
- * least one of them is wide, `var(--missing)` the most of what stands for a figure nobody knows.
+ * least one of them is wide, `var(--missing)` the most of what stands for a figure nobody knows,
+ * `var(--head)` the least a head has.
  */
 export function headWidths(
   columns: readonly [SourceColumn, SourceColumn],
@@ -83,7 +90,7 @@ const widthsOf = ({ head, figures, verdicts, missing }: SourceColumn): Widths =>
 function widthBeside(own: Widths, other: Widths): CSSProperties {
   const taken = `max(${other.column}, min(${other.whole}, var(--heads) / 2))`;
   return {
-    "--room": `max(min(5.75rem, 28cqi), ${own.column}, var(--heads) - ${taken})`,
+    "--room": `max(var(--head), ${own.column}, var(--heads) - ${taken})`,
     // With room for the whole head the last part is as wide as you like, without it below nought.
     maxWidth: `min(var(--room), max(${own.broken}, (var(--room) - ${own.whole}) * 999))`,
   } as CSSProperties;

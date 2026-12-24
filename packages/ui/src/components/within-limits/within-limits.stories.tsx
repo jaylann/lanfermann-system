@@ -538,7 +538,10 @@ export const Narrowing: Story = {
       const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.parentElement?.closest(".sr-only, [aria-hidden]")) continue;
+        const parent = node.parentElement!;
+        // With a hyphen it is broken, and may be.
+        if (parent.closest(".sr-only, span[aria-hidden]")) continue;
+        if (getComputedStyle(parent).hyphens === "auto") continue;
         for (const { index, 0: word } of node.textContent!.matchAll(/[\p{L}\d]+/gu)) {
           range.setStart(node, index);
           range.setEnd(node, index + word.length);
@@ -551,9 +554,12 @@ export const Narrowing: Story = {
       const name = list.querySelector("ul")!.ariaLabel;
       const box = list.getBoundingClientRect();
       if (list.scrollWidth > list.clientWidth) faults.push(`${name}: scrolls sideways`);
-      for (const box of list.querySelectorAll('[data-slot="within-limits-name"]')) {
-        // „Durchschnittliche“ alone is wider than the least a name is given.
-        const word = name?.startsWith("Lieferdienst") ? torn(box) : null;
+      // „Durchschnittliche“ alone is wider than the least a name is given.
+      const whole = name?.startsWith("Lieferdienst")
+        ? '[data-slot="within-limits-source"], [data-slot="within-limits-name"]'
+        : '[data-slot="within-limits-source"]';
+      for (const box of list.querySelectorAll(whole)) {
+        const word = torn(box);
         if (word) faults.push(`${name}: „${word}“ is torn`);
       }
       for (const tick of list.querySelectorAll('[data-slot="within-limits-tick"]')) {

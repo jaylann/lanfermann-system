@@ -26,7 +26,7 @@ import {
   type Say,
   STEPS,
 } from "./captions";
-import { headWidths, leastNames, type SourceColumn } from "./heads";
+import { headWidths, isLongWord, leastNames, type SourceColumn } from "./heads";
 import {
   type Columns,
   columnsOf,
@@ -337,7 +337,7 @@ export function WithinLimits({
           className={cn(
             "col-span-full grid grid-cols-subgrid items-end pb-1.5",
             // What the names of the rows, the gaps and the plot leave for the two columns.
-            "[--column:0rem] [--heads:calc(100cqi-var(--names)-1.5rem)] @[40rem]:[--column:5rem] @[40rem]:[--heads:calc(100cqi-var(--names)-var(--plot)-3.75rem)]",
+            "[--column:0rem] [--head:28cqi] [--heads:calc(100cqi-var(--names)-1.5rem)] @[19rem]:[--head:5.75rem] @[40rem]:[--column:5rem] @[40rem]:[--heads:calc(100cqi-var(--names)-var(--plot)-3.75rem)]",
             !sources && "hidden @[40rem]:grid",
           )}
         >
@@ -527,7 +527,7 @@ function SourceHead({
 }) {
   const before = markWidth + 6;
   return (
-    <span className={cn("ml-auto w-fit", className)} style={style}>
+    <span data-slot="within-limits-source" className={cn("ml-auto w-fit", className)} style={style}>
       <span
         // Beside the verdicts its last line stands on theirs, which are 20px high.
         className="block text-right text-xs text-balance wrap-break-word text-fg-muted @[40rem]:pb-[calc((1.25rem-1lh)/2)]"
@@ -537,7 +537,7 @@ function SourceHead({
             {index > 0 && " "}
             <span
               // Inside a word only where it is long, or the list too narrow for it.
-              className={word.length > LONG_WORD ? "hyphens-auto" : "@max-[19rem]:hyphens-auto"}
+              className={isLongWord(word) ? "hyphens-auto" : "@max-[19rem]:hyphens-auto"}
               style={index === 0 ? { paddingLeft: before } : undefined}
             >
               {index === 0 && (
@@ -557,9 +557,6 @@ function SourceHead({
     </span>
   );
 }
-
-/** From more letters on a word of a head may be wider than the least a head has. */
-const LONG_WORD = 12;
 
 /** The verdicts over their columns, each at the line what stands under it begins at. */
 function Heads({ columns, words }: { columns: Columns; words: WithinLimitsWords }) {
