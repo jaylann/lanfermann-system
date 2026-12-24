@@ -1,0 +1,20 @@
+/*
+ * A row of `ScoreRing`s in which some say their change (between the ring and its label) and some
+ * have none to say: those keep its line free, so the labels stand on one line. Only beside a ring
+ * that says one: a row in which none does has no gap. The rings are siblings for it, the children
+ * of one row; a grid of several lines is one row to it.
+ *
+ * It asks the rings and never the row, so it costs a page without rings nothing (the `:has()` note
+ * in base.css).
+ */
+@layer components {
+  [data-slot="score-ring"]:has(> [data-slot="score-ring-change"])
+    ~ [data-slot="score-ring"]:not(:has(> [data-slot="score-ring-change"]))
+    > [data-slot="score-ring-label"],
+  [data-slot="score-ring"]:not(:has(> [data-slot="score-ring-change"])):has(
+      ~ [data-slot="score-ring"] > [data-slot="score-ring-change"]
+    )
+    > [data-slot="score-ring-label"] {
+    margin-top: 1lh;
+  }
+}
