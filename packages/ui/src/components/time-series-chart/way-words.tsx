@@ -3,7 +3,7 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
-import { RollingNumber } from "@/components/rolling-number/rolling-number";
+import { RollingFigure } from "@/components/rolling-number/rolling-number";
 import { type LaneTier, laneTier, linesOf, placeWords } from "@/internal/chart/way";
 import { cn } from "@/lib/cn";
 
@@ -323,7 +323,8 @@ type WayAsideProps = {
   /** Marks stand between the plot and the marks of time: one row more. */
   under: boolean;
   locale: Intl.LocalesArgument;
-  format: Intl.NumberFormatOptions | undefined;
+  /** How its answer is written, a function given the value alone (`ChartFormat.value`). */
+  format: Intl.NumberFormatOptions | ((value: number) => string) | undefined;
   masked: boolean;
 };
 
@@ -388,7 +389,7 @@ export function WayAside({
             answer.good?.text ?? "text-fg",
           )}
         >
-          <RollingNumber value={answer.value} locale={locale} format={format} masked={masked} />
+          <RollingFigure value={answer.value} locale={locale} format={format} masked={masked} />
           {answer.counted && <span className="text-base tracking-normal"> {answer.counted}</span>}
         </span>
       </p>

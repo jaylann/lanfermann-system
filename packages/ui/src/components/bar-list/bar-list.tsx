@@ -14,7 +14,12 @@ import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { forcedWash } from "@/internal/chart/forced-colors";
-import { axisFormat, chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
+import {
+  axisFormat,
+  chartFormat,
+  type ChartFormatFunction,
+  type ChartNumberFormat,
+} from "@/internal/chart/format";
 import { useLive } from "@/internal/presence";
 import { useReducedMotion } from "@/internal/reduced-motion";
 import { renderAs } from "@/internal/render-as";
@@ -52,10 +57,12 @@ const tones: Record<BarListTone, { wash: string; bar: string; icon: string }> = 
 export type BarListProps = Omit<ComponentProps<"ul">, "children"> & {
   data: readonly BarListItem[];
   /**
-   * How values are written: `Intl.NumberFormat` options, or bands of them by size
-   * (`ChartNumberFormat`) for values that span orders of magnitude.
+   * How values are written: `Intl.NumberFormat` options, bands of them by size
+   * (`ChartNumberFormat`) for values that span orders of magnitude, or a function that writes one
+   * amount as text (`ChartFormatFunction`). The function gets the list's locale as the kit's own take
+   * it, so „2,5 s“ is `format={formatDuration}`. A Server Component can't hand one over.
    */
-  format?: ChartNumberFormat;
+  format?: ChartNumberFormat | ChartFormatFunction;
   locale?: string;
   /** Largest first (the default). `false` keeps the order given, for rows with an order of their own. */
   sort?: boolean;

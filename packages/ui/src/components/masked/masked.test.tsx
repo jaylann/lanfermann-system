@@ -6,6 +6,7 @@ import { BarList } from "@/components/bar-list/bar-list";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
+import { formatDuration } from "@/lib/format";
 import { LocaleProvider } from "@/locale/locale";
 
 import { MaskProvider } from "./mask-context";
@@ -90,6 +91,22 @@ describe("the unit beside the glyphs", () => {
   it("never holds a compact suffix, which would say how large the value is", () => {
     const unit = maskUnit("de-DE", { ...euro, notation: "compact" });
     expect(unit.before + unit.after).not.toMatch(/Mio|Tsd|Mrd/);
+  });
+
+  it("is what a function writes around the digits of nought, or none without any", () => {
+    expect(maskUnit("de-DE", formatDuration)).toEqual({ before: "", after: "\u00a0s" });
+    expect(maskUnit("de-DE", () => "0 min 0 s")).toEqual({ before: "", after: " s" });
+    expect(maskUnit("de-DE", (amount) => `ca. ${amount} Std.`)).toEqual({
+      before: "ca. ",
+      after: " Std.",
+    });
+    expect(maskUnit("de-DE", () => "kostenlos")).toEqual({ before: "", after: "" });
+    expect(maskUnit("de-DE", () => "32 °F")).toEqual({ before: "", after: " °F" });
+  });
+
+  it("is nothing where it has a digit of its own, which nobody can tell from the number", () => {
+    for (const text of ["0 l/100 km", "0,0 l pro 100 km", "CO2: 0 kg"])
+      expect(maskUnit("de-DE", () => text)).toEqual({ before: "", after: "" });
   });
 });
 

@@ -17,7 +17,7 @@ import {
 import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
-import { AXIS_GLYPHS, AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
+import { AXIS_GLYPHS, AxisLabels, AxisLines, ownLine, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
 import {
   type ChartDetail,
@@ -36,7 +36,7 @@ import {
   type MarkInk,
   markInkOf,
 } from "@/internal/chart/forced-colors";
-import { chartFormat, writesWhole } from "@/internal/chart/format";
+import { chartFormat, type ChartFormatFunction, writesWhole } from "@/internal/chart/format";
 import { pointFrame, weekHeads } from "@/internal/chart/frame";
 import {
   type GroupReading,
@@ -346,13 +346,18 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * colours in their fixed order; a series that names its own `color` wears that instead.
    */
   tone?: "neutral" | "accent";
-  /** How values are written, as `Intl.NumberFormat` options: `{ style: "currency", currency: "EUR" }`. */
-  format?: Intl.NumberFormatOptions;
+  /**
+   * How values are written: `Intl.NumberFormat` options, `{ style: "currency", currency: "EUR" }`,
+   * or a function that writes one amount as text (`ChartFormatFunction`, which says what it gives
+   * up). The function gets the chart's locale as the kit's own take it, so „2,5 s“ is
+   * `format={formatDuration}`. A Server Component can't hand one over.
+   */
+  format?: Intl.NumberFormatOptions | ChartFormatFunction;
   /**
    * Whether the values are whole numbers (visitors, orders, requests): the value axis then
    * marks whole numbers only, so a quiet day's top of 1 reads 0 and 1, not quarters. On where
-   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent), and for ranks
-   * (`reversed`). A `step` wins over it.
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent; a function that writes
+   * a half like a whole), and for ranks (`reversed`). A `step` wins over it.
    */
   integer?: boolean;
   /**
@@ -689,7 +694,7 @@ export function TimeSeriesChart<Row>({
   tone = "neutral",
   format,
   reversed = false,
-  integer = reversed || writesWhole(format),
+  integer: integerProp,
   // Not `step`: that is the width of one point's stretch, for the band below.
   step: lineStep,
   max,
@@ -762,6 +767,7 @@ export function TimeSeriesChart<Row>({
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [scrub, setScrub] = useState<Scrub | null>(null);
   const numbers = chartFormat(locale ?? tag, format);
+  const integer = integerProp ?? (reversed || writesWhole(format, locale ?? tag));
   const masked = useMasked(maskedProp);
   const [said, setSaid] = useSaid(masked);
   const unit = maskUnit(locale ?? tag, format);
@@ -966,7 +972,7 @@ export function TimeSeriesChart<Row>({
   );
   // The line at the plot's foot: the lowest value, or the last place of a ranking.
   const foot = reversed ? axis.ticks.length - 1 : 0;
-  const axisLabel = numbers.axisFor(axis.ticks);
+  const axisLabel = numbers.axisFor(axis.ticks, ownLine(axis));
   // Of ranks, which have no wash, it is the foot too: one that comes with an amount grows from there.
   const base = reversed ? 1 : 1 - Math.min(1, Math.max(0, up(0)));
 
@@ -2359,7 +2365,7 @@ export function TimeSeriesChart<Row>({
               steps={lift !== undefined && way.end !== null}
               under={stripUnder}
               locale={locale ?? tag}
-              format={format}
+              format={typeof format === "function" ? numbers.value : format}
               masked={masked}
             />
           </>

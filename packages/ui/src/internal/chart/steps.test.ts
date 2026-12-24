@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { formatDuration } from "@/lib/format";
+
 import { relativeChange, signedFormat, waterfallBars } from "./steps";
 
 describe("the columns of a waterfall", () => {
@@ -174,5 +176,28 @@ describe("a signed figure", () => {
     expect(dollar(-3_100)).toBe("($3,100)");
     expect(dollar(3_100)).toBe("+$3,100");
     expect(dollar(0)).toBe("±$0");
+  });
+});
+
+describe("a signed figure by a function", () => {
+  const signed = signedFormat("de-DE", formatDuration);
+
+  it("has its sign before what the function writes of its size", () => {
+    expect([12, -12, 754].map((value) => signed(value).replace(/\u00a0/g, " "))).toEqual([
+      "+12 s",
+      "−12 s",
+      "+12 min 34 s",
+    ]);
+  });
+
+  it("says that what is written as nothing is neither way", () => {
+    expect(signed(0)).toBe("±0\u00a0s");
+    expect(signedFormat("de-DE", (amount) => `${Math.round(amount)} Tage`)(-0.2)).toBe("±0 Tage");
+    // Nought in another unit, and a bound: a sign before either says more than is known.
+    expect([0.0001, -0.0001].map(signed)).toEqual(["±0\u00a0s", "±0\u00a0s"]);
+    const exact = signedFormat("de-DE", (amount, { locale }) =>
+      formatDuration(amount, { locale, decimals: 2 }),
+    );
+    expect([0.001, -0.001].map(exact)).toEqual(["±0,00\u00a0s", "±0,00\u00a0s"]);
   });
 });

@@ -1,3 +1,4 @@
+import type { ChartFormatFunction } from "@/internal/chart/format";
 import type { ReadoutRow } from "@/internal/chart/readout";
 import { signedFormat } from "@/internal/chart/steps";
 import { pointLabel, type TimeInterval } from "@/internal/chart/time";
@@ -73,7 +74,7 @@ export type WayContext = {
   /** A value in the chart's format. */
   write: (value: number) => string;
   locale: Intl.LocalesArgument;
-  format: Intl.NumberFormatOptions | undefined;
+  format: Intl.NumberFormatOptions | ChartFormatFunction | undefined;
   /** What assistive tech hears while the figures are hidden, and what stands around them or glyphs. */
   hidden: string | undefined;
   unit: { before: string; after: string };
@@ -139,8 +140,14 @@ const writer = (context: WayContext) => {
     span: ([low, high]: readonly [number, number], join: (low: string, high: string) => string) => {
       const [from, to] = [write(low), write(high)];
       if (from === to) return figure(from);
-      const cut = unit.after !== "" && from.endsWith(unit.after);
-      return figure(join(cut ? from.slice(0, -unit.after.length) : from, to));
+      const bare = (text: string) => text.slice(0, -unit.after.length);
+      const cut =
+        unit.after !== "" &&
+        from.endsWith(unit.after) &&
+        // A function may write each in units of its own: „40 s bis 1 min 20 s“.
+        (typeof format !== "function" ||
+          (to.endsWith(unit.after) && !/\p{L}/u.test(bare(from) + bare(to))));
+      return figure(join(cut ? bare(from) : from, to));
     },
   };
 };
