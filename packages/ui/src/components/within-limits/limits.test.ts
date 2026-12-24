@@ -9,7 +9,6 @@ import {
   narrowPhrases,
   type Say,
   STEPS,
-  widthOf,
 } from "./captions";
 import {
   CLEAR,
@@ -439,12 +438,9 @@ describe("the words of the limits", () => {
       fair: { from: 160_000_000, to: 290_000_000 },
     };
     // Too long to stand beside each other on the smallest phone.
-    const from = (limits: Limits) =>
-      narrowPhrases(limits, columnsOf([limits]), say(" €")).outer.map((bound) => bound.from);
-    expect([from(long), from(range)]).toEqual([
-      [260, 260],
-      [240, 240],
-    ]);
+    const at = (width: number, limits: Limits) =>
+      narrowPhrases(limits, columnsOf([limits]), say(" €"), width).outer.length;
+    expect([at(240, long), at(STEPS.at(-1)!, long), at(240, range)]).toEqual([0, 2, 2]);
     expect(said(long, " €")).toEqual([
       "gut 190 Mio. bis 260 Mio.",
       [
@@ -473,7 +469,7 @@ describe("the words of the limits", () => {
     const columns = columnsOf([range]);
     const room = (columns.fairTo - columns.goodTo) * columns.least;
     for (const { words: said, hasTick } of captionsOf(range, columns, say(" °C"))) {
-      if (!hasTick) expect(widthOf(said!)).toBeLessThan(room - 6);
+      if (!hasTick) expect(textWidth(said!, 12)).toBeLessThan(room - 6);
     }
   });
 

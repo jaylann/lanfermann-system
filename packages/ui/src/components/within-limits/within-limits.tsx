@@ -182,7 +182,7 @@ function rowOf(item: WithinLimitsItem, hasOther: boolean): Row {
 type Written = {
   /** The words about its limits. Masked, every amount in them is `HIDDEN`. */
   say: Say;
-  /** Its two figures; empty for one nobody knows, and masked. */
+  /** Its two figures, empty for one nobody knows; masked, as long as the glyphs in their place. */
   figures: Record<"value" | "other", string>;
   /** What stands beside the glyphs of a masked figure. */
   unit?: MaskUnit;
@@ -200,17 +200,20 @@ function writtenOf(
 ): Written {
   if (isMasked) {
     const hide = () => HIDDEN;
+    // What a function writes around a number is read off no amount but a real one.
+    const unit = typeof format === "function" ? undefined : maskUnit(language, axisFormat(format));
+    const glyphs = `${unit?.before ?? ""}${"0".repeat(MASK_LENGTH)}${unit?.after ?? ""}`;
     return {
       say: { ...words, full: hide, bare: hide, short: hide },
-      figures: { value: "", other: "" },
-      // What a function writes around a number is read off no amount but a real one.
-      unit: typeof format === "function" ? undefined : maskUnit(language, axisFormat(format)),
+      figures: { value: glyphs, other: glyphs },
+      unit,
     };
   }
+  const say = { ...words, ...writesOf(format, language) };
   const figure = (amount: number | null, stood: Stood | null) =>
-    amount === null ? "" : figureOf(amount, stood, limits, format, language, words);
+    amount === null ? "" : figureOf(amount, stood, limits, format, language, say);
   return {
-    say: { ...words, ...writesOf(format, language) },
+    say,
     figures: { value: figure(value, valueStands), other: figure(other, otherStands) },
   };
 }
@@ -292,15 +295,11 @@ export function WithinLimits({
 
   /** What stands in the column of a source, which its head has to go with. */
   const columnOf = (head: string, of: "value" | "other"): SourceColumn => {
-    const known = rows.filter((row) => row[of] !== null);
+    const withFigure = rows.filter((row) => row[of] !== null);
     return {
       head,
-      figures: known.map(({ figures, unit }) =>
-        masked
-          ? `${unit?.before ?? ""}${"0".repeat(MASK_LENGTH)}${unit?.after ?? ""}`
-          : figures[of],
-      ),
-      verdicts: known.flatMap((row) => noteOf(row, of, words, columns.sided) ?? []),
+      figures: withFigure.map(({ figures }) => figures[of]),
+      verdicts: withFigure.flatMap((row) => noteOf(row, of, words, columns.sided) ?? []),
       missing: rows.flatMap((row) => (row[of] === null ? (row.item.missing ?? words.missing) : [])),
     };
   };
@@ -310,7 +309,7 @@ export function WithinLimits({
   const names = leastNames(
     data.map(({ name, unit }) => (unit ? `${name}, ${unit}` : name)),
     isCompact
-      ? rows.flatMap(({ limits, say }) => (limits ? goodUnderName(limits, say) : words.noLimits))
+      ? rows.map(({ limits, say }) => (limits ? goodUnderName(limits, say) : words.noLimits))
       : [],
   );
 
@@ -372,7 +371,7 @@ export function WithinLimits({
             : masked
               ? ""
               : `, ${limitsSentence(limits, columns.sided, say)}`;
-          const amount = { row, words, sided: columns.sided, isMasked: masked, space };
+          const amount = { row, words, sided: columns.sided, isMasked: masked };
           return (
             <li
               key={item.key ?? item.name}
@@ -470,12 +469,12 @@ export function WithinLimits({
               {sources && (
                 <span className={cn("text-right", space.cell)}>
                   <span className="sr-only">{`${sources[0]}: `}</span>
-                  <Amount {...amount} of="other" />
+                  <Amount {...amount} of="other" missingClassName={space.missing} />
                 </span>
               )}
               <span className={cn("text-right", space.cell)}>
                 {sources && <span className="sr-only">{`; ${sources[1]}: `}</span>}
-                <Amount {...amount} of="value" />
+                <Amount {...amount} of="value" missingClassName={space.missing} />
               </span>
             </li>
           );
@@ -491,7 +490,7 @@ const SPACE = {
     list: "text-control leading-6",
     row: "gap-y-1.5 py-2.5",
     cell: "@[40rem]:py-2",
-    plot: "pt-0.5 @[40rem]:pt-2",
+    plot: "pt-0.5",
     band: "bottom-4.5",
     marks: "h-5 @[40rem]:h-6",
     missing: "py-0.5 leading-5",
@@ -507,7 +506,6 @@ const SPACE = {
     missing: "leading-4.5",
   },
 };
-type Space = (typeof SPACE)["default"];
 
 /**
  * The name of a source over its figures. A long one gives way to the names of the rows, which are
@@ -806,8 +804,8 @@ function Phrase({
         <At
           share={beside.share}
           isBefore={beside.isBefore}
-          // Beside „keine Grenze“ there is no room under 280px; „gut bis 6“ ends right at the line.
-          className={sided ? "hidden @[17.5rem]:block" : "pl-1.5"}
+          // „gut bis 6“ ends right at the line.
+          className={sided ? undefined : "pl-1.5"}
         >
           {isMasked && !sided ? say.poor : beside.words}
         </At>
@@ -820,14 +818,14 @@ function Phrase({
       )}
       {/* Hidden, the bounds at the ticks say nothing, and a tick alone is taken for something else. */}
       {!isMasked &&
-        outer.map(({ share, verdict, words, from }) => (
-          <span key={share} className={FROM[from]}>
+        outer.map(({ share, verdict, words }) => (
+          <Fragment key={share}>
             <Tick share={share} className={tick} />
             <Under share={share}>
-              {verdict && <span className="hidden @[18.75rem]:inline">{`${verdict} `}</span>}
+              {verdict && `${verdict} `}
               {words}
             </Under>
-          </span>
+          </Fragment>
         ))}
     </span>
   );
@@ -866,14 +864,14 @@ function Amount({
   words,
   sided,
   isMasked,
-  space,
+  missingClassName,
 }: {
   row: Row & Written;
   of: "value" | "other";
   words: WithinLimitsWords;
   sided: boolean;
   isMasked: boolean;
-  space: Space;
+  missingClassName: string;
 }) {
   const { messages } = useLocale();
   const { item, figures, unit } = row;
@@ -882,7 +880,7 @@ function Amount({
       <span
         className={cn(
           "ml-auto block w-fit max-w-(--missing) min-w-min text-sm text-fg-muted italic",
-          space.missing,
+          missingClassName,
         )}
       >
         {item.missing ?? words.missing}

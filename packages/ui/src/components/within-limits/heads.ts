@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import { tabular, textWidth } from "@/internal/text-width";
+import { tabular, textWidth, wordsIn } from "@/internal/text-width";
 
 /**
  * How wide the names of a list's two sources may be, over their figures. Told from the letters and
@@ -49,7 +49,7 @@ function onTwoLines(head: string): number {
 
 /** The least the names of the rows keep: 7.5rem and their longest word, or all they need. */
 export function leastNames(names: readonly string[], under: readonly string[]): string {
-  const words = names.flatMap((name) => name.split(/[\s-]+/));
+  const words = names.flatMap(wordsIn);
   const least = `min(${widest(names, inEm)}em, max(7.5rem, ${widest(words, inEm)}em))`;
   return under.length > 0 ? `max(${least}, min(7.5rem, ${widest(under, inRem)}rem))` : least;
 }
@@ -62,21 +62,23 @@ export function leastNames(names: readonly string[], under: readonly string[]): 
 export function headWidths(
   columns: readonly [SourceColumn, SourceColumn],
 ): [CSSProperties, CSSProperties] {
-  const [first, second] = columns.map(({ head, figures, verdicts, missing }) => ({
-    whole: `${inRem(head, RING).toFixed(2)}rem`,
-    broken: `${onTwoLines(head).toFixed(2)}rem`,
-    // The column is never narrower than what stands in it.
-    column: [
-      "var(--column)",
-      `${widest(figures.map(tabular), inEm)}em`,
-      `${widest(verdicts, (verdict) => inRem(verdict, SYMBOL))}rem`,
-      `min(var(--missing), ${widest(missing, inEm)}em)`,
-    ].join(", "),
-  })) as [Widths, Widths];
+  const [first, second] = [widthsOf(columns[0]), widthsOf(columns[1])];
   return [widthBeside(first, second), widthBeside(second, first)];
 }
 
 type Widths = Record<"whole" | "broken" | "column", string>;
+
+const widthsOf = ({ head, figures, verdicts, missing }: SourceColumn): Widths => ({
+  whole: `${inRem(head, RING).toFixed(2)}rem`,
+  broken: `${onTwoLines(head).toFixed(2)}rem`,
+  // The column is never narrower than what stands in it.
+  column: [
+    "var(--column)",
+    `${widest(figures.map(tabular), inEm)}em`,
+    `${widest(verdicts, (verdict) => inRem(verdict, SYMBOL))}rem`,
+    `min(var(--missing), ${widest(missing, inEm)}em)`,
+  ].join(", "),
+});
 
 function widthBeside(own: Widths, other: Widths): CSSProperties {
   const taken = `max(${other.column}, min(${other.whole}, var(--heads) / 2))`;

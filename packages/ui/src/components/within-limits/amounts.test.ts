@@ -16,7 +16,9 @@ const figure = (
 ): string => {
   const judged = limitsOf(limits)!;
   const stood = { value: amount, ...standingOf(amount, judged) };
-  return plain(figureOf(amount, stood, judged, format, language, words));
+  return plain(
+    figureOf(amount, stood, judged, format, language, { ...words, ...writesOf(format, language) }),
+  );
 };
 
 const seconds = {
@@ -91,6 +93,10 @@ describe("a figure beside its limits", () => {
     expect(figure(1_100_000, stock, short)).toBe("1,1 Mio.");
     expect(figure(1_204_000, stock, short, "en-US")).toBe("1.204M");
     expect(figure(999_960, { good: { to: 999_000 } }, short, "en-US")).toBe("1M");
+    // What is less than one is written as it is, and a percent in hundredths.
+    const up = { ...short, maximumFractionDigits: 0, roundingMode: "ceil" };
+    expect(figure(0.25, { good: { from: 0.7 } }, up as Intl.NumberFormatOptions)).toBe("0,3");
+    expect(figure(0.5, from, { ...short, style: "percent" })).toBe("50 %");
     expect(figure(7.504, upTo, { maximumFractionDigits: 1 }, "ar-EG")).toBe("٧٫٥٠٤");
   });
 
@@ -112,8 +118,12 @@ describe("a figure beside its limits", () => {
   });
 
   it("is written as asked where nothing judges it", () => {
-    expect(plain(figureOf(7.504, null, null, seconds, "en-US", words))).toBe("7.5s");
-    expect(figureOf(7.504, null, null, formatDuration, "de-DE", words)).toBe("7,5\u00a0s");
+    const written = (format: WithinLimitsFormat, language: string) =>
+      plain(
+        figureOf(7.504, null, null, format, language, { ...words, ...writesOf(format, language) }),
+      );
+    expect(written(seconds, "en-US")).toBe("7.5s");
+    expect(written(formatDuration, "de-DE")).toBe("7,5 s");
   });
 });
 

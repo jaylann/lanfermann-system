@@ -18,6 +18,16 @@ export type WithinLimitsFormat =
 /** An amount as its figure is written, then without its unit, then short as well: „2,4 Mio.“. */
 export type Writes = Record<"full" | "bare" | "short", (amount: number) => string>;
 
+/** Writes each amount once: a row says the same few at every width it is drawn for. */
+function once(write: (amount: number) => string): (amount: number) => string {
+  const written = new Map<number, string>();
+  return (amount) => {
+    const text = written.get(amount) ?? write(withoutNoise(amount));
+    written.set(amount, text);
+    return text;
+  };
+}
+
 /** `amount` without what adding floats leaves: 0.7 + 0.1 is 0.8, also for who rounds it down. */
 const withoutNoise = (amount: number) => Number(amount.toPrecision(15));
 
@@ -30,7 +40,7 @@ const MOST = 12;
  */
 export function writesOf(format: WithinLimitsFormat | undefined, language: string): Writes {
   if (typeof format === "function") {
-    const write = (amount: number) => format(withoutNoise(amount), { locale: language });
+    const write = once((amount) => format(amount, { locale: language }));
     return { full: write, bare: write, short: write };
   }
   const exact = (amount: number) => {
@@ -54,13 +64,11 @@ export function writesOf(format: WithinLimitsFormat | undefined, language: strin
       .join("")
       .trim();
   return {
-    full: (amount) => exact(amount).format(withoutNoise(amount)),
-    bare: (amount) => bare(withoutNoise(amount), exact(amount)),
-    short: (amount) =>
-      bare(
-        withoutNoise(amount),
-        numberFormatter(language, compact(optionsFor(format, amount), MOST, 0)),
-      ),
+    full: once((amount) => exact(amount).format(amount)),
+    bare: once((amount) => bare(amount, exact(amount))),
+    short: once((amount) =>
+      bare(amount, numberFormatter(language, compact(optionsFor(format, amount), MOST, 0))),
+    ),
   };
 }
 
@@ -108,19 +116,20 @@ function readAs(amount: number, options: Intl.NumberFormatOptions, language: str
     .join("");
   const size = Number(digits);
   if (size === 0) return 0;
-  // A percent counts in hundredths, „1,2 Mio.“ in millions: the power of ten the amount itself has.
+  return Math.sign(amount) * size * 10 ** powerOf(Math.abs(amount) / size, format);
+}
+
+/**
+ * The power of ten a written number stands for: a percent counts in hundredths, „1,2 Mio.“ in
+ * millions. `times` is how often the written number goes into the amount, but for its rounding.
+ */
+function powerOf(times: number, format: Intl.NumberFormat): number {
   const { style, notation } = format.resolvedOptions();
-  const inPowers = Math.round(Math.log10(Math.abs(amount) / size));
-  const power =
-    notation === "standard"
-      ? style === "percent"
-        ? -2
-        : 0
-      : // Compact, what is less than one is written as it is.
-        notation === "compact"
-        ? Math.max(0, inPowers)
-        : inPowers;
-  return Math.sign(amount) * size * 10 ** power;
+  const one = style === "percent" ? -2 : 0;
+  if (notation === "standard") return one;
+  const power = Math.round(Math.log10(times));
+  // Said short, what is less than one is written as it is.
+  return notation === "compact" ? Math.max(one, power) : power;
 }
 
 /** The limit a value was judged by: where fair begins, or poor. */
@@ -142,12 +151,11 @@ export function figureOf(
   limits: Limits | null,
   format: WithinLimitsFormat | undefined,
   language: string,
-  words: { above: string; below: string },
+  { full, above, below }: Pick<Writes, "full"> & { above: string; below: string },
 ): string {
   const amount = withoutNoise(given);
-  const { full } = writesOf(format, language);
   const past = stood && limits ? limitPast(stood, limits) : undefined;
-  const asBound = () => `${stood?.side === "over" ? words.above : words.below} ${full(past!)}`;
+  const asBound = () => `${stood?.side === "over" ? above : below} ${full(past!)}`;
 
   if (typeof format === "function") {
     const text = full(amount);
