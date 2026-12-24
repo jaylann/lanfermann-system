@@ -34,11 +34,13 @@ export type TableProps = Omit<ComponentProps<"table">, "aria-label" | "aria-labe
     stack?: boolean;
     /**
      * How close the cells stand. `pane` sets them closer, and lets the headings wrap, wherever the
-     * table's own box is as narrow as a pane (under 28rem, 448px): beside a page and on a phone
+     * table's own box is as narrow as a pane (under 36rem, 576px): beside a page and on a phone
      * alike, where the regular room between four columns is a third of the width. A wider box keeps
      * the regular rhythm, so a table that stands in both is given it once. A heading of several
-     * words then stands over its figures in lines, and only a very long word is hyphenated, where
-     * the page names its language (`lang`).
+     * words then stands over its figures in lines, and of words only a very long one is hyphenated,
+     * where the browser can: the page has to name its language (`lang`), Safari does not do it, and
+     * Chromium leaves an English word with a capital whole. Where such a word makes the table
+     * scroll, say where it may break with a soft hyphen (`Recommen\u00addations`).
      */
     density?: "regular" | "pane";
   };
@@ -179,35 +181,44 @@ function TableBox({
 }
 
 /*
- * The closer rhythm (`density="pane"`), where the table's box is under 28rem. What the cells keep
+ * The closer rhythm (`density="pane"`), where the table's box is under 36rem. What the cells keep
  * beside and above them are variables the table sets, so a stacked table, which has none beside
  * them, needs no word about it; only wrapping has to be said again on the headings.
  */
 const paneRhythm = [
-  "data-[rhythm=pane]:@max-md:[--table-cell-x:0.375rem]",
-  "data-[rhythm=pane]:@max-md:[--table-cell-y:0.375rem]",
-  "data-[rhythm=pane]:@max-md:[--table-row:var(--control-md)]",
+  "data-[rhythm=pane]:@max-xl:[--table-cell-x:0.375rem]",
+  "data-[rhythm=pane]:@max-xl:[--table-cell-y:0.375rem]",
+  "data-[rhythm=pane]:@max-xl:[--table-row:var(--control-md)]",
 ].join(" ");
-/** A word of 14 letters or more is hyphenated rather than wider than its column. */
+/**
+ * A word of 14 letters or more is hyphenated rather than wider than its column, where the browser
+ * can. Not only in a pane: right above its limit the regular rhythm would else have no room for one.
+ */
 const longWords =
-  "in-data-[rhythm=pane]:@max-md:break-words in-data-[rhythm=pane]:@max-md:[hyphenate-limit-chars:14_5_5] in-data-[rhythm=pane]:@max-md:supports-[hyphenate-limit-chars:14]:hyphens-auto";
+  "in-data-[rhythm=pane]:break-words in-data-[rhythm=pane]:[hyphenate-limit-chars:14_5_5] in-data-[rhythm=pane]:supports-[hyphenate-limit-chars:14]:hyphens-auto";
 const paneHead = [
   // Words over figures end on one line, right above them.
-  "in-data-[rhythm=pane]:@max-md:whitespace-normal in-data-[rhythm=pane]:@max-md:align-bottom",
-  "in-data-[rhythm=pane]:@max-md:py-1.5 in-data-[rhythm=pane]:@max-md:leading-snug",
+  "in-data-[rhythm=pane]:@max-xl:whitespace-normal in-data-[rhythm=pane]:@max-xl:align-bottom",
+  "in-data-[rhythm=pane]:@max-xl:py-1.5 in-data-[rhythm=pane]:@max-xl:leading-snug",
 ].join(" ");
 /**
  * As high as its lines and what a small control has around one. That room is given back to the
  * heading, so the words of a sortable column end on the line of the others. Its arrow stands in the
- * cell's own room, or two sortable columns would cost a word its width; its place is kept in every
- * column, so none changes its width when the order does.
+ * cell's own room, or two sortable columns would cost a word its width: after the words, and before
+ * them in a column of figures (`numericHead`), where the words end right over the figures. Its place
+ * is kept in every column, so none changes its width when the order does.
  */
 const paneSort = [
-  "in-data-[rhythm=pane]:@max-md:h-auto in-data-[rhythm=pane]:@max-md:leading-snug in-data-[rhythm=pane]:@max-md:[text-align:inherit]",
-  "in-data-[rhythm=pane]:@max-md:[--sort-room:calc((var(--control-sm)-1lh)/2)]",
-  "in-data-[rhythm=pane]:@max-md:-my-(--sort-room) in-data-[rhythm=pane]:@max-md:py-(--sort-room)",
-  "in-data-[rhythm=pane]:@max-md:gap-0.5 in-data-[rhythm=pane]:@max-md:pr-0",
+  "in-data-[rhythm=pane]:@max-xl:h-auto in-data-[rhythm=pane]:@max-xl:leading-snug in-data-[rhythm=pane]:@max-xl:[text-align:inherit]",
+  // Its baseline would be that of what comes first in it, which may be the arrow.
+  "in-data-[rhythm=pane]:@max-xl:align-bottom",
+  "in-data-[rhythm=pane]:@max-xl:[--sort-room:calc((var(--control-sm)-1lh)/2)]",
+  "in-data-[rhythm=pane]:@max-xl:-my-(--sort-room) in-data-[rhythm=pane]:@max-xl:py-(--sort-room)",
+  "in-data-[rhythm=pane]:@max-xl:gap-0.5 in-data-[rhythm=pane]:@max-xl:pl-[var(--sort-before,0.375rem)] in-data-[rhythm=pane]:@max-xl:pr-[var(--sort-after,0rem)]",
 ].join(" ");
+const paneSortArrow = "in-data-[rhythm=pane]:@max-xl:order-(--sort-arrow)";
+/** What a heading over figures says to the sort button in it, read in a pane only. */
+const numericHead = "text-right [--sort-after:0.375rem] [--sort-arrow:-1] [--sort-before:0rem]";
 
 /*
  * The stacked layout, below `sm`: the column names leave the screen (they stay for assistive
@@ -421,7 +432,7 @@ export function TableHead({
         // A column name over sentences stands at the top as well, in its own small line.
         "in-data-[content=text]:pb-2 in-data-[content=text]:align-bottom",
         paneHead,
-        isNumeric && "text-right",
+        isNumeric && numericHead,
         tableShowFromClass(showFrom),
         className,
       )}
@@ -542,6 +553,7 @@ export function TableSortButton({
         <ArrowUpGlyph
           className={cn(
             "transition-[rotate,opacity] spring-seat",
+            paneSortArrow,
             direction ? "opacity-100" : "opacity-0 group-hover/sort:opacity-50",
             direction === "descending" && "rotate-180",
           )}
