@@ -1528,7 +1528,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     ring open left a "C". A head without a line read as a "back" button, and an arrow without its ring
     as heading further up than it does. Our disc is moved off the dot at either end as well, and a
     ring between the two with it, so 13 of 14 is never the last one. In a row a place is hardly wider
-    than a mark, so 1,4 stands where 2 does: there the number beside it is the exact one.
+    than a mark, and in a list longer than ten it is narrower: 1,4 stands where 2 does, and a 3 of 60
+    whose goal is 2 where 8 does. There the number beside it is the exact one.
   - **Past the end the list is broken** by two short strokes, on the arrow and so in its colour, in
     grey where there is nothing to reach. The scale stops there; from 27 to 10 is further than drawn.
     A goal that is past the end as well has a break on either side, and no arrow.

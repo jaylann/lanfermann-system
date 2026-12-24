@@ -9,6 +9,7 @@ import {
   type RankReach,
   type RankSize,
   rankSizes,
+  scaleNumber,
   standingOf,
 } from "./rank-layout";
 
@@ -20,13 +21,13 @@ function drawnAt(
   size: RankSize,
   width: number = rankSizes[size].least,
 ) {
-  const layout = rankLayout(standingOf(place, of, reach), size);
+  const layout = rankLayout(standingOf(place, of, reach), size)!;
   const marks = layout.marks
     .filter((mark) => hasRoom(mark, width))
     .map((mark) => ({ ...mark, at: mark.at.at(width) }));
   return {
     ...layout,
-    own: layout.own?.at(width) ?? null,
+    own: layout.own.at(width),
     way:
       layout.way && hasRoom(layout.way, width)
         ? {
@@ -54,31 +55,39 @@ const reachesOf = (of: number): (RankReach | undefined)[] => [
   1,
   2,
   Math.ceil(of / 4),
+  of - 1,
   of,
   [1, Math.ceil(of / 3)],
+  [of - 2, of - 1],
   [Math.ceil(of / 3), of],
 ];
 
-/** Every place in every list with every reach, at each size and some widths. */
+/** Every place in every list with every reach. */
+const standings = FIELDS.flatMap((of) =>
+  [...placesOf(of).filter((place) => place >= 1), "beyond" as const].flatMap((place) =>
+    reachesOf(of).map((reach) => ({ place, of, reach })),
+  ),
+);
+/** Each of them at each size and some widths. */
 const cases = SIZES.flatMap((size) =>
   (size === "sm" ? [rankSizes.sm.least] : [rankSizes[size].least, 333, 471.5, 1200]).flatMap(
-    (width) =>
-      FIELDS.flatMap((of) =>
-        [...placesOf(of).filter((place) => place >= 1), "beyond" as const, null].flatMap((place) =>
-          reachesOf(of).map((reach) => ({ size, width, place, of, reach })),
-        ),
-      ),
+    (width) => standings.map((standing) => ({ size, width, ...standing })),
   ),
 );
 
 describe("where the marks of a rank stand", () => {
+  it("is nowhere where nobody knows the place", () => {
+    for (const size of SIZES) expect(rankLayout(standingOf(null, 10, 3), size)).toBeNull();
+  });
+
   it("keeps every mark, the way and the break inside the drawing", () => {
     const outside = cases.filter(({ size, width, ...given }) => {
       const c = rankSizes[size];
       const { own, way, breaks, marks, words } = drawnAt(given, size, width);
       const ends = [
         ...marks.flatMap(({ at, size: across }) => [at - across / 2, at + across / 2]),
-        ...(own === null ? [] : [own - c.disc / 2, own + c.disc / 2]),
+        own - c.disc / 2,
+        own + c.disc / 2,
         ...(way === null ? [] : [way.from, way.to]),
         ...breaks.flatMap(({ at }) => [
           at - breakShape(size).width / 2,
@@ -91,26 +100,24 @@ describe("where the marks of a rank stand", () => {
     expect(outside).toEqual([]);
   });
 
-  it("lets no two marks touch, but our disc the line of a ring", () => {
+  it("lets no two marks touch", () => {
     const touching = cases.filter(({ size, width, ...given }) => {
       const { own, marks, way, breaks } = drawnAt(given, size, width);
       const c = rankSizes[size];
-      const around = (kind: string, at: number, across: number) => ({
-        kind,
+      const around = (at: number, across: number) => ({
         from: at - across / 2,
         to: at + across / 2,
       });
       const all = [
-        ...marks.map((mark) => around(mark.kind, mark.at, mark.size)),
-        ...(own === null ? [] : [around("own", own, c.disc)]),
-        ...(way ? [{ kind: "way", from: way.from, to: way.to }] : []),
-        ...(way?.tail ? [{ kind: "tail", from: way.tail.from, to: way.tail.to }] : []),
-        ...breaks.map(({ at }) => around("break", at, breakShape(size).width)),
+        ...marks.map((mark) => around(mark.at, mark.size)),
+        around(own, c.disc),
+        ...(way ? [way] : []),
+        ...(way?.tail ? [way.tail] : []),
+        ...breaks.map(({ at }) => around(at, breakShape(size).width)),
       ].sort((a, b) => a.from - b.from);
       return all.some((one, i) => {
         const next = all[i + 1];
-        const room = one.kind === "ring" && next?.kind === "own" ? -c.line - 0.01 : 0.8;
-        return next !== undefined && next.from - one.to < room;
+        return next !== undefined && next.from - one.to < 0.8;
       });
     });
     expect(touching).toEqual([]);
@@ -138,43 +145,75 @@ describe("where the marks of a rank stand", () => {
     expect(drawnAt({ place: 3.6, of: 10, reach: 3 }, "lg", 640).way).not.toBeNull();
   });
 
-  it("draws less than a place above us as less, the disc on the ring", () => {
-    const { sm } = rankSizes;
-    const place = (sm.least - sm.past - sm.disc) / 9;
-    for (const [at, reach] of [
-      [3.8, 3],
-      [6.9, 6],
-      [2, 1],
-      [3.6, 2],
-    ] as const)
-      expect(drawnAt({ place: at, of: 10, reach }, "sm").own).toBeCloseTo(
-        sm.disc / 2 + (at - 1) * place,
-        5,
-      );
-    // Nearer still it goes no further than over the line of the ring.
-    const near = drawnAt({ place: 1.1, of: 10, reach: 1 }, "sm");
-    expect(near.own! - near.marks[0]!.at).toBeCloseTo((sm.disc + sm.ring) / 2 - sm.line, 5);
+  it("keeps the ring of a near goal whole, clear of our disc and no further than that", () => {
+    for (const size of SIZES)
+      for (const of of [5, 10, 14, 28, 60])
+        for (let tenths = 11; tenths <= of * 10; tenths += 1) {
+          const place = tenths / 10;
+          const reach = Math.ceil(place) - 1;
+          const { own, marks } = drawnAt({ place, of, reach }, size);
+          const ring = marks.find((mark) => mark.kind === "ring")!;
+          const { disc, near } = rankSizes[size];
+          const beside = (disc + ring.size) / 2 + near;
+          const exact = drawnAt({ place, of }, size).own;
+          const say = `${place} of ${of} at ${size}`;
+          expect(own - ring.at, say).toBeGreaterThanOrEqual(beside - 0.01);
+          // Either it stands at its place, or right beside the ring.
+          if (size === "sm" && Math.abs(own - exact) > 0.01)
+            expect(own - ring.at, say).toBeCloseTo(beside, 5);
+        }
   });
 
   it("leaves the ring at its place, however near our disc is", () => {
-    for (const size of SIZES)
-      for (const [place, of, reach] of [
-        [1.4, 10, 1],
-        [3.6, 10, 3],
-        [11, 60, 10],
-      ] as const) {
-        const near = drawnAt({ place, of, reach }, size);
-        const ring = near.marks.find((mark) => mark.kind === "ring")!;
-        const alone = rankLayout(standingOf(null, of), size).marks;
-        // The first dot has another inset where a ring stands there, so it is held for `sm` only.
-        if (size === "sm" && of === 10)
-          expect(ring.at).toBeCloseTo(
-            alone.find((mark) => mark.place === reach)!.at.at(rankSizes.sm.least),
-            5,
-          );
-        expect(near.own! - ring.at).toBeGreaterThanOrEqual(
-          (rankSizes[size].disc + ring.size) / 2 - rankSizes[size].line - 0.01,
+    // At `sm` alone: elsewhere the list begins further in where a ring stands at its first place.
+    const { marks } = drawnAt({ place: 10, of: 10 }, "sm");
+    for (const [place, reach] of [
+      [1.4, 1],
+      [3.6, 3],
+    ] as const) {
+      const near = drawnAt({ place, of: 10, reach }, "sm").marks;
+      const ring = near.find((mark) => mark.kind === "ring")!;
+      expect(ring.at).toBeCloseTo(marks.find((mark) => mark.place === reach)!.at, 5);
+    }
+  });
+
+  it("moves both ends of a stretch where the end of the list pushes our disc against it", () => {
+    for (const [size, place, of, reach] of [
+      ["sm", 13.4, 14, [12, 13]],
+      ["sm", 19.4, 20, [17, 19]],
+      ["md", 22.4, 23, [21, 22]],
+      ["lg", 27.4, 28, [26, 27]],
+    ] as const) {
+      const { marks, places, words } = drawnAt({ place, of, reach }, size);
+      expect(places("ring"), `${place} of ${of}`).toEqual([...reach]);
+      const [first, nearest] = marks.filter((mark) => mark.kind === "ring");
+      const clear = first!.size + rankSizes[size].near - 0.01;
+      expect(nearest!.at - first!.at).toBeGreaterThanOrEqual(clear);
+      expect(words).toBeCloseTo(first!.at - first!.size / 2, 5);
+    }
+  });
+
+  it("keeps our disc off the ring down to the narrowest card", () => {
+    for (const size of ["md", "lg"] as const)
+      for (const { place, of, reach } of standings) {
+        const { own, marks } = drawnAt({ place, of, reach }, size, rankSizes[size].floor);
+        const ring = marks.findLast((mark) => mark.kind === "ring");
+        if (ring) expect(own - ring.at).toBeGreaterThan((rankSizes[size].disc + ring.size) / 2);
+      }
+  });
+
+  it("draws the first ring of a stretch in the narrowest card only where it is clear of the nearest", () => {
+    const { floor, least } = rankSizes.lg;
+    const stretch = { place: 3, of: 20, reach: [1, 2] as const };
+    expect(drawnAt(stretch, "lg", floor).places("ring")).toEqual([2]);
+    expect(drawnAt(stretch, "lg", least).places("ring")).toEqual([1, 2]);
+    for (const size of ["md", "lg"] as const)
+      for (const given of standings) {
+        const both = drawnAt(given, size, rankSizes[size].floor).marks.filter(
+          (mark) => mark.kind === "ring",
         );
+        if (both.length === 2)
+          expect(both[1]!.at - both[0]!.at).toBeGreaterThanOrEqual(both[0]!.size);
       }
   });
 
@@ -197,7 +236,7 @@ describe("where the marks of a rank stand", () => {
       const c = rankSizes[size];
       const edge = (given: { place: number; of: number; reach?: RankReach }) => {
         const { marks, own } = drawnAt(given, size, 400);
-        return Math.min(...marks.map((m) => m.at - m.size / 2), own! - c.disc / 2);
+        return Math.min(...marks.map((m) => m.at - m.size / 2), own - c.disc / 2);
       };
       expect(edge({ place: 1, of: 10 })).toBe(0);
       expect(edge({ place: 6.4, of: 10, reach: [1, 4] })).toBe(0);
@@ -221,7 +260,7 @@ describe("where the marks of a rank stand", () => {
         const { own, marks } = drawnAt({ place: of - 1, of }, size);
         const last = marks.find((mark) => mark.place === of);
         expect(last, `${of} at ${size}`).toBeDefined();
-        expect(last!.at).toBeGreaterThan(own!);
+        expect(last!.at).toBeGreaterThan(own);
       }
     // A mean that rounds to the last one stands on it.
     expect(drawnAt({ place: 13.8, of: 14 }, "sm").places("stop")).not.toContain(14);
@@ -229,7 +268,7 @@ describe("where the marks of a rank stand", () => {
 
   it("draws no arrow without its shaft in a card as narrow as the smallest phone's", () => {
     for (const size of ["md", "lg"] as const)
-      for (const { place, of, reach } of cases)
+      for (const { place, of, reach } of standings)
         for (let width = rankSizes[size].floor; width < rankSizes[size].least; width += 10) {
           const { way } = drawnAt({ place, of, reach }, size, width);
           if (way && !way.tail)
@@ -242,7 +281,7 @@ describe("where the marks of a rank stand", () => {
       const c = rankSizes[size];
       const { own, breaks, way, marks } = drawnAt({ place: 27, of: 10, reach: 10 }, size);
       const goal = marks.find((mark) => mark.kind === "ring");
-      expect(own! - goal!.at).toBeCloseTo(c.past, 5);
+      expect(own - goal!.at).toBeCloseTo(c.past, 5);
       // The way shows on both sides of the one break: an arrow, and a piece as long as it is thick.
       expect(breaks).toHaveLength(1);
       expect(way!.to - way!.from).toBeGreaterThan(c.head + c.line);
@@ -261,7 +300,7 @@ describe("where the marks of a rank stand", () => {
       expect(breaks.map(({ isOnWay }) => isOnWay)).toEqual([false, true]);
       expect(breaks[0]!.at).toBeLessThan(goal);
       expect(breaks[1]!.at).toBeGreaterThan(goal);
-      expect(breaks[1]!.at).toBeLessThan(own!);
+      expect(breaks[1]!.at).toBeLessThan(own);
       expect(way).toBeNull();
     }
   });
@@ -292,7 +331,7 @@ describe("where the marks of a rank stand", () => {
 
   it("numbers every place of ten, and the round ones of more", () => {
     const numbers = (place: RankPlace, of: number, width: number = rankSizes.lg.least) =>
-      rankLayout(standingOf(place, of), "lg")
+      rankLayout(standingOf(place, of), "lg")!
         .numbers.filter((one) => hasRoom(one, width))
         .map((one) => one.place);
     expect(numbers(3, 10)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -303,8 +342,38 @@ describe("where the marks of a rank stand", () => {
     expect(numbers(5.02, 28)).toContain(5);
     expect(numbers(9, 28)).toEqual([1, 5, 15, 20, 25, 28]);
     expect(numbers(9, 28, 480)).toEqual([1, 5, 10, 15, 20, 25, 28]);
-    expect(rankLayout(standingOf(3, 10), "md").numbers).toEqual([]);
+    expect(rankLayout(standingOf(3, 10), "md")!.numbers).toEqual([]);
     expect(numbers(1, 1)).toEqual([]);
+  });
+
+  it("stands the number of our own place under our disc, also where a near goal moves that", () => {
+    const { own, marks, numbers } = drawnAt({ place: 10, of: 60, reach: 9 }, "lg");
+    const ten = numbers.find((one) => one.place === 10)!.at.at(rankSizes.lg.least);
+    expect(ten).toBeCloseTo(own, 5);
+    expect(ten - marks.find((mark) => mark.kind === "ring")!.at).toBeGreaterThan(14);
+  });
+
+  it("keeps the number of our own place clear of those beside it", () => {
+    const close = [220, 250, 280, 333, 640].flatMap((width) =>
+      [14, 28, 60, 99, 100, 340, 1000, 4200].flatMap((of) =>
+        markedPlaces(of, 270, 26).flatMap((place) => {
+          if (place === 1) return [];
+          const shown = rankLayout(standingOf(place, of, place - 1), "lg")!
+            .numbers.filter((one) => hasRoom(one, width))
+            .map((one) => ({ place: one.place, at: one.at.at(width) }));
+          const i = shown.findIndex((one) => one.place === place);
+          const wide = (n: number) => String(n).length * scaleNumber.digit;
+          return [shown[i - 1], shown[i + 1]].flatMap((other) =>
+            i >= 0 &&
+            other &&
+            Math.abs(other.at - shown[i]!.at) < (wide(other.place) + wide(place)) / 2
+              ? [`${place} and ${other.place} of ${of} at ${width}`]
+              : [],
+          );
+        }),
+      ),
+    );
+    expect(close).toEqual([]);
   });
 });
 

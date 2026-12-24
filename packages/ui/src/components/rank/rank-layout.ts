@@ -75,7 +75,7 @@ export const rankSizes = {
     line: 2,
     head: 4,
     way: 9,
-    /** What is left free: at each end of the way, beside a ring, and beside our disc. */
+    /** What is left free: at each end of the way, beside a ring, and beside our disc before a dot. */
     gap: 3,
     near: 1.5,
     air: 6,
@@ -221,8 +221,8 @@ export type RankLayout = {
    * the list begins, and where our disc stands.
    */
   properties: Record<string, string>;
-  /** Our own disc; `null` where nobody knows the place. */
-  own: Length | null;
+  /** Our own disc. */
+  own: Length;
   marks: Mark[];
   /**
    * The way up, from its tip at the nearest ring to its end at our disc, round ends and all. Past the
@@ -236,8 +236,12 @@ export type RankLayout = {
   words: Length | null;
 };
 
-/** Everything a `Rank` draws, and where. */
-export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSize): RankLayout {
+/** Everything a `Rank` draws, and where; nothing where nobody knows the place, which a word says. */
+export function rankLayout(
+  { of, place, isPast, reach }: Standing,
+  size: RankSize,
+): RankLayout | null {
+  if (place === null) return null;
   const c = rankSizes[size];
   const isSmall = size === "sm";
   const full = isSmall ? px(c.least) : container;
@@ -249,7 +253,7 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
     return { css: `var(${name})`, at: length.at };
   };
   const along = (p: number) => share(Math.min(p, of), [1, of]);
-  const listed = typeof place === "number" && !isPast ? place : null;
+  const listed = place === "beyond" || isPast ? null : place;
   // A mean that rounds to the first or the last place may stand on it, no other one.
   const isFirst = listed !== null && Math.round(listed) <= 1;
   const isLast = listed !== null && Math.round(listed) >= of;
@@ -317,14 +321,13 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
 
   /** From our middle to that of a dot, which it never touches. */
   const toStop = c.disc / 2 + c.stop / 2 + c.air;
-  /** And to that of the nearest ring: it lies on its line at the most, so the ring stays closed. */
-  const toRing = (c.disc + ring) / 2 - c.line;
+  /** And to that of the nearest ring, which stands whole beside it: covered in part it is not seen. */
+  const toRing = (c.disc + ring) / 2 + c.near;
 
-  // Our disc stands at its place, except where it would hide what tells that place: the open
-  // middle of the ring we are right behind, or the dot at either end, so that nobody takes 13 of 14 for
-  // the last.
-  const own = ((): Length | null => {
-    if (listed === null) return isPast ? named("--rank-own", plus(full, -c.disc / 2)) : null;
+  // Our disc stands at its place, except where it would hide what tells that place: the ring we are
+  // right behind, or the dot at either end, so that nobody takes 13 of 14 for the last.
+  const own = ((): Length => {
+    if (listed === null) return named("--rank-own", plus(full, -c.disc / 2));
     let at = x(listed);
     if (!isFirst) at = larger(at, plus(start, toStop));
     if (onList) at = larger(at, plus(x(onList.last), toRing));
@@ -335,19 +338,23 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
   /** What a break takes up between two marks. */
   const withBreak = breakShape(size).width + c.gap * 2;
 
+  /** Where a ring stands: at `at`, or further up, as far as the drawing goes, to be clear of `limit`. */
+  const before = (at: Length, limit: Length) =>
+    limit.at(c.floor) < at.at(c.floor) ? larger(px(ring / 2), smaller(at, limit)) : at;
+
   /**
    * The nearest ring. It gives way only between our disc and the end of the list. Past that end it
    * stands before a break of its own, since from 63 to 22 is no shorter a way than from 27 to 10.
    */
   const goal = ((): Length | null => {
-    if (!own || !reach) return null;
+    if (!reach) return null;
     if (!onList) return plus(own, -((c.disc + ring) / 2 + withBreak));
-    const at = x(onList.last);
-    const furthest = plus(own, -toRing);
-    return furthest.at(c.least) < at.at(c.least) ? smaller(at, furthest) : at;
+    return before(x(onList.last), plus(own, -toRing));
   })();
 
-  const firstRing = rings.length > 1 ? x(rings[0]!) : goal;
+  /** The other end of the stretch, which gives way with the nearest ring and is never covered. */
+  const firstRing =
+    goal && rings.length > 1 ? before(x(rings[0]!), plus(goal, -(ring + c.near))) : goal;
 
   /** Something with the room it needs, or nothing where it never has it. */
   const withRoom = <T extends object>(one: T, room: Length): (T & { room?: Length })[] =>
@@ -356,8 +363,16 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
   const between = (a: Length, b: Length, need: number) => plus(minus(b, a), -need);
 
   const marks: Mark[] = [];
-  if (goal) {
-    for (const p of rings.slice(0, -1))
+  if (goal && firstRing) {
+    // In the narrowest card two of them may not fit before the drawing's edge: the nearest stays.
+    if (rings.length > 1)
+      marks.push(
+        ...withRoom<Mark>(
+          { place: rings[0]!, kind: "ring", at: firstRing, size: ring },
+          between(firstRing, goal, ring + c.near),
+        ),
+      );
+    for (const p of rings.slice(1, -1))
       marks.push(
         ...withRoom<Mark>(
           { place: p, kind: "ring", at: x(p), size: ring },
@@ -371,8 +386,7 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
     const isBehind = listed !== null && p > listed;
     if (p === listed || (onList && p >= onList.best && !isBehind)) continue;
     const stop: Mark = { place: p, kind: "stop", at: x(p), size: c.stop };
-    if (!own) marks.push(stop);
-    else if (isBehind) marks.push(...withRoom(stop, between(own, stop.at, toStop)));
+    if (isBehind) marks.push(...withRoom(stop, between(own, stop.at, toStop)));
     else if (onList && firstRing)
       marks.push(...withRoom(stop, between(stop.at, firstRing, (ring + c.stop) / 2 + c.near)));
     else marks.push(...withRoom(stop, between(stop.at, own, toStop)));
@@ -380,7 +394,7 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
 
   const way = ((): RankLayout["way"] => {
     // Two breaks past the end leave none for an arrow: a head and no shaft is a "back" button.
-    if (!own || !goal || !onList) return null;
+    if (!goal || !onList) return null;
     const from = plus(goal, ring / 2 + c.gap);
     const to = plus(own, -(c.disc / 2 + c.gap));
     if (isPast) {
@@ -391,12 +405,12 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
         tail: { from: plus(cut, withBreak / 2), to },
       };
     }
-    // Where there is no room for an arrow between the two, the ring stands beside our disc or under it.
+    // Where there is no room for an arrow between the two, the ring stands beside our disc.
     return withRoom({ from, to }, between(from, to, c.way))[0] ?? null;
   })();
 
   const breaks = ((): RankLayout["breaks"] => {
-    if (!isPast || !own) return [];
+    if (!isPast) return [];
     if (!goal || onList) return [{ at: plus(own, -c.broken.back), isOnWay: goal !== null }];
     return [
       { at: plus(goal, -(ring + withBreak) / 2), isOnWay: false },
@@ -407,13 +421,24 @@ export function rankLayout({ of, place, isPast, reach }: Standing, size: RankSiz
   const numbers = ((): RankLayout["numbers"] => {
     if (size !== "lg" || of <= 1) return [];
     const apart = of <= 10 ? 21 : Math.max(26, numberWidth(of) + 6);
-    return markedPlaces(of, listLength, apart).flatMap((p) => {
+    const numbered = markedPlaces(of, listLength, apart);
+    // One that stands under our disc without being its place would read as its number, and two that
+    // touch as one.
+    const under =
+      listed !== null && numbered.includes(listed)
+        ? Math.max(c.disc, numberWidth(listed) + 4)
+        : c.disc;
+    return numbered.flatMap((p) => {
       const number = { place: p, at: x(p) };
-      const isNamed =
-        p === 1 || p === of || p === listed || p === onList?.best || p === onList?.last;
-      if (!own || listed === null || of <= 10 || isNamed) return number;
-      // One that stands under our disc without being its place would read as its number.
-      const need = (numberWidth(p) + c.disc) / 2;
+      const isNamed = p === 1 || p === of || p === onList?.best || p === onList?.last;
+      if (listed === null || of <= 10 || isNamed) return number;
+      // Our own goes with our disc where that had to move.
+      if (p === listed)
+        return withRoom(
+          { ...number, at: own },
+          between(own, listEnd, (numberWidth(p) + numberWidth(of)) / 2 + 4),
+        );
+      const need = (numberWidth(p) + under) / 2;
       return withRoom(
         number,
         p < listed ? between(number.at, own, need) : between(own, number.at, need),
