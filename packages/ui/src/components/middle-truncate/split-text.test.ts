@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fitName } from "@/components/attachment/kinds";
 
-import { splitText } from "./split-text";
+import { cutParts, splitText } from "./split-text";
 
 const partsOf = (text: string, keep = 3) => {
   const { start, end } = splitText(text, keep);
@@ -63,5 +63,31 @@ describe("splitText", () => {
     expect(splitText("Angebot הצעת.123", 3)).toMatchObject({ start: "Angebot הצעת.123", end: "" });
     // The Latin end stands in the middle of a line from right to left.
     expect(splitText("הצעת Angebot.pdf", 3)).toMatchObject({ start: "הצעת Angebot.pdf", end: "" });
+  });
+});
+
+describe("cutParts", () => {
+  it("says what a cut leaves out", () => {
+    expect(cutParts("Haus am See", "Ha…See")).toEqual({ start: "Ha", left: "us am ", end: "See" });
+    expect(cutParts("Angebot.pdf", "….pdf")).toEqual({ start: "", left: "Angebot", end: ".pdf" });
+  });
+
+  it("finds the ellipsis that was put in beside one of the text's own", () => {
+    expect(cutParts("Und dann … kam der See", "Und dann … k…See")).toEqual({
+      start: "Und dann … k",
+      left: "am der ",
+      end: "See",
+    });
+    expect(cutParts("Haus am See und … so", "Haus…… so")).toEqual({
+      start: "Haus",
+      left: " am See und ",
+      end: "… so",
+    });
+  });
+
+  it("has no parts for a text that stands whole, nor for a cut of another", () => {
+    expect(cutParts("Angebot.pdf", "Angebot.pdf")).toBeNull();
+    expect(cutParts("Und dann …", "Und dann …")).toBeNull();
+    expect(cutParts("Rechnung.pdf", "Ang…bot.pdf")).toBeNull();
   });
 });

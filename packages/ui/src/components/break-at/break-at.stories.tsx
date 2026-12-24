@@ -83,6 +83,32 @@ export const LongPiece: Story = {
 };
 
 /**
+ * An address with a query, as a tagged link has one: each parameter starts a line of its own where
+ * the last has no room left. One longer than the line would still break inside itself.
+ */
+export const Query: Story = {
+  args: { text: "https://muster.example/brot?utm_source=brief&utm_medium=post&seite=2" },
+  parameters: { visual: { viewport: { width: 390, height: 260 } } },
+  render: (args) => (
+    <div className="grid grid-cols-2 gap-6">
+      <Column caption="Bricht mitten im Wort">
+        <Text>
+          Der Link im Brief: <Code className="break-words">{args.text}</Code>
+        </Text>
+      </Column>
+      <Column caption="Bricht zwischen den Angaben">
+        <Text>
+          Der Link im Brief:{" "}
+          <Code>
+            <BreakAt {...args} />
+          </Code>
+        </Text>
+      </Column>
+    </div>
+  ),
+};
+
+/**
  * The id of a queue in a narrow column: as plain text it breaks inside a word, with `at="id"`
  * after its dots and underscores.
  */

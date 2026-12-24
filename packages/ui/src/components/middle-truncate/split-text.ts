@@ -61,3 +61,25 @@ export function splitText(text: string, keep: number): SplitText {
   const start = turns ? stem : drawn;
   return { start, end: turns ? extension : "", way: undefined, startWay: oneWay(waysOf(start)) };
 }
+
+/**
+ * A text cut by `fitName` in what stands before its ellipsis, what is left out and what stands after
+ * it; `null` where nothing is cut. An ellipsis of the text's own can stand in either part, so the
+ * one that was put in is where the text begins and ends as the cut does. A cut of another text (the
+ * last one's, in the render before the new one is measured) has no such place, and is `null` too.
+ */
+export function cutParts(
+  text: string,
+  cut: string,
+): { start: string; left: string; end: string } | null {
+  if (cut === text) return null;
+  for (let at = cut.indexOf("…"); at !== -1; at = cut.indexOf("…", at + 1)) {
+    const start = cut.slice(0, at);
+    const end = cut.slice(at + 1);
+    if (start.length + end.length > text.length) return null;
+    if (text.startsWith(start) && text.endsWith(end)) {
+      return { start, left: text.slice(start.length, text.length - end.length), end };
+    }
+  }
+  return null;
+}

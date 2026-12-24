@@ -4,8 +4,8 @@ import { cn } from "@/lib/cn";
 
 /** The places the presets let a line break. */
 const presets = {
-  /** After each slash, but not between the two of `https://`. */
-  url: /(?<=\/)(?!\/)/,
+  /** After each slash, but not between the two of `https://`, and before each `&` of a query. */
+  url: /(?<=\/)(?!\/)|(?=&.)/,
   /** After each dot and each underscore. */
   id: /(?<=[._])/,
 } as const;
@@ -14,7 +14,8 @@ export type BreakAtProps = Omit<ComponentProps<"span">, "children"> & {
   /** The text: an address, an id, a path. It is read out and copied whole. */
   text: string;
   /**
-   * Where a line may break as well. `url`: after each slash, but not between the two of `https://`.
+   * Where a line may break as well. `url`: after each slash, but not between the two of
+   * `https://`, and before each `&` of a query, so a line starts with a parameter.
    * `id`: after each dot and each underscore (`cdn.`, `purge_`, `followup`). Or a pattern of
    * your own: a line may break before what it matches, so a lookbehind (`/(?<=:)/`) puts the
    * break after a character.
@@ -54,10 +55,11 @@ function inPair(text: string, index: number): boolean {
 
 /**
  * Text without spaces, an address or an id, with places where a line may break that read well:
- * an address after its slashes, an id after its dots. On a phone „go.lanfermann.dev/“ and
- * „kornprobst“ then stand on two lines, not „go.lanferm“ and „ann.dev/kornprobst“. It only adds
- * places: those the browser finds itself (after a hyphen, at a space) stay. Put it inside the
- * element that sets the type (`Code`, `Text mono`); it is read out and copied as the whole text.
+ * an address after its slashes and between its parameters, an id after its dots. On a phone
+ * „go.lanfermann.dev/“ and „kornprobst“ then stand on two lines, not „go.lanferm“ and
+ * „ann.dev/kornprobst“. It only adds places: those the browser finds itself (after a hyphen, at a
+ * space) stay. Put it inside the element that sets the type (`Code`, `Text mono`); it is read out
+ * and copied as the whole text.
  *
  * It does not hyphenate, since a hyphen added to an address makes another address. A piece
  * longer than a whole line breaks inside itself only in a box whose width is set from outside:

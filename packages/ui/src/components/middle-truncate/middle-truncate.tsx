@@ -18,7 +18,12 @@ import { splitText } from "./split-text";
 export type MiddleTruncateProps = Omit<ComponentProps<"span">, "children"> & {
   /** The whole text, as it is read out: „Angebot_Kowalski_Herbst.pdf“. */
   text: string;
-  /** How many letters before the extension stay after the ellipsis. */
+  /**
+   * How many letters before the extension stay after the ellipsis. Raise it where texts differ only
+   * near their very end, as numbered files do („Preisliste_Herbst_Gruppe_B_2026.pdf“). Leave it
+   * where many end alike, as the pages of one site do: the end then says nothing, and each letter
+   * kept there is one less at the front, which tells them apart.
+   */
   keep?: number;
 };
 
@@ -77,7 +82,11 @@ function CutByStyle({ text, keep }: { text: string; keep: number }) {
  * server's HTML it is cut as well, by the style sheet: the same end stays, and up to a letter's
  * room is left before it until the script has measured. Of a text of both ways (Hebrew and Latin)
  * only the extension stays there, or no end at all. Assistive tech hears the whole text, never the
- * ellipsis.
+ * ellipsis, and marked and copied it is the whole text, once.
+ *
+ * It asks for no width of its own, so that it can give way: in a column of a table whose widths the
+ * browser sets by the content (no `table-fixed`), it shrinks to its ellipsis beside a wider column.
+ * There it needs a width: `className="w-max max-w-64"` is as wide as the text, up to 16rem.
  */
 export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: MiddleTruncateProps) {
   const room = useRef<HTMLSpanElement>(null);
@@ -131,7 +140,7 @@ export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: Mid
           further out, past a scrolling box between the two. */}
       <span
         aria-hidden
-        className="invisible col-start-1 row-start-1 block size-0 overflow-hidden whitespace-nowrap"
+        className="invisible col-start-1 row-start-1 block size-0 overflow-hidden whitespace-nowrap select-none"
       >
         <span ref={probe} className="block w-max">
           {text}
@@ -140,14 +149,22 @@ export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: Mid
       {/* Unseen, the whole text: it gives the room its width. */}
       <span
         aria-hidden
-        className="invisible col-start-1 row-start-1 h-0 overflow-hidden whitespace-nowrap"
+        className="invisible col-start-1 row-start-1 h-0 overflow-hidden whitespace-nowrap select-none"
       >
         {text}
       </span>
       {/* Read out whole: the cut text would be heard with its ellipsis. In the grid as well, and
           not `absolute` as `sr-only` has it, for the same reason; the margins take its one pixel
-          out of the name's size. */}
-      <span className="sr-only static col-start-1 row-start-1 m-0 -me-px -mb-px">{text}</span>
+          out of the name's size. What is marked and copied is what is seen, once it is measured
+          (`copy-whole.ts`): only until then is it this. */}
+      <span
+        className={cn(
+          "sr-only static col-start-1 row-start-1 m-0 -me-px -mb-px",
+          shown !== undefined && "select-none",
+        )}
+      >
+        {text}
+      </span>
     </span>
   );
 }

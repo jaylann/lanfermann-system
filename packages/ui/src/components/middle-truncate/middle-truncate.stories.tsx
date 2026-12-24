@@ -454,3 +454,129 @@ export const ManyAtOnce: Story = {
     });
   },
 };
+
+/** Pages as a list of them has them, one short enough to stand whole. */
+const PAGES = [
+  "https://muster.example/herbst/angebote/seite-1.html",
+  "Protokoll der Besprechung zum neuen Schaufenster im Haus am See",
+  "Angebot.pdf",
+];
+
+/**
+ * What is copied is the text as it is, once: not the ellipsis, not a second time what is read out.
+ * So it is in a table's column as in one name or a part of it, before the cut is measured and after
+ * it, and nothing of it is seen (#695).
+ */
+export const CopiedOnce: Story = {
+  render: () => (
+    <div className="flex flex-col gap-4 text-control text-fg">
+      <table data-testid="measured" className="w-72 table-fixed">
+        <tbody>
+          {PAGES.map((page) => (
+            <tr key={page}>
+              <td className="py-1">
+                <MiddleTruncate text={page} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <FromServer>
+        <div className="w-72">
+          <MiddleTruncate text={PAGES[0]!} />
+        </div>
+      </FromServer>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    const selection = window.getSelection()!;
+    /** What the browser reads once a `copy` has been heard, without the empty lines between rows. */
+    const copied = () => {
+      const { anchorNode } = selection;
+      const from = anchorNode instanceof Element ? anchorNode : anchorNode!.parentElement!;
+      from.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, cancelable: true }));
+      return selection
+        .toString()
+        .split("\n")
+        .filter((line) => line.trim());
+    };
+    const table = canvas.getByTestId("measured");
+    const names = [...table.querySelectorAll('[data-slot="middle-truncate"]')];
+    const seen = () => names.map((name) => name.firstElementChild!.textContent);
+    await waitFor(() => expect(seen()[0]).toContain("…"));
+    const cuts = seen();
+    const isBack = () => waitFor(() => expect(seen()).toEqual(cuts));
+
+    await step("a column of names gives each once, cut or not", async () => {
+      selection.selectAllChildren(table);
+      await expect(copied()).toEqual(PAGES);
+      await isBack();
+      // What was marked still is.
+      await expect(copied()).toEqual(PAGES);
+      await isBack();
+    });
+    await step("one name gives its text", async () => {
+      for (const [i, name] of names.entries()) {
+        selection.selectAllChildren(name);
+        await expect(copied()).toEqual([PAGES[i]]);
+        await isBack();
+      }
+    });
+    await step("a part marked over the ellipsis gives what it stands for", async () => {
+      const text = names[1]!.firstElementChild!.firstChild!;
+      const gap = cuts[1]!.indexOf("…");
+      selection.setBaseAndExtent(text, gap - 3, text, gap + 3);
+      const [part] = copied();
+      await expect(PAGES[1]).toContain(part);
+      await expect(part!.startsWith(cuts[1]!.slice(gap - 3, gap))).toBe(true);
+      await expect(part!.endsWith(cuts[1]!.slice(gap + 1, gap + 3))).toBe(true);
+      await isBack();
+      await expect([selection.anchorOffset, selection.focusOffset]).toEqual([gap - 3, gap + 3]);
+    });
+    await step("a name that is not marked is left alone", async () => {
+      selection.selectAllChildren(names[0]!);
+      copied();
+      await expect(seen()[1]).toBe(cuts[1]);
+      await isBack();
+    });
+    await step("a name from the server gives it as well", async () => {
+      selection.selectAllChildren(canvasElement.querySelector("[data-server]")!);
+      await expect(copied()).toEqual([PAGES[0]]);
+    });
+    selection.removeAllRanges();
+  },
+};
+
+/**
+ * In a column whose width the browser sets by the content, beside one that does not wrap, on a
+ * phone: without a width of its own a name gives way down to its ellipsis; with `w-max max-w-64` it
+ * has the room of its text, up to 16rem, and the table scrolls.
+ */
+export const InATable: Story = {
+  render: () => (
+    <div className="flex flex-col gap-6 text-control text-fg">
+      {[undefined, "w-max max-w-64"].map((width) => (
+        <div key={width ?? "none"} className="overflow-x-auto" tabIndex={0}>
+          <p className="pb-1 text-sm text-fg-muted">
+            {width ? "Mit eigener Breite" : "Ohne eigene Breite"}
+          </p>
+          <table className="w-full">
+            <tbody>
+              {PAGES.map((page) => (
+                <tr key={page} className="border-t border-line">
+                  <td className="py-1.5 pe-4">
+                    <MiddleTruncate text={page} className={width} />
+                  </td>
+                  <td className="py-1.5 whitespace-nowrap text-fg-muted">
+                    Zuletzt vor dem Umzug der Backstube geändert
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  ),
+  parameters: { visual: { viewport: { width: 390, height: 310 } } },
+};
