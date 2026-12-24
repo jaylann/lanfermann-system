@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import { shownOf } from "./story-markers";
@@ -12,6 +12,7 @@ export const chipOf = (root: ParentNode, day: number) =>
 /** Its chart with the chip of the day in place `day` pressed, as a mouse does it, for a picture. */
 export function Pressed({ day, children }: { day: number; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
+  const [pending, setPending] = useState(true);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const mark = chipOf(root.current!, day);
@@ -19,10 +20,16 @@ export function Pressed({ day, children }: { day: number; children: ReactNode })
       const at = { bubbles: true, clientX: left + 8, clientY: top + 8 };
       mark.dispatchEvent(new PointerEvent("pointermove", { ...at, pointerType: "mouse" }));
       mark.click();
+      setPending(false);
     }, 100);
     return () => window.clearTimeout(timer);
   }, [day]);
-  return <div ref={root}>{children}</div>;
+  // The capture waits for the press, or it would picture a chart with nothing open.
+  return (
+    <div ref={root} data-visual-pending={pending || undefined}>
+      {children}
+    </div>
+  );
 }
 
 /** The list of what happened that is open, or null: it stands at the end of the page. */

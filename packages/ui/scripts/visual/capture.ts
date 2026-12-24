@@ -64,6 +64,9 @@
  *                                     story that brings its own ground (a slide), which would
  *                                     look the same in every one of them
  *
+ * A story that does something once it is drawn (presses a mark, so that its list stands open) keeps
+ * an element with `data-visual-pending` until that is done: the picture waits for it.
+ *
  * Stories with a `play` function (Storybook tags them `play-fn`) are interaction tests, not
  * pictures: they are left out, as are stories tagged `visual-skip`.
  *
@@ -417,8 +420,14 @@ async function openStory(page: Page, url: string): Promise<VisualParams> {
       document.fonts.load('400 13px "JetBrains Mono Variable"'),
     ]);
     await document.fonts.ready;
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
+  // A story that opens something after it is drawn says when that is done.
+  await page.waitForFunction(() => !document.querySelector("[data-visual-pending]"), undefined, {
+    timeout: 5000,
+  });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
   await fitWindow(page);
   return visual;
 }
