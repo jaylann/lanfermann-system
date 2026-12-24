@@ -86,6 +86,8 @@ export type WayContext = {
   better: UsualBetter | undefined;
   /** Whether an estimate was asked for: without one, nothing is said of there being none. */
   expected: boolean;
+  /** What this chart calls its last measured point, where its caller says so. */
+  now?: string;
   /** The row from which on the way with the step is a line of its own; null where it is none. */
   parts: number | null;
 };
@@ -186,7 +188,17 @@ export function wayTexts(context: WayContext): WayTexts {
   };
 
   return {
-    today: { label: interval === "day" ? words.today : words.now, figure: plain(now) },
+    today: {
+      // Of a line that only runs up to its last point nobody has said that it is today's.
+      label:
+        context.now ??
+        (target === null && !expected
+          ? wayDay(times[today]!, context)
+          : interval === "day"
+            ? words.today
+            : words.now),
+      figure: plain(now),
+    },
     day,
     by: day && words.by(day),
     answer:

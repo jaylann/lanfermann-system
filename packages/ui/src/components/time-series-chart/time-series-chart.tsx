@@ -85,13 +85,14 @@ import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/s
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
 import { placeOn, type SpikeAxis, spikeAxis } from "@/internal/chart/spike-axis";
 import { signedFormat } from "@/internal/chart/steps";
-import { beyondAt, type HeldPoint } from "@/internal/chart/stretches";
+import { beyondAt, type HeldPoint, isCompared } from "@/internal/chart/stretches";
 import {
   type ChartClock,
   chartClock,
   crossesYear,
   pointLabel,
   pointTimes,
+  shortLabel,
   type TimeInterval,
   timeTicks,
   type TimeValue,
@@ -104,6 +105,7 @@ import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { type UsualContext, usualRows, usualTable } from "./against-usual";
 import { ChartSheet, type Saying } from "./chart-sheet";
 import { type GroupFigure, GroupHead, patternsOf, PlotRow } from "./group-head";
 import {
@@ -134,7 +136,7 @@ import { TimeLabels } from "./time-labels";
 import { useHeldLine } from "./use-held-line";
 import { useKeptMark } from "./use-kept-mark";
 import { useDrawnWay, useWay } from "./use-way";
-import { UsualCuts, UsualLines } from "./usual-lines";
+import { UsualCuts, UsualKey, UsualLines } from "./usual-lines";
 import {
   type LineCut,
   TodayLine,
@@ -182,15 +184,22 @@ export type TimeSeriesChartSeries<Row> = {
   /** Its name, in the legend, the readout and the table. */
   label: string;
   /**
-   * In a `TimeSeriesChartGroup` with `stretches` (one chart is a group too), the field of a row that
-   * holds what would have been usual at that moment: the line is then held against it. It is grey
-   * where it is as usual, and in colour where the row says it is not (`unusual`), with the usual
-   * level under it there and what lies between the two filled. A missing value says that nobody
-   * knows it yet, never that it is 0. The value axis then marks nought and one round number, and
-   * gives way for a spike many times the rest, which stands whole at the plot's head with its own
-   * number. For the one series of a chart, not of a ranking (`reversed`), and with an axis from nought
-   * (`zero`); one with values under nought keeps the axis every chart has. Its colours are those of
-   * `colors`, so `color`, `tone` and the wash of `variant` do nothing for it.
+   * The field of a row that holds what would have been usual at that moment: the line is then held
+   * against it. It is grey where it is as usual, and in colour where the row says it is not
+   * (`unusual`), with the usual level under it there and what lies between the two filled. A missing
+   * value says that nobody knows it yet, never that it is 0. The value axis then marks nought and one
+   * round number, and gives way for a spike many times the rest, which stands whole at the plot's head
+   * with its own number. For the one series of a chart, not of a ranking (`reversed`), and with an axis
+   * from nought (`zero`); one with values under nought keeps the axis every chart has. Its colours are
+   * those of `colors`, so `color`, `tone` and the wash of `variant` do nothing for it.
+   *
+   * A chart by itself says over the plot what the grey is, and on a day read what was usual and how
+   * far the value lay beyond it; what happened then are its `markers`. That difference is the one of
+   * the two numbers as they are written, 520 less 128 where the usual is 127.6. In a short form
+   * („1,3 Mio.“) it is the one of the values themselves, and need not add up. In a
+   * `TimeSeriesChartGroup` it takes `stretches`, for several ways in at once. With a `step` it has the
+   * axis of every chart. A line on its way to a target (`ahead`, `passing`, `distance`) is held
+   * against nothing.
    */
   usual?: keyof Row & string;
   /**
@@ -459,7 +468,9 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   lift?: TimeSeriesChartLift<Row> | null;
   /**
    * A stretch of the line that will not last (a day of press, a sale), with the level it stands on:
-   * coloured where the two part, and named with what it makes today, as long as it still does.
+   * coloured where the two part, and named with what it makes today, as long as it still does. With no
+   * estimate (`ahead`) nor `distance` the last point is named by its own day, which may be weeks ago;
+   * a chart that knows it is today's says so (`words={{ way: { today: "Heute" } }}`).
    */
   passing?: TimeSeriesChartPassing<Row>;
   /**
@@ -821,14 +832,22 @@ export function TimeSeriesChart<Row>({
   // colour, and several keep their own.
   const inkOf = (entry: TimeSeriesChartSeries<Row>): MarkInk =>
     entry.kind === "comparison" ? "quiet" : markInkOf(main.length > 1);
-  // The one series that is held against what is usual for it.
-  const against = inLanes ? heldSeries(main, reversed) : undefined;
+  // The one series that is held against what is usual for it: in lanes, and in a chart by itself
+  // whose line is not on its way somewhere.
+  const settled = alone && !ahead && !passingRise && !distance;
+  const against = inLanes || settled ? heldSeries(main, reversed) : undefined;
   const heldAt = (row: unknown): HeldPoint => pointOf(row, against);
   /** What it is held against at each of the moments. */
   const heldPoints = useMemo(
-    () => (against ? rows.map(({ row }) => heldAt(row)) : []),
+    () => {
+      const points = against ? rows.map(({ row }) => heldAt(row)) : [];
+      // By itself it is held against something once a day has both. In a group the column says it.
+      return inLanes || points.some(isCompared)
+        ? points
+        : points.map((point) => ({ ...point, usual: null }));
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, series, reversed, inLanes],
+    [rows, series, reversed, inLanes, settled],
   );
   // A single series has no legend to bring it back with: it shows, whatever was hidden before.
   const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
@@ -873,7 +892,9 @@ export function TimeSeriesChart<Row>({
     for (const entry of shown)
       if (entry !== against) for (const { row } of held) values.push(numberIn(row, entry.key));
     const points = against ? held.map(({ row }) => heldAt(row)) : [];
-    if (against && zero) {
+    // What stands beside a chart by itself takes its place from an even scale, and one whose lines are
+    // asked for has them.
+    if (against && zero && (inLanes || (!besides && lineStep === undefined))) {
       const marked = spikeAxis(
         points.map(({ value }) => value),
         points.flatMap(({ value, usual }) =>
@@ -919,6 +940,7 @@ export function TimeSeriesChart<Row>({
     max,
     grouped,
     inLanes,
+    settled,
   ]);
   // Without any value a chart of a group keeps its place and its baseline, but has no scale.
   const scaled = !group || hasValues;
@@ -1144,6 +1166,7 @@ export function TimeSeriesChart<Row>({
         hidden: masked ? messages.masked.hidden : undefined,
         until: until ?? 0,
         expected: aheadKey !== undefined,
+        now: wordsProp?.way?.[interval === "day" ? "today" : "now"],
         parts,
       },
     // Every text of it. `numbers` and `unit` are one per locale and format.
@@ -1167,10 +1190,36 @@ export function TimeSeriesChart<Row>({
       aheadKey,
     ],
   );
-  const wayColumns = useMemo(() => saysWay && wayTable(saysWay), [saysWay]);
+  const beyondStyle: BeyondStyle = {
+    signed: signedFormat(locale ?? tag, format),
+    written: numbers.written,
+    colors,
+    better,
+    masked: masked ? unit : undefined,
+  };
+  // By itself it says of its usual level what a group's column says of its lanes.
+  const saysUsual: UsualContext | undefined =
+    against && !grouped && shown.includes(against)
+      ? {
+          points: heldPoints,
+          write: numbers.value,
+          style: beyondStyle,
+          hidden: messages.masked.hidden,
+          words: messages.charts,
+        }
+      : undefined;
+  const saysOwn = saysUsual !== undefined;
+  // What the table says beside the values of the series.
+  const beside = useMemo(
+    () => (saysWay ? wayTable(saysWay) : saysUsual && usualTable(saysUsual)),
+    // Every text of it. `numbers` and `unit` are one per locale and format.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [saysWay, saysOwn, heldPoints, numbers, masked, messages, colors, better],
+  );
   const readoutRows = (index: number): ReadoutRow[] => [
     ...valueRows(index),
     ...(saysWay ? wayRows(saysWay, index) : []),
+    ...(saysUsual ? usualRows(saysUsual, index) : []),
   ];
   const valueRows = (index: number): ReadoutRow[] =>
     shown.flatMap((entry): ReadoutRow[] => {
@@ -1430,12 +1479,6 @@ export function TimeSeriesChart<Row>({
     [join, id, moments, timeZone, plot],
   );
   useLayoutEffect(() => () => leave?.(id), [leave, id]);
-  const beyondStyle: BeyondStyle = {
-    signed: signedFormat(locale ?? tag, format),
-    colors,
-    better,
-    masked: masked ? unit : undefined,
-  };
   const sumIn = (entry: { key: string } | undefined) =>
     entry ? sumOf(held.map(({ row }) => numberIn(row, entry.key))) : null;
   // Before the charts have joined, the moments the group reads from its children stand for its own, but
@@ -1587,7 +1630,8 @@ export function TimeSeriesChart<Row>({
   const legendItems: LegendItem[] = series.map((entry) => ({
     key: entry.key,
     label: entry.label,
-    color: colorOf(entry),
+    // Held against its usual it is grey, but for what stands out.
+    color: entry === against && heldLine?.known ? "var(--lf-text-muted)" : colorOf(entry),
     mark: "line",
     hidden: hidden.has(entry.key),
     forced: inkOf(entry),
@@ -1630,6 +1674,20 @@ export function TimeSeriesChart<Row>({
   const stripOver = marksAt === "over" && isFirst ? (group ? group.strip : strip) : undefined;
   const stripUnder = strip !== undefined && !stripOver;
 
+  // What the grey is, and from which day on the line is held against it; the line itself where
+  // nothing stood out.
+  const usualFrom = saysUsual && heldLine ? heldPoints.findIndex(isCompared) : -1;
+  const usualKey =
+    usualFrom === -1
+      ? undefined
+      : (heldLine!.runs.length > 0 ? messages.charts.usualLevel : messages.charts.allAsUsual)(
+          usualFrom === 0
+            ? undefined
+            : shortLabel(times[usualFrom]!, interval, {
+                ...{ locale: locale ?? tag, withYear, zone: clock.zone },
+              }),
+        );
+
   const wayTold = saysWay && wayTexts(saysWay);
   const todayX = way ? xs[way.today]! : 0;
   const tier = wayTold && riseTier(wayTold, todayX, measured, aside?.width && aside.width + 12);
@@ -1657,6 +1715,7 @@ export function TimeSeriesChart<Row>({
       {...props}
     >
       {!group && series.length > 1 && <ChartLegend items={legendItems} onToggle={toggle} />}
+      <UsualKey text={usualKey} />
       {wayTold && !measured && <WayKeys texts={wayTold} tier={tier} />}
       {group && (
         <GroupHead
@@ -2335,7 +2394,7 @@ export function TimeSeriesChart<Row>({
                     {entry.label}
                   </th>
                 ))}
-                {wayColumns?.heads.map(({ key, label }) => (
+                {beside?.heads.map(({ key, label }) => (
                   <th key={key} scope="col">
                     {label}
                   </th>
@@ -2364,7 +2423,7 @@ export function TimeSeriesChart<Row>({
                       </td>
                     );
                   })}
-                  {wayColumns?.cells[index]?.map((text, column) => (
+                  {beside?.cells[index]?.map((text, column) => (
                     <td key={column}>{text}</td>
                   ))}
                   <MarkerCells

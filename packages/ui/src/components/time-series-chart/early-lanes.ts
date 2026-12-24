@@ -1,6 +1,7 @@
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
 
 import { maskUnit } from "@/components/masked/mask-unit";
+import { chartFormat } from "@/internal/chart/format";
 import type { EarlyTime, GroupReading } from "@/internal/chart/group";
 import { furtherApart } from "@/internal/chart/shared-time";
 import { signedFormat } from "@/internal/chart/steps";
@@ -96,6 +97,7 @@ export function earlyLanes(
     const locale = chart.locale ?? group.locale;
     const style = {
       signed: signedFormat(locale, format),
+      written: chartFormat(locale, format).written,
       colors: chart.colors ?? group.colors,
       better: chart.better ?? group.better,
       masked: masked ? maskUnit(locale, format) : undefined,

@@ -266,3 +266,37 @@ describe("whole numbers by their format", () => {
     expect(writesWhole({ ...percent, maximumFractionDigits: 0 })).toBe(false);
   });
 });
+
+describe("a value read back", () => {
+  const read = (value: number, format?: Parameters<typeof chartFormat>[1], locale = "de-DE") =>
+    chartFormat(locale, format).written(value);
+
+  it("is the number that was written", () => {
+    expect(read(127.6, { maximumFractionDigits: 0 })).toBe(128);
+    expect(read(-1234.5678)).toBe(-1234.568);
+    expect(read(19.999, { style: "currency", currency: "EUR" })).toBe(20);
+    expect(read(1234.4, { style: "currency", currency: "JPY" }, "ja-JP")).toBe(1234);
+    expect(read(0.12345, { style: "percent", maximumFractionDigits: 1 })).toBeCloseTo(0.123, 10);
+    expect(read(1234.5, { maximumSignificantDigits: 2 })).toBe(1200);
+    expect(read(12.34, { style: "unit", unit: "hour", maximumFractionDigits: 1 })).toBe(12.3);
+  });
+
+  it("does not depend on the language, nor on how a loss is written", () => {
+    const loss = { style: "currency", currency: "USD", currencySign: "accounting" } as const;
+    expect(read(-3100.004, loss, "en-US")).toBe(-3100);
+    expect(read(1234.56, { maximumFractionDigits: 1 }, "ar-EG")).toBe(1234.6);
+  });
+
+  it("is the value itself where a short form is written, or none", () => {
+    expect(read(1_234_567, { notation: "compact" })).toBe(1_234_567);
+    expect(read(Number.NaN)).toBeNaN();
+  });
+
+  it("takes the band the value is written in", () => {
+    const bands = [
+      { below: 1, options: { maximumFractionDigits: 2 } },
+      { options: { maximumFractionDigits: 0 } },
+    ];
+    expect([read(0.456, bands), read(12.4, bands)]).toEqual([0.46, 12]);
+  });
+});
