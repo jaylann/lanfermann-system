@@ -46,6 +46,8 @@
     --stat-next: 0;
     --stat-even-2: 99;
     --stat-next-2: 0;
+    /* Where the last of an odd number stands: `grid-column`. */
+    --stat-last: auto;
 
     display: grid;
     gap: var(--stat-gap);
@@ -147,6 +149,7 @@
     @media (width < 40rem) {
       :not([data-variant="compact"]) > & {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        --stat-last: 1 / -1;
       }
       :not([data-variant="compact"]) > &:has(> :only-child),
       :not([data-variant="compact"])[data-max="1"] > & {
@@ -159,6 +162,22 @@
       --stat-tile: 7.5rem;
       --stat-least: min((100% - var(--stat-gap)) / 2 - 0.1px, var(--stat-tile));
     }
+
+    /* Where two stand abreast, the last of an odd number takes the row: no hole beside it. That is
+       on a phone (above), with a `max` of two, and in a compact group narrower than three of its
+       tiles with their gaps. Not where a figure takes two columns already. */
+    @container stats (width < 23.5rem) {
+      --stat-last: 1 / -1;
+    }
+    [data-max="2"] > & {
+      --stat-last: 1 / -1;
+    }
+    &:has(> [class*="col-span-"]) {
+      --stat-last: auto;
+    }
+  }
+  [data-slot="stat-group"][data-variant="compact"][data-max] {
+    container: stats / inline-size;
   }
 
   /* A label and a figure keep to one line, the label cut short. In a row and on cards a label wraps
@@ -190,25 +209,10 @@
     }
   }
 
-  /* Where two stand abreast, the last of an odd number takes the row: no hole beside it. That is on
-     a phone, and in a compact group narrower than three of its tiles with their gaps. */
-  [data-slot="stat-group"][data-variant="compact"][data-max] {
-    container: stats / inline-size;
-  }
-  [data-slot="stat-group"]:not([data-max="1"])
-    > [data-slot="stat-group-figures"]:not(:has(> [class*="col-span-"]))
-    > :last-child:nth-child(odd) {
-    @media (width < 40rem) {
-      :not([data-variant="compact"]) > * > & {
-        grid-column: 1 / -1;
-      }
-    }
-    @container stats (width < 23.5rem) {
-      grid-column: 1 / -1;
-    }
-    [data-max="2"] > * > & {
-      grid-column: 1 / -1;
-    }
+  /* The grid says it and the figure reads it: a figure styled by what `:has()` asks of the grid
+     would have the browser style the page again with every change in it (has-rules.test.ts). */
+  [data-slot="stat-group-figures"] > :last-child:nth-child(odd) {
+    grid-column: var(--stat-last);
   }
 
   /* A last row that is not full: the hairline over it runs on to the group's edge, and the grid
