@@ -16,6 +16,7 @@ import {
   forcedBetween,
   forcedBox,
   forcedHairline,
+  forcedPicked,
   forcedRule,
   forcedStroke,
 } from "@/internal/chart/forced-colors";
@@ -102,6 +103,7 @@ export function ImpactStairs({
   colors,
   summary,
   onEventClick,
+  active,
   masked,
   drawIn = true,
   locale,
@@ -110,7 +112,8 @@ export function ImpactStairs({
   ...props
 }: ImpactStairsProps) {
   const view = useImpact({
-    ...{ data, events, interval, format, better, colors, onEventClick, masked, locale, timeZone },
+    ...{ data, events, interval, format, better, colors, onEventClick, active, masked },
+    ...{ locale, timeZone },
   });
   const { impact, words, language } = view;
   const { moved, others, sums, total, frame, clock } = impact;
@@ -163,6 +166,9 @@ export function ImpactStairs({
 
   const { read, onRead, readingOf, said, plot } = useReading(view);
   const lit = read?.event;
+  // Lit from outside, until something is read here.
+  const chip = read ? lit : view.active;
+  const chosen = others.find(({ key }) => key === view.active)?.on ?? null;
   const paint = (event: PlacedEvent) => usualPaint(directionOf(event.amount), better, colors);
   const rest = useMemo(
     () => <Others view={view} events={others} alone={flat} className="mt-4" />,
@@ -299,7 +305,7 @@ export function ImpactStairs({
                   style={{ left: pixel(step.x, 0) }}
                 >
                   <span className={cn("flex", arrive && "chart-mark-drop")} style={arrive}>
-                    <Chip view={view} event={event} lit={lit === event.key} />
+                    <Chip view={view} event={event} lit={chip === event.key} />
                   </span>
                 </span>
               </div>
@@ -319,6 +325,7 @@ export function ImpactStairs({
                     <NotchMark
                       key={notch.days.join(" ")}
                       {...{ notch, hangs, lit: read?.key === keyOf(notch) }}
+                      chosen={chosen !== null && notch.days.includes(chosen)}
                     />
                   ))}
                 </div>
@@ -435,16 +442,28 @@ function markProps({ ys, lost, named, before }: StairPlaces) {
 const keyOf = ({ days }: Pick<Notch, "days">) => `n${days.join(" ")}`;
 
 /** Something happened that day, and nothing came of it. It stands on the line, or hangs from it. */
-function NotchMark({ notch, hangs, lit }: { notch: Notch; hangs: boolean; lit: boolean }) {
+function NotchMark({
+  notch,
+  hangs,
+  lit,
+  chosen,
+}: {
+  notch: Notch;
+  hangs: boolean;
+  lit: boolean;
+  /** Lit from outside, in Indigo. */
+  chosen: boolean;
+}) {
   return (
     <span
       data-slot="impact-notch"
       data-notch={notch.days.join(" ")}
       className={cn(
         "absolute h-2 w-px transition-[scale,background-color] spring-settle",
-        forcedBox.text,
+        chosen ? forcedPicked.box : forcedBox.text,
         hangs ? "bottom-1.5 origin-bottom" : "top-1 origin-top",
-        lit ? "bg-fg spring-snap motion-safe:scale-y-150" : "bg-fg-muted",
+        lit || chosen ? "bg-fg spring-snap motion-safe:scale-y-150" : "bg-fg-muted",
+        chosen && "bg-accent",
       )}
       style={{ left: pixel(notch.x, 0.5 - notch.shift) }}
     />

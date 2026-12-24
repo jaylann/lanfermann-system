@@ -70,6 +70,12 @@ export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   onEventClick?: (event: ImpactEvent, click: MouseEvent<HTMLAnchorElement>) => void;
   /**
+   * The event that is open or pointed at somewhere else on the page, in the pane beside it for example:
+   * one of `events`, the same object. Its mark is lit in Indigo here too, without a readout, until one
+   * is pointed at in the figure itself.
+   */
+  active?: ImpactEvent | null;
+  /**
    * Hides the amounts behind glyphs. Their signs and the drawing stay: they say what was more than
    * what, and nothing of its size. Left out, it follows the nearest `MaskProvider`.
    */
@@ -91,6 +97,7 @@ type Written = Pick<
   | "better"
   | "colors"
   | "onEventClick"
+  | "active"
   | "masked"
   | "locale"
   | "timeZone"
@@ -108,6 +115,7 @@ export function useImpact({
   locale,
   timeZone,
   onEventClick,
+  active,
 }: Written) {
   const { messages, tag } = useLocale();
   const zone = useZone(timeZone);
@@ -117,6 +125,7 @@ export function useImpact({
     () => readImpact(data, events, { interval, zone }),
     [data, events, interval, zone],
   );
+  const lit = active ? events.indexOf(active) : -1;
   // Kept while a mark is read: nothing of it depends on which.
   return useMemo(() => {
     const write = signedFormat(language, format);
@@ -137,6 +146,8 @@ export function useImpact({
     return {
       ...{ impact, masked, unit, sign, colors, better, onEventClick, soFar },
       ...{ messages, language },
+      /** The key of the event that is lit from outside. */
+      active: lit === -1 ? null : lit,
       words: messages.impact,
       /** An amount with its sign, in words that hold nothing of it where it is hidden. */
       said: (amount: number) =>
@@ -157,7 +168,7 @@ export function useImpact({
             ? messages.timeline.chance
             : messages.impact.one[result],
     };
-  }, [impact, masked, language, format, better, colors, onEventClick, messages]);
+  }, [impact, masked, language, format, better, colors, onEventClick, messages, lit]);
 }
 
 export type View = ReturnType<typeof useImpact>;
@@ -226,6 +237,8 @@ const followed = (view: View, event: PlacedEvent) =>
     if (plainPress(click)) view.onEventClick?.(event.own, click);
   });
 
+const chosenName = "aria-current:text-accent";
+
 /** What it was: a link where it leads somewhere. */
 export function Name({
   view,
@@ -242,18 +255,27 @@ export function Name({
 }) {
   const words = short ? view.shortOf(event) : view.nameOf(event);
   const { href } = event.own;
+  const current = view.active === event.key || undefined;
   return href ? (
     <Link
       href={href}
       variant="quiet"
       tabIndex={tabIndex}
+      aria-current={current}
       onClick={followed(view, event)}
-      className={cn("text-fg decoration-line hover:decoration-current", className)}
+      className={cn("text-fg decoration-line hover:decoration-current", className, chosenName)}
     >
       {words}
     </Link>
   ) : (
-    <span className={cn(event.own.label === undefined ? "text-fg-muted" : "text-fg", className)}>
+    <span
+      aria-current={current}
+      className={cn(
+        event.own.label === undefined ? "text-fg-muted" : "text-fg",
+        className,
+        chosenName,
+      )}
+    >
       {words}
     </span>
   );
@@ -269,6 +291,7 @@ export function Chip({ view, event, lit }: { view: View; event: PlacedEvent; lit
         days={[key]}
         markers={[{ ...marker, key, own: marker }]}
         lit={lit}
+        className={view.active === key ? "text-accent [--mark:var(--lf-accent)]" : undefined}
         onMarkerClick={view.onEventClick && ((_, click) => view.onEventClick?.(own, click))}
       />
     </span>
@@ -381,7 +404,7 @@ export function MovedList({
           onPointerLeave={() => onRead?.(null)}
         >
           <span className="-my-0.5">
-            <Chip view={view} event={event} lit={read === event.key} />
+            <Chip view={view} event={event} lit={(read ?? view.active) === event.key} />
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="text-pretty wrap-anywhere">

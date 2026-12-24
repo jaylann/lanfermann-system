@@ -2,6 +2,7 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 
+import { forcedMark } from "@/internal/chart/forced-colors";
 import { disclosurePanel, disclosureUnfold } from "@/internal/disclosure";
 import { cn } from "@/lib/cn";
 
@@ -12,7 +13,13 @@ import { KindList, type View } from "./impact-parts";
 export const countFace = [
   "relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-xs leading-none font-medium",
   "bg-raised depth-raised text-fg-body transition-[scale,color,box-shadow] spring-seat",
+  "data-lit:text-accent",
+  forcedMark.chip,
 ].join(" ");
+
+/** A count is lit where the event lit from outside is one of those it counts. */
+export const isLit = (view: View, events: readonly PlacedEvent[]) =>
+  events.some(({ key }) => key === view.active) || undefined;
 
 const RESULTS = ["chance", "shared", "measuring", "unknown"] as const satisfies ImpactResult[];
 
@@ -50,6 +57,7 @@ export function Others({
         )}
       >
         <span
+          data-lit={isLit(view, events)}
           className={cn(
             countFace,
             "group-hover:depth-raised-hover group-hover:text-fg group-hover:spring-snap motion-safe:group-active:scale-94",

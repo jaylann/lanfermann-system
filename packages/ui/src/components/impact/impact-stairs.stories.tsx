@@ -158,6 +158,11 @@ export const ReadNotch: Story = {
   ],
 };
 
+/** One is open beside the figure: its mark is lit, and the others stay as they are. */
+export const Active: Story = {
+  args: { active: years.year.events.find(({ short }) => short === "Regionalfernsehen")! },
+};
+
 /** Its others, open in their place. */
 export const Open: Story = {
   parameters: { visual: { viewport: { width: 1240, height: 1080 } } },

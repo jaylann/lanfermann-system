@@ -94,6 +94,30 @@ describe.each(both)("%s", (_, Impact) => {
     expect(html(<Impact {...years.growing} {...args} />)).toContain("stroke-dasharray");
   });
 
+  it("lights the event that is open elsewhere, without a readout", () => {
+    const { events } = years.year;
+    const press = events.find(({ short }) => short === "Regionalfernsehen")!;
+    const markup = html(<Impact {...years.year} {...args} active={press} />);
+    // Its name twice, as every one of them is there: at its mark, and in the list of a narrow figure.
+    expect(markup.match(/aria-current="true"/g)).toHaveLength(2);
+    expect(markup.match(/<a [^>]*data-lit="true"/g)).toHaveLength(2);
+    expect(markup).not.toContain("chart-readout");
+    // None, or one that is not among them, lights nothing.
+    const plain = html(<Impact {...years.year} {...args} />);
+    expect(plain).not.toMatch(/aria-current="|data-lit="/);
+    for (const other of [null, { ...press }])
+      expect(html(<Impact {...years.year} {...args} active={other} />)).toBe(plain);
+  });
+
+  it("lights one that moved nothing in the drawing, and the count it is folded in", () => {
+    const chance = years.year.events.find(({ result }) => result === "chance")!;
+    const markup = html(<Impact {...years.year} {...args} active={chance} />);
+    expect(markup).toMatch(
+      Impact === ImpactFan ? /class="stroke-accent/ : /data-notch[^>]*bg-accent/,
+    );
+    expect(markup).toMatch(/data-lit="true"[^>]*>\d+</);
+  });
+
   it("turns the colours round where less is good news", () => {
     const markup = html(<Impact {...years.one} {...args} better="less" />);
     expect(markup).toContain("text-danger");

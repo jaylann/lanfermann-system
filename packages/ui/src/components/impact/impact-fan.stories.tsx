@@ -107,6 +107,11 @@ export const Read: Story = {
   ],
 };
 
+/** One is open beside the figure: its mark is lit, and the others stay as they are. */
+export const Active: Story = {
+  args: { active: years.year.events.find(({ short }) => short === "Regionalfernsehen")! },
+};
+
 /** Presses the first count, as a reader does. */
 const pressFirst = (box: HTMLDivElement | null) =>
   box?.querySelector<HTMLElement>('[data-slot="impact-count"]')?.click();

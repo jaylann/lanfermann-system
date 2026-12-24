@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/popover/popover";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
-import { forcedBetween, forcedStroke } from "@/internal/chart/forced-colors";
+import { forcedBetween, forcedPicked, forcedStroke } from "@/internal/chart/forced-colors";
 import { pointerFade } from "@/internal/chart/group";
 import { arrival } from "@/internal/chart/mark-chip";
 import { textWidth } from "@/internal/chart/mark-names";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/cn";
 
 import { type Fan, fanOf, marksOf, spread } from "./fan-shape";
 import { directionOf, type PlacedEvent } from "./impact";
-import { countFace, Others } from "./impact-others";
+import { countFace, isLit, Others } from "./impact-others";
 import {
   Amount,
   amountWidth,
@@ -82,6 +82,7 @@ export function ImpactFan({
   colors,
   summary,
   onEventClick,
+  active,
   masked,
   drawIn = true,
   locale,
@@ -90,7 +91,8 @@ export function ImpactFan({
   ...props
 }: ImpactFanProps) {
   const view = useImpact({
-    ...{ data, events, interval, format, better, colors, onEventClick, masked, locale, timeZone },
+    ...{ data, events, interval, format, better, colors, onEventClick, active, masked },
+    ...{ locale, timeZone },
   });
   const { impact, words } = view;
   const { total, clock } = impact;
@@ -190,16 +192,27 @@ export function ImpactFan({
                   data-slot="impact-chance"
                   className={cn("fill-chance", forcedBetween.quiet)}
                 />
-                {chance.map((event) => (
-                  <path
-                    key={event.key}
-                    d={fan.lineOf(event)}
-                    {...line}
-                    className={cn(usualInk, forcedStroke.quiet)}
-                  />
-                ))}
+                {/* The one lit from outside lies on the others. */}
+                {chance
+                  .toSorted((a, b) => Number(a.key === view.active) - Number(b.key === view.active))
+                  .map((event) => {
+                    const chosen = event.key === view.active;
+                    return (
+                      <path
+                        key={event.key}
+                        d={fan.lineOf(event)}
+                        {...line}
+                        strokeWidth={chosen ? 2 : 1}
+                        className={
+                          chosen
+                            ? cn("stroke-accent", forcedPicked.stroke)
+                            : cn(usualInk, forcedStroke.quiet)
+                        }
+                      />
+                    );
+                  })}
                 {drawn.map((event) => {
-                  const own = named.has(event.key);
+                  const own = named.has(event.key) || event.key === view.active;
                   return (
                     <path
                       key={event.key}
@@ -278,7 +291,7 @@ export function ImpactFan({
                 })}
               >
                 {row.kind === "event" ? (
-                  <EventRow view={view} event={row.event} lit={read === row.event.key} />
+                  <EventRow view={view} event={row.event} read={read} />
                 ) : row.kind === "usual" ? (
                   <span className="hidden text-xs text-fg-muted @min-[760px]/impact:block">
                     {words.usual}
@@ -411,13 +424,13 @@ const withinOf = ({ words, impact }: View, { sums }: PlacedEvent) =>
   words.within[impact.clock.interval](sums.length - 1);
 
 /** The end of a line in words: what it brought, in how long, what it was and when. */
-function EventRow({ view, event, lit }: { view: View; event: PlacedEvent; lit: boolean }) {
+function EventRow({ view, event, read }: { view: View; event: PlacedEvent; read: number | null }) {
   // Its whole name, where a shorter one stands there.
   const cut = view.shortOf(event) !== view.nameOf(event);
   return (
     <>
-      <Chip view={view} event={event} lit={lit} />
-      {cut && lit && (
+      <Chip view={view} event={event} lit={(read ?? view.active) === event.key} />
+      {cut && read === event.key && (
         <span
           aria-hidden
           data-shown
@@ -465,7 +478,11 @@ function CountRow({
       : words.more(masked ? undefined : write(largest));
   return (
     <>
-      <CountPopover count={events.length} label={`${events.length} ${said}`}>
+      <CountPopover
+        count={events.length}
+        lit={isLit(view, events)}
+        label={`${events.length} ${said}`}
+      >
         {row.kind === "chance" ? (
           <KindList view={view} events={events} />
         ) : (
@@ -484,10 +501,12 @@ function CountRow({
 
 function CountPopover({
   count,
+  lit,
   label,
   children,
 }: {
   count: number;
+  lit: true | undefined;
   label: string;
   children: ReactNode;
 }) {
@@ -497,6 +516,7 @@ function CountPopover({
       <PopoverTrigger
         aria-label={label}
         data-slot="impact-count"
+        data-lit={lit}
         className={cn(
           countFace,
           "touch-target hover:depth-raised-hover hover:text-fg hover:spring-snap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:spring-snap motion-safe:active:scale-94",
