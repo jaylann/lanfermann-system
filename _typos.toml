@@ -102,3 +102,5 @@ tages = "tages"
 klicks = "klicks"
 # What a marker's kind is called in a chart's tests („Presse“).
 presse = "presse"
+# Bosnia and Herzegovina by its code, in the example of a map's names.
+ba = "ba"
