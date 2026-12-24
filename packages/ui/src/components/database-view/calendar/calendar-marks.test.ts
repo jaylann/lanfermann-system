@@ -83,6 +83,8 @@ describe("marksOf", () => {
     expect(named("p!ppp", { warned: [3, 4, 5] })).toBe("!2 p3 +3");
     expect(named("ppepp", { warned: [1, 2] })).toBe("p1 e3 +3");
     expect(named("ppppp", { warned: [3, 4] })).toBe("p1 p3 +3");
+    // Where neither is there it stands as any other does.
+    expect(named("ppppp", { warned: [1, 2] })).toBe("p1 p2 +3");
     // One mark beside a count of two digits is its own.
     expect(named("pppppppppp!p", { warned: [12] })).toBe("p12 +11");
     // A day that shows all its marks shows them as they stand.

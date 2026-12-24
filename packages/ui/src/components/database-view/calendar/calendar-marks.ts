@@ -38,7 +38,7 @@ const WIDE_COUNT = 10;
  *
  * What the page names comes before all of these: first the one that `keeps` names, then the one
  * that `warns` does. A second one that is kept stands beside it before a red one. A second one
- * that warns does not: the day warns already, and a red one says something else.
+ * that warns is chosen as any other is: the day warns already, and a red one says something else.
  */
 export function marksOf<T>(
   entries: readonly T[],

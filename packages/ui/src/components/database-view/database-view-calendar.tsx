@@ -121,8 +121,8 @@ export type DatabaseViewCalendarProps = {
    * record from the others of its option.
    *
    * One that warns stands beside one that `keeps` names, or else beside a red one; a second one
-   * that warns is counted. Where „+n“ has two digits a single mark is left: the kept one's, else
-   * that of one that warns, and a red one is counted.
+   * that warns is chosen as any other is. Where „+n“ has two digits a single mark is left: the
+   * kept one's, else that of one that warns, and a red one is counted.
    *
    * The view draws no warning of its own: that is `renderMark`'s. The day's list and what
    * assistive tech hears stay as they are, so let the record's words say what is wrong as well.

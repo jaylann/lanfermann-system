@@ -3136,8 +3136,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   A page says whose mark warns (`calendarMarkWarns`, a yes or no per record), since the option does
   not tell a slot that nobody confirmed from the others held. It is for a phone's month alone,
   which keeps that mark in sight on a full day, in its place by its time, as it does a red one and
-  a kept one. The order: a kept one, one that warns, a red one, one of another option. Of the two
-  marks one goes to a warning at most, or a second would hide what fell through on a day that
+  a kept one. The order: a kept one, one that warns, a red one, one of another option. Only one
+  of the two marks is held for a warning, or a second would hide what fell through on a day that
   warns already. With „+10“ and more one mark is left, the first of that order. The price: a red
   one is counted behind „+11“ where a warning stands, and a warning where the composer is open on
   that day. A yes or no and not a weight: a weight would need a place for red and for a kept one on
