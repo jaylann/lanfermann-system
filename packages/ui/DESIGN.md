@@ -1036,6 +1036,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   stands alone with each share printed in its part where it fits (never cut). Each part is the
   whole bar cut down by `clip-path`, so a change moves the cuts and lays out nothing. Pointing
   at a part quiets the others. It replaces a donut: a length reads more exactly than an angle.
+  Beside a list a page writes itself (`legend={false}`) each name has a `SeriesSwatch` (#627), the
+  square the legends draw: its size and corners are written once (`swatchShape`), so a page never
+  redraws it.
 - `Tracker` is a strip of days, hours or runs, each a cell in its status colour, the status
   always in words in the readout and the list. Where the status changes on the way along the
   strip, its readout swaps the status as a `NavigationMenu`'s sheet swaps its content: the new

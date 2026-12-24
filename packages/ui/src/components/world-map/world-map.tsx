@@ -21,6 +21,7 @@ import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useAmount } from "@/internal/chart/amount";
 import { forcedBox } from "@/internal/chart/forced-colors";
 import type { ChartNumberFormat } from "@/internal/chart/format";
+import { swatchShape } from "@/internal/chart/swatch";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -508,7 +509,7 @@ export function WorldMap({
       <>
         <span
           aria-hidden
-          className={cn("size-2.5 shrink-0 rounded-[3px]", forcedBox.kept)}
+          className={cn(swatchShape, forcedBox.kept)}
           style={{ backgroundColor: colorOf(code) }}
         />
         {/* The name is cut by itself: a box around both would cut a link's room for a finger, too. */}

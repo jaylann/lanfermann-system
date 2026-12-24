@@ -944,6 +944,7 @@ export {
   type UseSelectionOptions,
 } from "./components/selection/use-selection";
 export { Separator, type SeparatorProps } from "./components/separator/separator";
+export { SeriesSwatch, type SeriesSwatchProps } from "./components/series-swatch/series-swatch";
 export { Shimmer, type ShimmerProps } from "./components/shimmer/shimmer";
 export {
   Shortcut,

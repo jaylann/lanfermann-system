@@ -28,6 +28,7 @@ import {
 import { type MarkFigure, MarkValue } from "./mark-value";
 import { MarkWords } from "./mark-words";
 import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
+import { swatchShape } from "./swatch";
 
 export type ReadoutRow = {
   key: string;
@@ -68,9 +69,9 @@ export type ReadoutRow = {
 const markLook = {
   line: "h-0.5 w-3 rounded-full",
   dots: "h-0.5 w-3 mask-[radial-gradient(circle_closest-side,black_95%,transparent)] mask-size-[4px_2px]",
-  swatch: "size-2.5 rounded-[3px]",
-  chance: "size-2.5 rounded-[3px] bg-chance",
-  empty: "size-2.5 rounded-[3px] inset-ring inset-ring-line",
+  swatch: swatchShape,
+  chance: cn(swatchShape, "bg-chance"),
+  empty: cn(swatchShape, "inset-ring inset-ring-line"),
 } satisfies Record<Exclude<ReadoutRow["mark"], "none">, string>;
 
 /** The mark of a row in forced colours: inked as its series, an edge for nothing, or unseen. */

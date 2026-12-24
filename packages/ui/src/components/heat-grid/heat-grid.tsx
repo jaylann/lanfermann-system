@@ -29,6 +29,7 @@ import {
   usePointedCell,
 } from "@/internal/chart/cell-reading";
 import { forcedBox } from "@/internal/chart/forced-colors";
+import { swatchShape } from "@/internal/chart/swatch";
 import { useSaid } from "@/internal/chart/use-details";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -310,7 +311,7 @@ export function HeatGrid({
               <>
                 <span
                   className={cn(
-                    "size-2.5 shrink-0 rounded-[3px]",
+                    swatchShape,
                     readValue === null ? "border border-dashed border-line" : forcedBox.kept,
                   )}
                   style={

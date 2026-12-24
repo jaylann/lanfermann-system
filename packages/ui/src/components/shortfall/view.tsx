@@ -485,6 +485,3 @@ export const quietPaint = (read: boolean, rest: string) =>
 
 /** Whether steps bring anything that is drawn, so there is a stretch a key can stand for. */
 export const isDrawn = (steps: readonly Step[]) => steps.some((step) => amountOf(step) > 0);
-
-/** The square of a piece, before its name: on its baseline, as high as its capitals. */
-export const swatch = "size-2.5 shrink-0 rounded-[3px]";

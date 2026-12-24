@@ -7,6 +7,7 @@ import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
+import { SeriesSwatch } from "@/components/series-swatch/series-swatch";
 import { Sparkline } from "@/components/sparkline/sparkline";
 import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
 import {
@@ -14,7 +15,6 @@ import {
   revenueMonths,
   serviceCostDays,
 } from "@/components/time-series-chart/story-data";
-import { seriesPaint } from "@/internal/chart/series-color";
 import { toTime } from "@/internal/chart/time";
 
 import { BarChart, type BarChartProps } from "./bar-chart";
@@ -475,11 +475,7 @@ export const OneColourPerService: Story = {
           <ul className="flex flex-col divide-y divide-hairline text-control">
             {serviceTotals.map((service) => (
               <li key={service.key} className="flex items-center gap-2 py-2">
-                <span
-                  aria-hidden
-                  className="size-2.5 shrink-0 rounded-[3px]"
-                  style={{ backgroundColor: seriesPaint(service.color).fill }}
-                />
+                <SeriesSwatch color={service.color} />
                 <span className="min-w-0 flex-1 truncate text-fg-body">{service.label}</span>
                 <Sparkline
                   className="w-24 shrink-0"
