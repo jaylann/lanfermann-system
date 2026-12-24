@@ -222,6 +222,10 @@ describe("placesOn", () => {
         ],
       },
       reach: { data, usual: data.map(() => 12), stretch: { from: 3, to: 4 }, reach: 40 },
+      share: {
+        ...{ data, usual: data.map((_, day) => (day === 4 ? 0 : 12)), stretch: { from: 3, to: 4 } },
+        reach: { share: 1.5 },
+      },
       counting: { data, usual: 10, stretch: { from: 7, to: 7 }, incomplete: { last: 2 } },
       plain: { data },
       unknown: { data, usual: null },
