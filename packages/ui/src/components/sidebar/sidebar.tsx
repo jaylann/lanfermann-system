@@ -11,7 +11,6 @@ import {
   type MouseEvent,
   type ReactNode,
   type RefObject,
-  type TransitionEvent,
   useContext,
   useEffect,
   useId,
@@ -37,7 +36,7 @@ import {
 } from "@/components/tooltip/tooltip";
 import { disclosureChevron, disclosurePanel } from "@/internal/disclosure";
 import { ChevronRightGlyph } from "@/internal/glyphs";
-import { placeProps, transitionOf, usePresence } from "@/internal/presence";
+import { onceStill, placeProps, usePresence } from "@/internal/presence";
 import { renderAs } from "@/internal/render-as";
 import { useTravellingMark } from "@/internal/travelling-mark";
 import { cn } from "@/lib/cn";
@@ -1118,13 +1117,6 @@ const givesWay = [
   "data-leaving:[transition-timing-function:var(--ease-spring-settle),var(--ease-spring-leave),var(--ease-spring-settle)]",
 ].join(" ");
 
-/** Only its closed place says that a list has left: where it gives way, its names have faded before. */
-const onFolded =
-  (left: (event: TransitionEvent<HTMLElement>) => void) =>
-  (event: TransitionEvent<HTMLElement>) => {
-    if (transitionOf(event) === "grid-template-rows") left(event);
-  };
-
 /** How a menu that opens beside the sidebar avoids the window's edge: see `SidebarMenu`. */
 const MENU_BESIDE = { fallbackAxisSide: "end" } as const;
 
@@ -1250,8 +1242,10 @@ export function SidebarMenu({
           <SubpagesLeftContext key={place.key} value={place.leaving}>
             <SubpageList
               {...own}
-              onTransitionEnd={onFolded(own.onTransitionEnd)}
-              onTransitionCancel={onFolded(own.onTransitionCancel)}
+              // Only its closed place says that it has left: where it gives way, its names have
+              // faded before.
+              onTransitionEnd={onceStill("grid-template-rows", own.onTransitionEnd)}
+              onTransitionCancel={onceStill("grid-template-rows", own.onTransitionCancel)}
               open={unfolded && !place.leaving}
               className={cn(place.joining && joins, place.leaving && sub ? givesWay : undefined)}
             >

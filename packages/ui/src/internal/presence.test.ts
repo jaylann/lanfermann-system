@@ -1,7 +1,7 @@
 import type { TransitionEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { arrange, type Leaver, leaversAfter, placeProps } from "./presence";
+import { arrange, type Leaver, leaversAfter, onceStill, placeProps } from "./presence";
 
 const keys = (items: readonly string[]) => [...items];
 const drawn = (items: readonly string[], leavers: readonly Leaver<string>[]) =>
@@ -87,6 +87,22 @@ describe("placeProps", () => {
   it("does not wait for a glide that outlasts the fade", () => {
     const left = vi.fn();
     leaving(left).onTransitionEnd(end("opacity", ["translate"]));
+    expect(left).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the one property that says a place has left, whichever ends", () => {
+    const left = vi.fn();
+    const ended = onceStill("grid-template-rows", leaving(left).onTransitionEnd);
+    ended(end("opacity", ["grid-template-rows", "visibility"]));
+    expect(left).not.toHaveBeenCalled();
+    ended(end("grid-template-rows", ["visibility"]));
+    expect(left).toHaveBeenCalledOnce();
+  });
+
+  it("lets a place go that had closed before it was taken out", () => {
+    // Its height arrived earlier: only what still ran then is left to say so.
+    const left = vi.fn();
+    onceStill("grid-template-rows", leaving(left).onTransitionEnd)(end("visibility", []));
     expect(left).toHaveBeenCalledOnce();
   });
 });
