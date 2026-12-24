@@ -23,7 +23,7 @@ import {
 export type SliderMark = {
   /**
    * Where it stands. It need not lie on a step, the thumb still stops there. One past the end of
-   * the scale stands at that end with an arrow, and pressing it goes as far as the scale does.
+   * the scale stands at that end with an arrow, as text: the thumb can't go there (see `press`).
    */
   value: number;
   /** What stands there, in a word or two and in small letters: „heute“, „mindestens“. */
@@ -42,6 +42,14 @@ export type SliderMark = {
    * line runs from either. Leave `goal` out where the value met it before anyone pulled.
    */
   goal?: boolean;
+  /**
+   * Whether its words can be pressed to go there. They can, except for a mark past the end of the
+   * scale: the thumb would stop at the end, on the mark, as if it had got there. Set it on such a
+   * one where the page can go further than the scale does: a press then reports the mark's own
+   * `value` (`onValueChange`, `onValueCommitted`), and the page raises `max` with it. The arrows
+   * end before such a mark, so it is a Tab stop of its own.
+   */
+  press?: boolean;
 };
 
 type Props = SliderPrimitive.Root.Props<number>;
@@ -51,16 +59,16 @@ type Commit = NonNullable<Props["onValueCommitted"]>;
 /** In px. A press takes a mark from further away, and keeps it while the finger that lets go trembles. */
 const NEAR = { drag: { take: 6, hold: 6 }, "track-press": { take: 10, hold: 14 } };
 
-/** A mark as it is drawn: what stands there, and where a press on it goes. */
-export type DrawnMark = WrittenMark & { to: number };
+/** A mark as it is drawn: what stands there, its value, and whether a press on it goes there. */
+export type DrawnMark = WrittenMark & { to: number; press: boolean };
 
 export type SliderMarks = {
   /** From the left. */
   marks: readonly DrawnMark[];
-  /** Those the thumb is as near to as it can come: on them, or at the end they lie past. */
+  /** Those the thumb stands on. Never one past the end: at the end the thumb is not there yet. */
   reached: readonly boolean[];
-  /** Goes to a value, as if it had been pulled there. */
-  go: (to: number) => void;
+  /** Goes to a value, as if it had been pulled there. `byKeys`: the thumb then shows its ring. */
+  go: (to: number, byKeys: boolean) => void;
   /** The box as wide as the way of the thumb's middle. */
   lane: RefObject<HTMLDivElement | null>;
 };
@@ -94,16 +102,22 @@ export function useSliderMarks(
   // Two at one end, on it and past it, stand in the order of their values.
   const marks = list
     .toSorted((a, b) => a.value - b.value)
-    .map((mark): DrawnMark => ({
-      to: clamp(mark.value, { min, max }),
-      // On a scale without a length one that lies above it still points up.
-      at: max > min ? (clamp(mark.value, { min, max }) - min) / (max - min) : +(mark.value > max),
-      figure: mark.text ?? numberFormatter(locale, format).format(mark.value),
-      word: mark.label ?? "",
-      beyond: mark.value < min || mark.value > max,
-      origin: mark.origin === true,
-      goal: mark.goal === true,
-    }));
+    .map((mark): DrawnMark => {
+      const end = clamp(mark.value, { min, max });
+      // Not by what adding floats leaves over: 0.1 + 0.2 stands on an end of 0.3, and goes there.
+      const beyond = !same(mark.value, end, { min, max });
+      return {
+        to: beyond ? mark.value : end,
+        press: mark.press ?? !beyond,
+        // On a scale without a length one that lies above it still points up.
+        at: max > min ? (end - min) / (max - min) : +(mark.value > max),
+        figure: mark.text ?? numberFormatter(locale, format).format(mark.value),
+        word: mark.label ?? "",
+        beyond,
+        origin: mark.origin === true,
+        goal: mark.goal === true,
+      };
+    });
   const stops = marks.filter(({ beyond }) => !beyond).map(({ to }) => to);
   const scale: Scale = { min, max, step, stops };
 
@@ -147,7 +161,7 @@ export function useSliderMarks(
   const commit: Commit = (_, details) => onValueCommitted?.(told.current, details);
 
   // The same one for good, so that a pull does not draw every mark anew.
-  const go = useCallback((to: number) => {
+  const go = useCallback((to: number, byKeys: boolean) => {
     const slider = lane.current?.closest('[data-slot="slider"]');
     const input = slider?.querySelector<HTMLInputElement>('input[type="range"]');
     // A caller can switch the thumb off by itself, and a finger that pulls it comes first.
@@ -155,14 +169,18 @@ export function useSliderMarks(
     // Through the native input, so that a press is a change like any other: Base UI reports and
     // commits it, and a field around it is touched.
     pressed.current = to;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-      input,
-      String(to),
-    );
+    const { min: from, max: end, value: stood } = input;
+    const write = (text: string) =>
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
+    write(String(to));
+    // For a mark past the end the input stops at the end. If it stood there already nothing changed
+    // and React would say nothing. Which other value it hears does not matter: `rest` has the mark's.
+    if (input.value === stood && (to < Number(from) || to > Number(end)))
+      write(stood === from ? end : from);
     input.dispatchEvent(new Event("input", { bubbles: true }));
     pressed.current = null;
     // The arrows go on from there.
-    input.focus({ preventScroll: true, focusVisible: false });
+    input.focus({ preventScroll: true, focusVisible: byKeys });
   }, []);
 
   return {
@@ -177,7 +195,7 @@ export function useSliderMarks(
       locale,
       value,
       defaultValue: undefined,
-      step: inputStep(scale, [value, max, ...marks.map(({ to }) => to)]),
+      step: inputStep(scale, [value, max, ...stops]),
       onValueChange: change,
       onValueCommitted: commit,
       onPointerDownCapture: (event) => {
