@@ -309,13 +309,13 @@ export function narrowPhrases(
     ends.every(
       ({ side, limit }) => widthOf(`${say[side]} ${write(side, limit)}`) <= roomIn(WITH_VERDICT),
     );
-  // On the smallest phone long ones would touch: „1,6 Mio.“ and „gut 1,9 Mio. bis 2,6 Mio.“.
+  // Long ones would touch what good says: „1,6 Mio.“ and „gut 1,9 Mio. bis 2,6 Mio.“ on the
+  // smallest phone, what a function writes, which nobody can shorten, on others too.
   const hasOuter =
     !isBetween ||
-    width >= STEPS[1] ||
     ends.every(
       ({ side, limit }) =>
-        (trueWidthOf(write(side, limit)) + trueWidthOf(good)) / 2 + NEXT <= (0.5 - poorTo) * width,
+        (trueWidthOf(write(side, limit)) + trueWidthOf(good)) / 2 + SLACK <= (0.5 - poorTo) * width,
     );
   const isRoomBeside =
     !isBetween && width >= NARROWEST && widthOf(good) <= (goodTo - goodFrom) * NARROWEST;

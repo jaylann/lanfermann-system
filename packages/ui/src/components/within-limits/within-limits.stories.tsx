@@ -405,6 +405,17 @@ export const Keyboard: Story = {
   },
 };
 
+/** Ranges whose limits a function writes: nobody can shorten those. */
+const trips: WithinLimitsItem[] = [
+  {
+    name: "Rundfahrt",
+    other: 7200,
+    value: 10_500,
+    limits: { good: { from: 5400, to: 8100 }, fair: { from: 4500, to: 9900 } },
+  },
+  { name: "Pause", other: 1500, value: 1320, limits: { good: { from: 1200, to: 2100 } } },
+];
+
 const stocks: WithinLimitsItem[] = [
   {
     name: "Warenlager",
@@ -480,6 +491,15 @@ export const Narrowing: Story = {
             sources={["Geplant", "Gezählt"]}
             format={euro}
           />
+          {[calls, trips].map((data, index) => (
+            <WithinLimits
+              key={index}
+              aria-label={`Dauern ${index} bei ${width}`}
+              data={data}
+              sources={["Geplant", "Gemessen"]}
+              format={formatDuration}
+            />
+          ))}
           <WithinLimits
             aria-label={`Lieferdienst bei ${width}`}
             data={kinds}

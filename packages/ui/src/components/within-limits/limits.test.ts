@@ -441,6 +441,13 @@ describe("the words of the limits", () => {
     const at = (width: number, limits: Limits) =>
       narrowPhrases(limits, columnsOf([limits]), say(" €"), width).outer.length;
     expect([at(240, long), at(STEPS.at(-1)!, long), at(240, range)]).toEqual([0, 2, 2]);
+    // What a function writes is as long in every form, so its limits have to wait for more width.
+    const hours = (amount: number) => `${Math.floor(amount / 60)} h ${amount % 60} min`;
+    const written: Say = { ...say(), full: hours, bare: hours, short: hours };
+    const times: Limits = { good: { from: 90, to: 135 }, fair: { from: 75, to: 165 } };
+    const outerAt = (width: number) =>
+      narrowPhrases(times, columnsOf([times]), written, width).outer.length;
+    expect([outerAt(260), outerAt(300), outerAt(372)]).toEqual([0, 0, 2]);
     expect(said(long, " €")).toEqual([
       "gut 190 Mio. bis 260 Mio.",
       [
