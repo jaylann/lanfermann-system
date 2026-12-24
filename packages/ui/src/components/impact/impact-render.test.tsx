@@ -102,6 +102,52 @@ describe.each(both)("%s", (_, Impact) => {
     expect(said).toContain("+4.300 €");
   });
 
+  it("says of a year with nothing but such a step that something moved it, not that nothing was entered", () => {
+    const own = (more: object) =>
+      text(
+        <Impact
+          {...years.one}
+          {...args}
+          events={years.one.events
+            .filter(({ result }) => result === "moved")
+            .map((event) => ({ ...event, ...more }))}
+        />,
+      );
+    expect(own({ uncounted: true })).toContain("Einmal hat sich etwas bewegt.");
+    expect(own({ uncounted: true })).not.toContain("Nichts eingetragen");
+    expect(own({ label: undefined })).toContain(
+      "Nichts eingetragen, aber einmal hat sich etwas bewegt.",
+    );
+  });
+
+  it("lists as many as it counts where one that moved nothing is no event of the page", () => {
+    const quiet = years.year.events.findIndex(({ result }) => result === "chance");
+    const said = text(
+      <Impact
+        {...years.year}
+        {...args}
+        events={years.year.events.map((event, at) =>
+          at === quiet ? { ...event, uncounted: true } : event,
+        )}
+      />,
+    );
+    expect(said).toContain("6 von 41 Ereignissen haben etwas bewegt");
+    // 6 and 35, of which the fan draws those within chance.
+    expect(said).toContain(Impact === ImpactFan ? "12 andere:" : "35 andere: 23 im Rahmen");
+    expect(said).not.toContain(years.year.events[quiet]!.label);
+  });
+
+  it("keeps the page's word where the caller's is undefined", () => {
+    const none = {
+      answer: undefined,
+      usual: undefined,
+      one: { chance: undefined },
+      after: undefined,
+    };
+    const words = (own: object) => html(<Impact {...years.year} {...args} words={own} />);
+    expect(words(none)).toBe(words({}));
+  });
+
   it("takes words of the caller's own and keeps the others", () => {
     const own = {
       answer: (moved: number, events: number) => `${moved} von ${events} Maßnahmen haben gezogen.`,
@@ -329,6 +375,29 @@ describe("ImpactStairs", () => {
     it("says nothing where every step has its words, at any width", () => {
       for (const year of ["year", "falls", "one", "still"] as const)
         expect(stairs(year)).not.toContain("impact-bare");
+    });
+
+    it("speaks of no more steps where none has words", () => {
+      const long = "Wort ".repeat(80);
+      const said = (locale: "de" | "en", events: readonly ImpactEvent[]) =>
+        linesOf(
+          html(
+            <LocaleProvider locale={locale}>
+              <ImpactStairs {...years.year} {...args} events={events} />
+            </LocaleProvider>,
+          ),
+        ).map((line) => line.said);
+      const unnamed = years.year.events
+        .filter(({ result }) => result === "moved")
+        .map((event) => ({ ...event, label: long, short: long }));
+      expect(said("de", unnamed)).toEqual([expect.stringMatching(/^7Stufen mit zusammen \+/)]);
+      expect(said("de", unnamed.slice(0, 1))).toEqual([expect.stringMatching(/^1Stufe mit \+/)]);
+      expect(said("en", unnamed)).toEqual([expect.stringMatching(/^7steps adding up to \+/)]);
+      // One with words, and the others are more than that again.
+      const [first, ...others] = unnamed;
+      expect(said("de", [{ ...first!, short: "Laden" }, ...others])).toEqual([
+        expect.stringMatching(/^6weitere Stufen mit zusammen/),
+      ]);
     });
 
     it("hides what they came to as every other amount", () => {

@@ -95,7 +95,8 @@ describe("readImpact", () => {
     // It is named, so nobody says that nothing is noted for it.
     expect({ events, told, unnoted, total }).toEqual({ events: 2, told: 1, unnoted: 0, total: 17 });
     expect(impact.moved.map(({ own }) => own.label)).toEqual(["ab 1", "ab 2"]);
-    expect(impact.others).toHaveLength(2);
+    // One that moved nothing is no step either: what is counted is what is listed.
+    expect(impact.others.map(({ own }) => own.label)).toEqual(["still"]);
   });
 
   it("keeps an event outside the days, without a place on them", () => {

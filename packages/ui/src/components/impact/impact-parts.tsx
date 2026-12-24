@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type ReactNode,
   useMemo,
+  useRef,
 } from "react";
 
 import { Icon } from "@/components/icon/icon";
@@ -40,8 +41,8 @@ import {
   type PlacedEvent,
   readImpact,
 } from "./impact";
-import type { Linked } from "./impact-reading";
-import { impactWords, type OwnImpactWords } from "./impact-words";
+import { type Linked, type OnRead, ROW } from "./impact-reading";
+import { type ImpactWords, impactWords } from "./impact-words";
 
 /** What an `ImpactStairs` and an `ImpactFan` take alike. */
 export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
@@ -99,7 +100,7 @@ export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   maskSign?: boolean;
   /** The figure's own words, for one worded without a `LocaleProvider`, or for what it is about. */
-  words?: OwnImpactWords;
+  words?: ImpactWords;
   /** Whether the drawing draws itself in once. */
   drawIn?: boolean;
   /** The language of dates and amounts. By default that of the nearest `LocaleProvider`. */
@@ -450,16 +451,19 @@ function sumOf({ impact, language, sign, soFar, wayless, words }: View, value: n
 export function Some({
   view,
   events,
+  alone,
   className,
 }: {
   view: View;
   events: readonly PlacedEvent[];
+  /** No other step has words, so there are none they would be „weitere“ to. */
+  alone: boolean;
   className?: string;
 }) {
   const { words, soFar } = view;
   return (
     <span className={className}>
-      <span className="text-fg-body">{words.steps(events.length)}</span>{" "}
+      <span className="text-fg-body">{words.steps(events.length, alone)}</span>{" "}
       {events.some(({ own }) => own.incomplete) && `${soFar} `}
       <Amount view={view} value={events.reduce((sum, { amount }) => sum + amount, 0)} plain />
     </span>
@@ -522,7 +526,7 @@ export function MovedList({
   view: View;
   events: readonly PlacedEvent[];
   light: ReturnType<typeof lightOf>;
-  onRead?: (event: PlacedEvent | null) => void;
+  onRead?: OnRead;
   /** The last row adds them up. */
   total?: number;
   /**
@@ -532,6 +536,8 @@ export function MovedList({
   twice?: boolean;
   className?: string;
 }) {
+  /** The row a finger came down on: a tap reads it, and a scroll that starts there does not. */
+  const pressed = useRef<string>(undefined);
   return (
     <ul
       data-slot="impact-list"
@@ -550,12 +556,23 @@ export function MovedList({
       {events.map((event) => (
         <li
           key={event.id}
+          data-slot={ROW}
           className={cn(
             row,
             twice ? "border-t border-b-0" : total === undefined && "last:border-b-0",
           )}
-          onPointerEnter={() => onRead?.(event)}
-          onPointerLeave={() => onRead?.(null)}
+          onPointerEnter={({ pointerType }) => pointerType === "mouse" && onRead?.(event, "mouse")}
+          onPointerLeave={({ pointerType }) => pointerType === "mouse" && onRead?.(null, "mouse")}
+          onPointerDown={({ pointerType }) => {
+            pressed.current = pointerType === "mouse" ? undefined : event.id;
+          }}
+          onPointerCancel={() => {
+            pressed.current = undefined;
+          }}
+          onClick={() => {
+            if (pressed.current === event.id) onRead?.(event, "touch");
+            pressed.current = undefined;
+          }}
         >
           <span className="-my-0.5">
             <Chip view={view} event={event} {...light(event.key)} />
@@ -666,7 +683,13 @@ export function Summary({
       data-slot="impact-summary"
       className={cn("text-base font-medium text-pretty text-fg", className)}
     >
-      {summary ?? words.answer(impact.told, impact.events, impact.unnoted)}
+      {summary ??
+        words.answer(
+          impact.told,
+          impact.events,
+          impact.unnoted,
+          impact.moved.length - impact.told - impact.unnoted,
+        )}
     </figcaption>
   );
 }

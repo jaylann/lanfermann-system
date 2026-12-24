@@ -1,15 +1,16 @@
 import type { TimeInterval } from "@/internal/chart/time";
 import type { Messages } from "@/locale/messages";
+import { ownWords } from "@/locale/own-words";
 
 import type { ImpactResult } from "./impact";
 
-/** The words an `ImpactStairs` and an `ImpactFan` say on their own (`words`). */
-export type ImpactWords = {
+/** Every word an `ImpactStairs` and an `ImpactFan` say on their own. */
+export type AllImpactWords = {
   /**
    * The answer over the drawing, where no `summary` is given: how many of all events moved the figure,
-   * and how often it moved with nothing noted for it.
+   * how often it moved with nothing noted for it, and how many steps are `uncounted`.
    */
-  answer: (moved: number, events: number, unnoted: number) => string;
+  answer: (moved: number, events: number, unnoted: number, uncounted: number) => string;
   /** Under the sum of all of it: „zusammen mehr als üblich“. With a capital, before it in a list. */
   together: (way: "more" | "less" | "even") => string;
   /** The same where nothing may say which way it went (`maskSign`): „Summe“. */
@@ -18,9 +19,9 @@ export type ImpactWords = {
   usual: string;
   /**
    * Between the count of the steps that have no words in the stair and what they came to: „13 weitere
-   * Stufen mit zusammen +840 €“.
+   * Stufen mit zusammen +840 €“. `alone` where no step has any, so that there are no others.
    */
-  steps: (count: number) => string;
+  steps: (count: number, alone: boolean) => string;
   /** After the count of what moved nothing: beside what did („andere“), and where nothing did. */
   others: (count: number) => string;
   events: (count: number) => string;
@@ -49,23 +50,21 @@ export type ImpactWords = {
 
 type Nested = "one" | "after" | "within";
 
-/** Some of them, in the caller's words. */
-export type OwnImpactWords = Partial<Omit<ImpactWords, Nested>> & {
-  [Name in Nested]?: Partial<ImpactWords[Name]>;
+/** The words of an `ImpactStairs` or an `ImpactFan` a caller has its own for (`words`): any of them. */
+export type ImpactWords = Partial<Omit<AllImpactWords, Nested>> & {
+  [Name in Nested]?: Partial<AllImpactWords[Name]>;
 };
 
 /** The words of the page's language, with the caller's own in their place. */
 export function impactWords(
   { impact, charts, timeline }: Messages,
-  own: OwnImpactWords = {},
-): ImpactWords {
+  { one, after, within, ...own }: ImpactWords = {},
+): AllImpactWords {
+  const { nothingNoted, soFar } = charts;
   return {
-    ...impact,
-    nothingNoted: charts.nothingNoted,
-    soFar: charts.soFar,
-    ...own,
-    one: { chance: timeline.chance, ...impact.one, ...own.one },
-    after: { ...impact.after, ...own.after },
-    within: { ...impact.within, ...own.within },
+    ...ownWords({ ...impact, nothingNoted, soFar }, own),
+    one: ownWords({ chance: timeline.chance, ...impact.one }, one),
+    after: ownWords(impact.after, after),
+    within: ownWords(impact.within, within),
   };
 }

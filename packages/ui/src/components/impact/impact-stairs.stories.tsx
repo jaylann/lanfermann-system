@@ -503,6 +503,78 @@ export const Told: Story = {
   },
 };
 
+/**
+ * A row of the list, where the drawing has no room for words: a tap reads it until a finger presses
+ * somewhere else, and a scroll that starts on it reads nothing.
+ */
+export const TouchRows: Story = {
+  args: { onActiveChange: fn() },
+  render: (args) => (
+    <div style={{ width: 340 }}>
+      <ImpactStairs {...args} />
+      <p>Daneben</p>
+    </div>
+  ),
+  play: async ({ args, canvas, canvasElement, step }) => {
+    const keys = [television, "Wochenzeitung: Acht Adventskalender mit Kaffee"].map((label) =>
+      keyOf(years.year, label),
+    );
+    const told = () =>
+      (args.onActiveChange as unknown as ReturnType<typeof fn>).mock.calls.map(
+        ([active]) => (active as ImpactActive | null)?.key ?? null,
+      );
+    const [first, second] = [television, "Wochenzeitung"].map((name) =>
+      canvas.getAllByText(new RegExp(name)).at(-1)!.closest("li")!,
+    );
+    const finger = (target: Element, ...types: string[]) => {
+      const how = { ...at(target), pointerType: "touch" };
+      for (const type of types)
+        send(target, type, type === "pointerout" ? { ...how, relatedTarget: document.body } : how);
+    };
+    // All of it at once, as a quick finger is: nothing is drawn in between.
+    const tap = (target: HTMLElement) => {
+      finger(target, "pointerover", "pointerdown", "pointerup", "pointerout");
+      target.click();
+    };
+
+    await step("A tap reads the row, and nothing lets go as the finger lifts", async () => {
+      tap(first!);
+      await waitFor(() => expect(litOf(canvasElement)).toContain(keys[0]));
+      await expect(told()).toEqual([`${keys[0]}`]);
+    });
+
+    await step("A tap on another one goes over to it", async () => {
+      tap(second!);
+      await waitFor(() => expect(told()).toEqual(keys.map(String)));
+    });
+
+    await step("A scroll that starts on a row changes nothing", async () => {
+      finger(first!, "pointerover", "pointerdown", "pointermove", "pointercancel", "pointerout");
+      await new Promise(requestAnimationFrame);
+      await expect(told()).toEqual(keys.map(String));
+    });
+
+    await step("A press beside it lets go, in the figure as well", async () => {
+      tap(canvas.getByText("Daneben"));
+      await waitFor(() => expect(told()).toEqual([...keys.map(String), null]));
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+      tap(first!);
+      await waitFor(() => expect(litOf(canvasElement)).toContain(keys[0]));
+      tap(canvas.getByText(/Ereignissen haben etwas bewegt/));
+      await waitFor(() => expect(told().slice(3)).toEqual([`${keys[0]}`, null]));
+    });
+
+    await step("A mouse that only crosses a row leaves nothing read", async () => {
+      const before = told().length;
+      const mouse = { ...at(first!), pointerType: "mouse" };
+      send(first!, "pointerover", mouse);
+      send(first!, "pointerout", { ...mouse, relatedTarget: document.body });
+      await waitFor(() => expect(told().slice(before)).toEqual([`${keys[0]}`, null]));
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+    });
+  },
+};
+
 /** A stair and a fan share what is read: one of them is read at a time, and the other has it lit. */
 export const Linked: Story = {
   parameters: { visual: { viewport: { width: 1240, height: 1200 } } },
@@ -604,6 +676,40 @@ export const Unnamed: Story = {
       await expect(args.onActiveChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ key: `${key}` }),
       );
+    });
+  },
+};
+
+/** Nothing reaches out over its end, open or not: a phone's page would scroll sideways with it. */
+export const KeepsToItsWidth: Story = {
+  render: (args) => (
+    <>
+      {[320, 390, 600, 900].map((width) => (
+        <div key={width} style={{ width }}>
+          <ImpactStairs {...args} {...years.fifteen} label={`${width}`} />
+        </div>
+      ))}
+    </>
+  ),
+  play: async ({ canvas, step }) => {
+    const figures = canvas.getAllByRole("figure");
+    const reach = () =>
+      figures.map((figure) => {
+        const { right } = figure.getBoundingClientRect();
+        const parts = [
+          ...figure.querySelectorAll('[data-slot$="-trigger"], [data-slot$="-panel"], li, p'),
+        ].filter((own) => own.checkVisibility() && !own.classList.contains("sr-only"));
+        return Math.max(...parts.map((own) => own.getBoundingClientRect().right - right)) <= 0.5;
+      });
+    await step("Closed", () => expect(reach()).toEqual(figures.map(() => true)));
+    await step("Open", async () => {
+      for (const figure of figures)
+        for (const trigger of figure.querySelectorAll<HTMLElement>('[data-slot$="-trigger"]'))
+          if (trigger.checkVisibility()) trigger.click();
+      await waitFor(() =>
+        expect(canvas.getAllByRole("button", { expanded: true }).length).toBeGreaterThan(3),
+      );
+      await expect(reach()).toEqual(figures.map(() => true));
     });
   },
 };

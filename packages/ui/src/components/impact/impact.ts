@@ -74,8 +74,10 @@ export type ImpactEvent = {
   /** What it brings is still growing: its line ends in dots, and its figure says „bisher“. */
   incomplete?: boolean;
   /**
-   * It is drawn, named and part of the sum, and none of the events the answer counts („6 von 42
-   * Ereignissen“): for a step the page has a name for without showing it as an event of its own.
+   * It is a step with a name and part of the sum, and none of the events the answer counts („6 von 42
+   * Ereignissen“): for one the page can name without showing it as an event of its own. Where nothing
+   * came of it there is no step, and it is left out of the figure, as one without a `label` is: so the
+   * events that are counted are those that are listed.
    */
   uncounted?: boolean;
 };
@@ -217,9 +219,9 @@ export function readImpact(
   );
   let total = 0;
   const sums = beyond.map((off, day) => (total += own.has(day) ? (off ?? 0) : 0));
-  // Nobody knows of it and nobody counted it: nothing happened there that could be said.
-  const noted = others.filter(({ own }) => own.label !== undefined);
   const counted = ({ own }: PlacedEvent) => own.label !== undefined && !own.uncounted;
+  // Nobody knows of it, or it is no event of the page, and nothing came of it: there is nothing to say.
+  const noted = others.filter(counted);
   const told = moved.filter(counted).length;
   return {
     ...{ clock, frame, moved, sums, total, told },
@@ -227,7 +229,7 @@ export function readImpact(
     others: noted
       .map((event) => ({ ...event, ...added(event.from, event.to, own) }))
       .toSorted((a, b) => a.time - b.time || a.key - b.key),
-    events: told + noted.filter(counted).length,
+    events: told + noted.length,
     unnoted: moved.filter(({ own }) => own.label === undefined).length,
   };
 }

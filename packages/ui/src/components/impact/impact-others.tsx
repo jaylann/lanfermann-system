@@ -32,8 +32,9 @@ export function Folded({
       <Collapsible.Trigger
         data-slot={`${slot}-trigger`}
         className={cn(
-          // The padding is room for the focus outline, and the margin takes it back.
-          "group touch-target relative -m-1 flex items-start gap-2.5 rounded-xl p-1 text-start text-sm text-fg-muted transition-colors spring-snap hover:text-fg-body",
+          // The padding is room for the focus outline, and the margin takes it back; not at its end,
+          // where a line as wide as the figure would reach out over it, and over a phone's page.
+          "group touch-target relative -my-1 -ms-1 flex items-start gap-2.5 rounded-xl p-1 text-start text-sm text-fg-muted transition-colors spring-snap hover:text-fg-body",
           "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
         )}
       >
@@ -42,9 +43,9 @@ export function Folded({
       <Collapsible.Panel
         data-slot={`${slot}-panel`}
         hiddenUntilFound={found}
-        // It clips: the padding is room for the focus outline and the shadow of what stands in it.
+        // It clips: the padding is room for the focus outline and the shadow of what begins its rows.
         className={cn(
-          "-mx-1 h-(--collapsible-panel-height) px-1",
+          "-ms-1 h-(--collapsible-panel-height) ps-1",
           disclosurePanel,
           disclosureUnfold,
         )}

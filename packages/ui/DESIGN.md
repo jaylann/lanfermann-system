@@ -1079,8 +1079,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   Indigo, as a `TrackRecord`'s is; one without a chip of its own is drawn once more over the rest.
   What is read is told to the page (`onActiveChange`): figures that share it are read one at a time,
   and what is read in one is Indigo in all of them, in that one too.
+  A row of the list is read by a tap, not by the press of a scroll that starts there; its link follows
+  at once, since the whole title stands there.
   A step the page has a name for without showing it as an event (`uncounted`) is drawn, named and part
-  of the sum, and is left out of the events the answer counts.
+  of the sum, and is left out of the events the answer counts. Where nothing came of it, it is left out
+  wholly, so that the events counted are those listed.
 - `BarList` ranks things by an amount along one baseline, one colour for every bar (their
   length says how much). Its rows are links where they lead somewhere. A list of what rose or of
   what fell takes the success or the danger tone on its bars and arrows, and weighs its rows by how

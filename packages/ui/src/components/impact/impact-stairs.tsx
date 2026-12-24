@@ -46,7 +46,7 @@ import {
   type View,
   WholeName,
 } from "./impact-parts";
-import { eventAt, eventsOf, type Reading, useReading } from "./impact-reading";
+import { eventAt, eventsOf, type OnRead, type Reading, useReading } from "./impact-reading";
 import {
   insetOf,
   layTiers,
@@ -476,7 +476,7 @@ function Bare({
   bare: readonly BareSteps[];
   active: number | null;
   light: ReturnType<typeof lightOf>;
-  onRead: (event: PlacedEvent | null) => void;
+  onRead: OnRead;
   className?: string;
 }) {
   if (bare.length === 0) return null;
@@ -498,7 +498,12 @@ function Bare({
             className="[display:var(--chip,flex)] gap-2.5 impact-mark"
           >
             <Count count={events.length} lit={events.some((event) => event.key === active)} />
-            <Some view={view} events={events} className="pt-0.5 leading-5" />
+            <Some
+              view={view}
+              events={events}
+              alone={events.length === moved.length}
+              className="pt-0.5 leading-5"
+            />
           </span>
         ))}
       >
