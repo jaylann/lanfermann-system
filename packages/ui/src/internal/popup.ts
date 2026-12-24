@@ -21,6 +21,45 @@ export const popupMotion = [
 /** Every `data-instant` skips the animation, `dismiss` too: for `Tooltip` and `HoverCard`. */
 export const popupInstant = "data-instant:transition-none";
 
+/**
+ * On the positioner of a sheet that keeps to its room: as tall as the room on its side at most (Base
+ * UI's `--available-height`, between the trigger and the window's edge). It stands here and not on the
+ * popup, whose own `max-h-80` would take its place in a window that is lower than that.
+ */
+export const sheetRoom = "flex max-h-(--available-height) flex-col";
+
+/** On its popup: the fade of a `ScrollFade` and its quiet bar, by the edges `SheetGround` watches. */
+export const sheetFades = { "data-scroll-fade": "y", "data-scroll-bar": "quiet" } as const;
+
+/**
+ * And the popup's classes. It scrolls only while it goes on (`data-overflow`): a sheet that fits cuts
+ * nothing that reaches over its edge, a ring or a badge. In a column that is as high as it may be
+ * (`data-capped`) only a part that scrolls by itself, or says so (`min-h-0`), gives way; a card that clips
+ * would lose what it holds. Where that is not enough the sheet scrolls, and such a part gets its height
+ * back too. `:where`, so that any class on the part itself wins.
+ */
+export const sheetScrolls = [
+  "peer/sheet relative min-h-0 data-overflow:overflow-x-clip data-overflow:overflow-y-auto data-overflow:overscroll-contain",
+  "data-capped:[:where(&>:not([data-scroll-fade=y],.overflow-y-auto,.overflow-auto,.overflow-y-scroll,.overflow-scroll,.min-h-0))]:shrink-0",
+  "data-capped:data-overflow:[:where(&>*)]:shrink-0",
+].join(" ");
+
+/**
+ * What `SheetGround` draws: the face of a sheet, and `popupMotion` by the popup's own states, so that
+ * the two enter and leave as one. A test holds the two lists together.
+ */
+export const sheetGround = [
+  "pointer-events-none invisible absolute inset-0 -z-10 rounded-xl bg-sheet depth-floating",
+  "peer-data-overflow/sheet:visible",
+  "peer-focus-visible/sheet:outline-2 peer-focus-visible/sheet:outline-offset-2 peer-focus-visible/sheet:outline-accent",
+  "origin-(--transform-origin) transition-[opacity,scale] spring-settle",
+  "peer-data-starting-style/sheet:scale-(--motion-enter-scale) peer-data-starting-style/sheet:opacity-0",
+  "peer-data-ending-style/sheet:opacity-0 peer-data-ending-style/sheet:spring-leave",
+  "peer-data-instant/sheet:peer-not-data-[instant=dismiss]/sheet:transition-none",
+  // A `Select` laid over its trigger appears in place.
+  "peer-data-[side=none]/sheet:transition-none",
+].join(" ");
+
 /** The face of a sheet that holds a list (menu, select): 4px of padding around its rows. */
 // `outline-hidden`, not `outline-none`: it keeps an outline for forced-colours mode.
 export const listSheet = "rounded-xl bg-sheet p-1 text-fg depth-floating outline-hidden";

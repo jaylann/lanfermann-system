@@ -147,12 +147,7 @@ export function PromptInputSettings({
         // Over or under its key, as the row's menus: beside it, it would lie on the price and send.
         collisionAvoidance={{ fallbackAxisSide: "none" }}
         aria-label={label}
-        className={cn(
-          "max-h-(--available-height) w-88 max-w-(--available-width) gap-4 *:shrink-0",
-          // A field or tile that takes the focus comes into view clear of the edge, ring and all.
-          "scroll-py-4 overflow-y-auto overscroll-contain",
-          className,
-        )}
+        className={cn("w-88 max-w-(--available-width) gap-4 *:shrink-0", className)}
       >
         {children}
       </PopoverContent>

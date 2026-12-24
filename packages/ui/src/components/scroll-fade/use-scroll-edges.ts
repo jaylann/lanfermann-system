@@ -7,6 +7,12 @@ import { keepFocusClear } from "./clear-of-fade";
 export type ScrollEdgesOptions = {
   /** A stop for the keyboard while the box has something to scroll, and none while it fits. */
   focusable?: boolean;
+  /**
+   * For a box that scrolls only while it has to (a sheet): whether it goes on at all, since a part that
+   * reaches over its edge on purpose looks the same to the browser. Asked when a size in the box
+   * changes and when it has come in, never while it scrolls. A function that stays the same.
+   */
+  goesOn?: (box: HTMLElement) => boolean;
 };
 
 /** How long a box still counts as scrolling after its last scroll event, in ms. */
@@ -110,7 +116,7 @@ export function useScrollEdges(
   ref: RefObject<HTMLElement | null>,
   axis: "x" | "y" = "x",
   mounted?: unknown,
-  { focusable = false }: ScrollEdgesOptions = {},
+  { focusable = false, goesOn }: ScrollEdgesOptions = {},
 ) {
   useEffect(() => {
     const scroller = ref.current;
@@ -120,13 +126,15 @@ export function useScrollEdges(
     let verdict: { fits: boolean; visible: number; total: number } | undefined;
     let resting: ReturnType<typeof setTimeout> | undefined;
     // Set by the observers: a size changed, whether or not the extent did.
-    let sized = false;
+    let sized = true;
+    let on = true;
     const judge = () => {
       resting = undefined;
       verdict = { ...extentOf(scroller, axis), fits: fitsWithoutTargets(scroller, axis) };
     };
     const update = () => {
       frame = 0;
+      if (goesOn && sized) on = goesOn(scroller);
       const { visible, total } = extentOf(scroller, axis);
       const over = total - visible;
       if (over <= 1 || over > TARGET_REACH || !drawsTargets(scroller)) {
@@ -149,11 +157,12 @@ export function useScrollEdges(
       // Read from the right, a box counts its way back in negative numbers: its start is still
       // where nothing has been scrolled past.
       const start = Math.abs(axis === "x" ? scroller.scrollLeft : scroller.scrollTop);
-      const overflow = verdict?.fits
-        ? ""
-        : [start > 1 ? "start" : "", start + visible < total - 1 ? "end" : ""]
-            .filter(Boolean)
-            .join(" ");
+      const overflow =
+        !on || verdict?.fits
+          ? ""
+          : [start > 1 ? "start" : "", start + visible < total - 1 ? "end" : ""]
+              .filter(Boolean)
+              .join(" ");
       if (overflow) scroller.dataset.overflow = overflow;
       else delete scroller.dataset.overflow;
       if (!focusable) return;
@@ -187,6 +196,10 @@ export function useScrollEdges(
       sized = true;
       schedule();
     };
+    const arrived = ({ target }: Event) => {
+      if (target === scroller) changed();
+    };
+    if (goesOn) scroller.addEventListener("transitionend", arrived);
     const observer = new ResizeObserver(changed);
     observer.observe(scroller);
     // Also what joins later (rows that load, a form that opens): observing a child twice does
@@ -207,10 +220,11 @@ export function useScrollEdges(
       scrolling.stop();
       scroller.removeEventListener("scroll", scrolled);
       scroller.removeEventListener("blur", schedule);
+      scroller.removeEventListener("transitionend", arrived);
       observer.disconnect();
       joined.disconnect();
       leaveFocus?.();
       if (focusable) scroller.removeAttribute("tabindex");
     };
-  }, [ref, axis, mounted, focusable]);
+  }, [ref, axis, mounted, focusable, goesOn]);
 }
