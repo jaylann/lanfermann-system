@@ -48,6 +48,54 @@ describe("a course read from its counts", () => {
     expect(read(shop, { usual: 1 }).usual).toBe(1);
   });
 
+  it("takes a usual that was counted as well, with a wider ground", () => {
+    const usual = { part: 146, whole: 1860 };
+    const [exact, counted] = [read(shop, { usual: 146 / 1860 }), read(shop, { usual })];
+    expect(counted.usual).toBe(exact.usual);
+    counted.stretches.forEach(({ room }, index) => {
+      const { low, high } = exact.stretches[index]!.room!;
+      expect(room!.low).toBeLessThan(low);
+      expect(room!.high).toBeGreaterThan(high);
+    });
+    const clear = ({ stretches }: typeof exact) =>
+      stretches.flatMap(({ index, verdict }) => (verdict === "within" ? [] : [index]));
+    // 73 of 1.180 lay a hair past chance beside an exact usual: beside a counted one it is chance.
+    expect(clear(exact)).toEqual([1, 3, 5, 8]);
+    expect(clear(counted)).toEqual([1, 3, 5]);
+    // Few that were counted before say little, and none nothing.
+    expect(clear(read(shop, { usual: { part: 1, whole: 12 } }))).toEqual(shop.map((_, at) => at));
+    expect(read(shop, { usual: { part: 1, whole: 12 } }).stretches[0]!.verdict).toBe("few");
+    for (const none of [
+      { part: 0, whole: 0 },
+      { part: 9, whole: 8 },
+      { part: Number.NaN, whole: 8 },
+    ])
+      expect(read(shop, { usual: none }).usual).toBe(read(shop).usual);
+  });
+
+  it("takes the caller's verdict, and lets the ground give way to it", () => {
+    const told = (index: number, unusual: boolean, data = shop) =>
+      read(data.map((one, at) => (at === index ? { ...one, unusual } : one)));
+    const own = read(shop);
+    // The third is 9.8 %, within chance; the second 13.2 %, beyond it.
+    const [raised, calmed] = [told(2, true).stretches[2]!, told(1, false).stretches[1]!];
+    expect([own.stretches[2]!.verdict, raised.verdict]).toEqual(["within", "above"]);
+    expect(raised.room).toEqual({ low: own.stretches[2]!.room!.low, high: raised.share });
+    expect([own.stretches[1]!.verdict, calmed.verdict]).toEqual(["above", "within"]);
+    expect(calmed.room).toEqual({ low: own.stretches[1]!.room!.low, high: calmed.share });
+    expect(told(11, true).stretches[11]).toMatchObject({ verdict: "below" });
+    expect(told(11, true).stretches[11]!.room!.low).toBe(own.stretches[11]!.share);
+    // One that agrees changes nothing, nor does it for any other.
+    expect(told(1, true)).toMatchObject({
+      domain: own.domain,
+      stretches: own.stretches.map(({ room, verdict }) => ({ room, verdict })),
+    });
+    // Too few stay too few, unless the page says that it is unusual; and nobody knows the unknown.
+    expect(told(4, false, holes).stretches[4]).toMatchObject({ verdict: "few", room: null });
+    expect(told(4, true, holes).stretches[4]!.verdict).toBe("above");
+    expect(told(1, true, holes).stretches[1]!.verdict).toBe("unknown");
+  });
+
   it("has no usual with one stretch, unless it is named", () => {
     expect(read(shop.slice(0, 1)).usual).toBeNull();
     expect(read([...shop.slice(0, 1), holes[1]!]).usual).toBeNull();

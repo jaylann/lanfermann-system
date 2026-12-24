@@ -64,6 +64,108 @@ describe("the room chance gives a share", () => {
   });
 });
 
+describe("a usual that was counted itself", () => {
+  /** How many standard deviations two shares lie apart, by the textbook: with the share of both. */
+  const apart = (part: number, whole: number, usualPart: number, usualOn: number) => {
+    const both = (part + usualPart) / (whole + usualOn);
+    return (
+      (part / whole - usualPart / usualOn) /
+      Math.sqrt(both * (1 - both) * (1 / whole + 1 / usualOn))
+    );
+  };
+
+  it("widens the room by what it was counted on", () => {
+    // By hand: 20 % is 0.46365 on the angle scale, 1.96 / 2 · √(1/400 + 1/400) is 0.06930, and the
+    // squared sines of 0.39435 and 0.53294 are the two ends.
+    const { low, high } = roomOf(0.2, 400, 0.95, { on: 400 });
+    expect(low).toBeCloseTo(0.1476, 4);
+    expect(high).toBeCloseTo(0.2581, 4);
+    // As wide as that of one share on half as many, and no wider than before on a sea of them.
+    expect(roomOf(0.2, 400, 0.95, { on: 400 }).low).toBeCloseTo(roomOf(0.2, 200).low, 12);
+    expect(roomOf(0.2, 400, 0.95, { on: 1e12 }).low).toBeCloseTo(roomOf(0.2, 400).low, 6);
+    expect(roomOf(0.2, 400, 0.95, { on: Infinity })).toEqual(roomOf(0.2, 400));
+  });
+
+  it("is a difference where a comparison of the two finds one, and nowhere else", () => {
+    for (const [usualPart, usualOn] of [
+      [80, 400],
+      [800, 4000],
+      [40, 150],
+      [55, 90],
+    ] as const) {
+      for (let part = 20; part < 380; part++) {
+        const z = apart(part, 400, usualPart, usualOn);
+        // Two ways to reckon a border differ by a hair on it.
+        if (Math.abs(Math.abs(z) - 1.96) < 0.06) continue;
+        const verdict = z > 1.96 ? "above" : z < -1.96 ? "below" : "within";
+        expect(verdictOf({ part, whole: 400 }, usualPart / usualOn, 0.95, { on: usualOn })).toBe(
+          verdict,
+        );
+      }
+    }
+  });
+
+  it("makes chance of what an exact usual called clear, where both are few", () => {
+    const one = { part: 58, whole: 400 };
+    // 2.92 deviations from an exact 20 %, 2.06 from one that was counted on 400 as well.
+    expect(verdictOf(one, 0.2, 0.99)).toBe("below");
+    expect(apart(58, 400, 80, 400)).toBeCloseTo(-2.06, 2);
+    expect(verdictOf(one, 0.2, 0.95, { on: 400 })).toBe("below");
+    expect(verdictOf(one, 0.2, 0.99, { on: 400 })).toBe("within");
+    expect(verdictOf({ part: 60, whole: 400 }, 0.2)).toBe("below");
+    expect(verdictOf({ part: 60, whole: 400 }, 0.2, 0.95, { on: 400 })).toBe("within");
+  });
+
+  it("says the same of the two whichever is held against the other", () => {
+    const other = { above: "below", below: "above", within: "within", few: "few", unknown: "" };
+    for (const whole of [5, 30, 170, 900, 20_000]) {
+      for (const on of [4, 25, 210, 1100, 60_000]) {
+        for (const share of [0, 0.003, 0.04, 0.3, 0.8, 0.99, 1]) {
+          for (const usual of [0, 0.004, 0.05, 0.35, 0.77, 1]) {
+            const [part, theirs] = [Math.round(share * whole), Math.round(usual * on)];
+            const one = verdictOf({ part, whole }, theirs / on, 0.95, { on });
+            const back = verdictOf({ part: theirs, whole: on }, part / whole, 0.95, { on: whole });
+            expect([part, whole, theirs, on, back]).toEqual([part, whole, theirs, on, other[one]]);
+          }
+        }
+      }
+    }
+  });
+
+  it("lets about one in twenty stand out that are alike", () => {
+    const chances = (whole: number, share: number) => {
+      const all = [(1 - share) ** whole];
+      for (let part = 0; part < whole; part++)
+        all.push(all[part]! * ((whole - part) / (part + 1)) * (share / (1 - share)));
+      return all;
+    };
+    for (const [whole, on, share] of [
+      [200, 200, 0.2],
+      [120, 400, 0.1],
+      [300, 90, 0.35],
+    ] as const) {
+      let clear = 0;
+      const [own, theirs] = [chances(whole, share), chances(on, share)];
+      own.forEach((one, part) =>
+        theirs.forEach((two, usual) => {
+          const verdict = verdictOf({ part, whole }, usual / on, 0.95, { on });
+          if (verdict === "above" || verdict === "below") clear += one * two;
+        }),
+      );
+      expect(clear).toBeGreaterThan(0.035);
+      expect(clear).toBeLessThan(0.065);
+    }
+  });
+
+  it("says nothing where the usual was counted on too few, unless no chance brings it about", () => {
+    expect(verdictOf({ part: 240, whole: 3000 }, 2 / 14, 0.95, { on: 14 })).toBe("few");
+    // Half of forty, and hardly any of three thousand since.
+    expect(verdictOf({ part: 6, whole: 3000 }, 0.5, 0.95, { on: 40 })).toBe("below");
+    expect(verdictOf({ part: 2994, whole: 3000 }, 0.5, 0.95, { on: 40 })).toBe("above");
+    expect(verdictOf({ part: 0, whole: 300 }, 0, 0.95, { on: 40 })).toBe("within");
+  });
+});
+
 describe("the usual of a course", () => {
   it("is the share all make together, not the middle of their shares", () => {
     expect(

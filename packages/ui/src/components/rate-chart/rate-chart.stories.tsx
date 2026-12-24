@@ -13,6 +13,8 @@ import {
   events,
   holes,
   months,
+  parcels,
+  parcelsBefore,
   shop,
   sparse,
   tiny,
@@ -122,6 +124,42 @@ export const LessIsBetter: Story = {
   name: "Less is better",
   render: () => (
     <Rate title="Stornoquote je Monat" data={months} of="Bestellungen" usual={0.03} better="less" />
+  ),
+};
+
+/**
+ * Held against the weeks before a change, which were counted themselves: chance has more room than
+ * beside a promised rate, and only what a comparison of the two calls clear is clear.
+ */
+export const CountedUsual: Story = {
+  name: "Counted usual",
+  render: () => (
+    <Rate
+      title="Retourenquote je Woche seit dem neuen Karton"
+      data={parcels}
+      of="Paketen"
+      usual={parcelsBefore}
+      better="less"
+      words={{ usual: "mit dem alten Karton" }}
+    />
+  ),
+};
+
+/**
+ * The page has a rule of its own, that everything under a tenth is reported, and says which weeks
+ * differ (`unusual`). The ground gives way at the two it would have held.
+ */
+export const OwnVerdict: Story = {
+  name: "Own verdict",
+  render: () => (
+    <Rate
+      title="Retourenquote je Woche seit dem neuen Karton"
+      data={parcels.map((one) => ({ ...one, unusual: one.part! / one.whole! < 0.1 }))}
+      of="Paketen"
+      usual={parcelsBefore}
+      better="less"
+      words={{ usual: "mit dem alten Karton" }}
+    />
   ),
 };
 

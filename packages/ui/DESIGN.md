@@ -1576,6 +1576,15 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     outline. In it the line is quiet; where it leaves it, it is heavier, wears the colour of
     `usualPaint` over a thin wash and a dot, and says its share. Weight and dot carry it without the
     hue: on Indigo both colours are nearly white.
+  - **A usual that was counted is as unsure as its counts are few** (`usual={{ part, whole }}`, #678):
+    the ground then widens by them, and a stretch is clear just where a comparison of the two shares
+    calls it clear, by the same reckoning as the ground's (two shares on the angle scale). A bare
+    number is exact, a promise. Left out, the usual is the share of all stretches together, each of
+    which is part of it: the ground is then a little too wide (4% with twelve, 41% with two), so it
+    says chance rather than clear, never the other way.
+  - A page with a rule of its own gives its verdict with the stretch (`unusual`, as a part of an
+    `OutlierPlot` has it), and the ground gives way to it: what the page writes beside the chart and
+    what is drawn are then never of two minds.
   - **The legend is the answer**: a count of each kind after the mark it is drawn with, a crest and
     a dip with their dots, the quiet line on its ground, and nothing that is not in the plot. The
     counts add up to all stretches; one still being counted has no verdict yet and is counted as

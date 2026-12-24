@@ -108,10 +108,19 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    */
   of: string;
   /**
-   * The usual share, 0 to 1, that every stretch is held against: the year before, a promised rate.
-   * Without it, or where it is no share, the share all stretches make together.
+   * The usual share that every stretch is held against. A number, 0 to 1, is taken as exact: a
+   * promised rate, a law's limit. Where it was counted itself (the year before, the four weeks before),
+   * give the counts, `{ part, whole }`: it is then as uncertain as they are few, the ground widens by
+   * that, and a stretch is clearly different just where a comparison of the two shares says so (the
+   * test of two shares on the angle scale, as good as one with a pooled share). Leave the stretches of
+   * `data` out of them.
+   *
+   * Without it, or where it is no share, the share all stretches make together. Each of them is part
+   * of that, which pulls it a little towards every one, and the ground is a little wider than it has to
+   * be: 4 % with twelve stretches, 15 % with four, 41 % with two. So it calls too few clear and never
+   * too many; with only a few stretches, name the usual.
    */
-  usual?: number;
+  usual?: number | { part: number; whole: number };
   /**
    * How sure it has to be before a stretch counts as clearly different: how many of a hundred
    * stretches that are as usual lie in their room. With 0.95 about one in twenty stands out by
@@ -261,10 +270,15 @@ export function RateChart({
   const masked = useMasked(maskedProp);
   const [said, setSaid] = useSaid(masked);
 
-  const read = useMemo(
-    () => courseOf(data, { usual, confidence, interval, zone }),
-    [data, usual, confidence, interval, zone],
-  );
+  // By their numbers, as counts are often written in place: another object on every render.
+  const [usualPart, usualWhole] = typeof usual === "object" ? [usual.part, usual.whole] : [usual];
+  const read = useMemo(() => {
+    const usual =
+      usualPart !== undefined && usualWhole !== undefined
+        ? { part: usualPart, whole: usualWhole }
+        : usualPart;
+    return courseOf(data, { usual, confidence, interval, zone });
+  }, [data, usualPart, usualWhole, confidence, interval, zone]);
   // By its number: `incomplete` is often written in place, another object on every render.
   const open = openFrom(read, incomplete);
   const course = useMemo(() => countingFrom(read, open), [read, open]);

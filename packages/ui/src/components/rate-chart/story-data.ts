@@ -128,6 +128,19 @@ export const months: RateStretch[] = [
   whole: whole!,
 }));
 
+/** Parcels that came back, week by week, and those of the one week before a new box. */
+export const parcels = course("2026-09-07", 7, [
+  [31, 236],
+  [27, 214],
+  [24, 251],
+  [33, 228],
+  [25, 243],
+  [14, 209],
+  [26, 262],
+  [16, 247],
+]);
+export const parcelsBefore = { part: 39, whole: 262 };
+
 const press = { kind: "Presse", icon: News01Icon };
 const price = { kind: "Preis", icon: Tag01Icon };
 const start = { kind: "Start", icon: Rocket01Icon };
