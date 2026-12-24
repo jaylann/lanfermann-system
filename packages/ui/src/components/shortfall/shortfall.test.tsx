@@ -182,22 +182,25 @@ describe("a Shortfall without a browser", () => {
   });
 
   it.each(drawings)("never says exactly of an estimate, $variant $orientation", (drawing) => {
-    const said = (kind?: "about") =>
+    const said = (kind?: "about", locale: "de" | "en" = "de") =>
       textOf(
-        <Shortfall
-          label="Bis zum Ziel"
-          from={4000}
-          to={8000}
-          {...drawing}
-          steps={[
-            { name: "Gutscheine setzen", value: 3000 },
-            { name: "Kurs für Kinder", value: 1000, kind },
-          ]}
-        />,
+        <LocaleProvider locale={locale}>
+          <Shortfall
+            label="Bis zum Ziel"
+            from={4000}
+            to={8000}
+            {...drawing}
+            steps={[
+              { name: "Gutscheine setzen", value: 3000 },
+              { name: "Kurs für Kinder", value: 1000, kind },
+            ]}
+          />
+        </LocaleProvider>,
       );
     expect(said()).toMatch(/Kann reichen,? ?genau bis zum Ziel/);
     expect(said("about")).toMatch(/Kann reichen,? ?etwa bis zum Ziel/);
     expect(said("about")).not.toContain("genau");
+    expect(said("about", "en")).toMatch(/roughly up to the goal/);
   });
 
   it("has no word before a hidden amount", () => {

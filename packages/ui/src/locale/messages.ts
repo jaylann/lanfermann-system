@@ -1779,7 +1779,8 @@ export const en: Messages = {
     places: (count) => (count === 1 ? "place" : "places"),
     ofPlaces: (count) => (count === 1 ? "place" : "places"),
     onePlace: (words) => words,
-    roughly: (words) => words.replace("or more", "or so").replace(/at least|exactly/, "about"),
+    roughly: (words) =>
+      words.replace("or more", "or so").replace("at least", "about").replace("exactly", "roughly"),
     missingAll: {
       under: "or more missing, even with every step",
       brief: "missing with every step",
