@@ -87,6 +87,19 @@ export const drives: readonly TrackRecordKind[] = [
   meal,
 ];
 
+/** The same with what each kind came to, and what fits none of them last. */
+export const summed: readonly TrackRecordKind[] = [
+  {
+    name: "Alles andere",
+    last: true,
+    tries: tries(10, ["Tombola", "Chorabend", "Sommerfest"], [24, 3, 19, -12, 31]),
+  },
+  ...drives,
+].map((kind) => {
+  const known = kind.tries.flatMap(({ value }) => value ?? []);
+  return { ...kind, sum: known.reduce((sum, value) => sum + value, 0) };
+});
+
 /** Thirty tries of one kind, many of them equal, among a dozen kinds, some with long names. */
 export const dozen: readonly TrackRecordKind[] = [
   radio,

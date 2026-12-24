@@ -18,6 +18,8 @@ export type TrackRecordWords = {
   worked: string;
   /** After how many worked: „von 13“. */
   of: (judged: string) => string;
+  /** Under that, where kinds have a `sum`: „Zusammen“. */
+  sum: string;
   /** The nought of the scale: „Üblich“. */
   usual: string;
   /** The ground around it: „Im Rahmen des Zufalls“. */
@@ -128,6 +130,8 @@ export type Figure = {
   amount: (one: Placed) => string;
   /** The same without the unit. */
   signed: (one: Placed) => string;
+  /** What a kind came to, written the same way; undefined where nobody knows. */
+  sum: (judged: JudgedKind) => string | undefined;
   /** What stands beside the glyphs of an amount that is masked: of its figure, and with its unit. */
   masked: { value: MaskUnit; amount: MaskUnit } | null;
   date: (one: Told) => string | undefined;

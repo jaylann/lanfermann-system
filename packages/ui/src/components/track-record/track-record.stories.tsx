@@ -25,6 +25,7 @@ import {
   outliers,
   overYears,
   resultsIn,
+  summed,
   unsettled,
 } from "./story-data";
 import { TrackRecord, type TrackRecordProps } from "./track-record";
@@ -185,6 +186,35 @@ export const UnsettledPhone: Story = {
   name: "Unsettled, phone",
   parameters: viewport(390, 807),
   render: Unsettled.render!,
+};
+
+/**
+ * What each kind came to in all, under its count; and what is no kind of its own stands last, after
+ * those without a verdict, though it has one.
+ */
+export const Sums: Story = {
+  parameters: viewport(900, 860),
+  render: () => (
+    <InCard title="Was mehr Blutspenden bringt">
+      <TrackRecord {...blood} data={summed} />
+    </InCard>
+  ),
+};
+
+export const SumsPhone: Story = {
+  name: "Sums, phone",
+  parameters: viewport(390, 1240),
+  render: Sums.render!,
+};
+
+export const SumsMasked: Story = {
+  name: "Sums, masked",
+  parameters: viewport(900, 860),
+  render: () => (
+    <InCard title="Was mehr Blutspenden bringt">
+      <TrackRecord {...blood} data={summed} masked />
+    </InCard>
+  ),
 };
 
 /** A try far beyond all others stands behind a break with its figure, on either side. */

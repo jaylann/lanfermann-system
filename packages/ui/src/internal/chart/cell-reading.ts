@@ -85,14 +85,14 @@ export function cellAfter(
 export function useTouchElsewhere(
   box: RefObject<HTMLElement | null>,
   touched: boolean,
-  letGo: () => void,
+  letGo: (event: globalThis.PointerEvent) => void,
 ) {
   const release = useEffectEvent(letGo);
   useEffect(() => {
     if (!touched) return;
     const away = (event: globalThis.PointerEvent) => {
       if (event.target instanceof Node && box.current?.contains(event.target)) return;
-      release();
+      release(event);
     };
     // Before the chart that is touched next reads its own, so that what two charts share ends with that.
     document.addEventListener("pointerdown", away, true);

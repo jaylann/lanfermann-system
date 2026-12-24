@@ -25,11 +25,12 @@ import { cn } from "@/lib/cn";
 
 import { clearTicks } from "./clear-ticks";
 import { directionOf, type PlacedEvent } from "./impact";
-import { Others } from "./impact-others";
+import { Folded, Others } from "./impact-others";
 import {
   Amount,
   amountWidth,
   Chip,
+  Count,
   drawing,
   type ImpactProps,
   lightOf,
@@ -37,6 +38,7 @@ import {
   Name,
   Sheet,
   SoFar,
+  Some,
   Summary,
   TEXT,
   Total,
@@ -44,8 +46,18 @@ import {
   type View,
   WholeName,
 } from "./impact-parts";
-import { eventAt, eventsOf, type Reading, useReading } from "./impact-reading";
-import { insetOf, layTiers, PLOT, type StairPlaces, sumTop, wideHeight } from "./stairs-labels";
+import { eventAt, eventsOf, type OnRead, type Reading, useReading } from "./impact-reading";
+import {
+  insetOf,
+  layTiers,
+  NAMED,
+  PLOT,
+  STAIR_TIERS,
+  type StairPlaces,
+  type StairRoom,
+  sumTop,
+  wideHeight,
+} from "./stairs-labels";
 import { levelsOf, stairs, type Step } from "./stairs-shape";
 
 export type ImpactStairsProps = ImpactProps;
@@ -58,7 +70,8 @@ const pixel = (x: number, off = 0.5) => `round(${percentOf(x)}cqw - ${off}px, va
  * A year of a figure as a stair: level where all was as usual, a step where something moved it, as high
  * as what that brought. So it is seen what each brought, when it was, and what all of it came to; and
  * how many moved nothing, which is mostly the longer list. They have a notch each on the line of the
- * usual, and open under it.
+ * usual, and open under it. Where not every step has words beside it, a line under the stair says how
+ * many have none and what they came to, and opens them.
  *
  * Use it for a year or a quarter of what was done against one figure. For the same events held against
  * each other from one start, and against chance, there is the `ImpactFan`; for the figure day by day a
@@ -74,7 +87,7 @@ export function ImpactStairs({
   className,
   ...props
 }: ImpactStairsProps) {
-  const { view, active, figure } = useImpact(props);
+  const { view, active, linked, figure } = useImpact(props);
   const { impact, words, language } = view;
   const { moved, others, sums, total, frame, clock } = impact;
   const flat = moved.length === 0;
@@ -90,8 +103,11 @@ export function ImpactStairs({
   }));
   // The places by what they are made of: a list written anew on every render has the same ones.
   const written = JSON.stringify([level, items]);
-  const places = useMemo(
-    () => layTiers(items, level).map(markProps),
+  const { places, room, bare } = useMemo(
+    () => {
+      const laid = layTiers(items, level);
+      return { places: laid.places.map(markProps), room: laid.room, bare: bareOf(laid.places) };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [written],
   );
@@ -133,6 +149,7 @@ export function ImpactStairs({
   const { read, onRead, said, plot } = useReading(view, {
     order: moved,
     keys: "across",
+    linked,
     markAt: marksAt,
   });
   const [first] = read ? eventsOf(view, read) : [];
@@ -152,6 +169,7 @@ export function ImpactStairs({
       {...figure}
     >
       <Summary view={view} summary={summary} className="mb-6" />
+      <Room heights={room.over} />
       <div
         className={cn(
           "grid",
@@ -314,6 +332,7 @@ export function ImpactStairs({
               dips ? "h-4" : others.length > 0 ? "h-3" : undefined,
             )}
           />
+          <Room heights={room.under} />
         </div>
         {!flat && (
           <div
@@ -359,6 +378,7 @@ export function ImpactStairs({
           className="mt-5 impact-wide:hidden"
         />
       )}
+      <Bare {...{ view, moved, bare, active, light, onRead }} className="mt-4" />
       {rest}
       <p aria-live="polite" className="sr-only">
         {said}
@@ -398,12 +418,103 @@ type Mark = {
 };
 
 /** The places of an event for every width, as `impact.css` reads them. */
-function markProps({ ys, lost, named, before }: StairPlaces) {
+function markProps({
+  ys,
+  lost = [],
+  named = [],
+  before = [],
+}: Pick<StairPlaces, "ys"> & Partial<StairPlaces>) {
   const list = (tiers: readonly number[]) => (tiers.length > 0 ? tiers.join(" ") : undefined);
   return {
     ...{ "data-lost": list(lost), "data-named": list(named), "data-before": list(before) },
     style: Object.fromEntries(ys.map((y, tier) => [`--y-${tier}`, `${y}px`])) as CSSProperties,
   };
+}
+
+/** Which tiers of the figure are not among these. */
+const without = (tiers: readonly number[]) =>
+  STAIR_TIERS.flatMap((_, tier) => (tiers.includes(tier) ? [] : tier)).join(" ");
+
+/** The steps without words, by their place, and the tiers it is these in: none where all have them. */
+type BareSteps = { steps: readonly number[]; tiers: readonly number[] };
+
+function bareOf(places: readonly StairPlaces[]): BareSteps[] {
+  const found = new Map<string, { steps: number[]; tiers: number[] }>();
+  for (let tier = NAMED; tier < STAIR_TIERS.length; tier++) {
+    const steps = places.flatMap(({ named }, at) => (named.includes(tier) ? [] : at));
+    const own = found.get(steps.join()) ?? { steps, tiers: [] };
+    own.tiers.push(tier);
+    if (steps.length > 0) found.set(steps.join(), own);
+  }
+  return [...found.values()];
+}
+
+/** Room for words over the plot or under it, in the tiers where they need more than there is. */
+function Room({ heights }: { heights: StairRoom["over"] }) {
+  if (heights.every((height) => height === 0)) return null;
+  return (
+    <div aria-hidden className="h-(--y) impact-mark" style={markProps({ ys: heights }).style} />
+  );
+}
+
+/**
+ * How many steps have no words beside them, and what they came to, so that what can be read adds up to
+ * the sum. It opens them. Which ones they are differs by the width: there is a line for each of them,
+ * and one shows. Where the words are a list, that has all of them.
+ */
+function Bare({
+  view,
+  moved,
+  bare,
+  active,
+  light,
+  onRead,
+  className,
+}: {
+  view: View;
+  moved: readonly PlacedEvent[];
+  bare: readonly BareSteps[];
+  active: number | null;
+  light: ReturnType<typeof lightOf>;
+  onRead: OnRead;
+  className?: string;
+}) {
+  if (bare.length === 0) return null;
+  const lines = bare.map(({ steps, tiers }) => ({
+    ...{ key: tiers.join(" "), lost: without(tiers) },
+    events: steps.map((at) => moved[at]!),
+  }));
+  return (
+    <div
+      data-lost={without(bare.flatMap(({ tiers }) => tiers))}
+      className={cn("[display:var(--chip,block)] impact-mark", className)}
+    >
+      <Folded
+        slot="impact-bare"
+        line={lines.map(({ key, lost, events }) => (
+          <span
+            key={key}
+            data-lost={lost}
+            className="[display:var(--chip,flex)] gap-2.5 impact-mark"
+          >
+            <Count count={events.length} lit={events.some((event) => event.key === active)} />
+            <Some
+              view={view}
+              events={events}
+              alone={events.length === moved.length}
+              className="pt-0.5 leading-5"
+            />
+          </span>
+        ))}
+      >
+        {lines.map(({ key, lost, events }) => (
+          <div key={key} data-lost={lost} className="[display:var(--chip,block)] impact-mark">
+            <MovedList {...{ view, events, light, onRead }} twice />
+          </div>
+        ))}
+      </Folded>
+    </div>
+  );
 }
 
 /**

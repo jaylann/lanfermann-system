@@ -660,9 +660,15 @@ export {
   type IconTileImageProps,
   type IconTileProps,
 } from "./components/icon-tile/icon-tile";
-export { type ImpactDay, type ImpactEvent, type ImpactResult } from "./components/impact/impact";
+export {
+  type ImpactActive,
+  type ImpactDay,
+  type ImpactEvent,
+  type ImpactResult,
+} from "./components/impact/impact";
 export { ImpactFan, type ImpactFanProps } from "./components/impact/impact-fan";
 export { ImpactStairs, type ImpactStairsProps } from "./components/impact/impact-stairs";
+export type { ImpactWords } from "./components/impact/impact-words";
 export { Input, type InputProps } from "./components/input/input";
 export {
   InputGroup,

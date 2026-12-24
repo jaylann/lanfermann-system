@@ -4,6 +4,8 @@ import { expect, fn, userEvent, waitFor } from "storybook/test";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/card/card";
 
+import type { ImpactActive } from "./impact";
+import { ImpactFan } from "./impact-fan";
 import { ImpactStairs } from "./impact-stairs";
 import { years } from "./story-data";
 import { Reached } from "./story-reached";
@@ -59,6 +61,42 @@ export const Default: Story = {
 /** A hundred more: words for what brought the most, a chip for each of the others. */
 export const Many: Story = { args: years.many };
 
+/**
+ * Right after its highest step it falls once more, beside the sum: the words of that fall stand over the
+ * stair, which has the room for them.
+ */
+export const AfterTheTop: Story = {
+  args: years.topped,
+  parameters: { visual: { viewport: { width: 1240, height: 660 } } },
+};
+
+/** Fifteen steps, of which half have words: a line says how many have none, and what they came to. */
+export const Fifteen: Story = {
+  args: years.fifteen,
+  parameters: {
+    visual: {
+      viewport: { width: 1240, height: 660 },
+      motion: [{ name: "open", click: '[data-slot="impact-bare-trigger"]' }],
+    },
+  },
+};
+
+/** The line opens the steps it counts. */
+export const FifteenOpen: Story = {
+  name: "Fifteen, open",
+  args: years.fifteen,
+  parameters: { visual: { viewport: { width: 1240, height: 1080 } } },
+  render: (args) => {
+    const open = (box: HTMLDivElement | null) =>
+      box?.querySelector<HTMLElement>('[data-slot="impact-bare-trigger"]')?.click();
+    return (
+      <div ref={open}>
+        <ImpactStairs {...args} />
+      </div>
+    );
+  },
+};
+
 /** What each brought on its own day alone: steps as steep as a wall, some of them low. */
 export const Days: Story = { args: years.days };
 
@@ -88,6 +126,27 @@ export const Incomplete: Story = { args: years.growing };
 
 /** Figures hidden: what was more than what stays, and nothing of how much. */
 export const Masked: Story = { args: { masked: true } };
+
+/** The signs hidden as well: no amount says which way it went, and the sum only that it is one. */
+export const MaskedWhole: Story = {
+  name: "Masked, signs too",
+  args: { masked: true, maskSign: true },
+};
+
+/** Its own words, for a page that calls them something else. */
+export const Words: Story = {
+  args: {
+    ...years.fifteen,
+    words: {
+      answer: (moved, events) => `${moved} von ${events} Maßnahmen haben den Umsatz bewegt.`,
+      together: () => "gegenüber einem Jahr ohne Maßnahmen",
+      usual: "ohne Maßnahme",
+      nothingNoted: "Ohne Eintrag",
+      others: () => "weitere Maßnahmen",
+    },
+  },
+  parameters: { visual: { viewport: { width: 1240, height: 660 } } },
+};
 
 /** For a page that keeps to one hue. */
 export const Accent: Story = { args: { colors: "accent" } };
@@ -348,6 +407,309 @@ export const Touch: Story = {
     await step("A press beside the drawing lets go", async () => {
       send(document.body, "pointerdown", { pointerType: "touch" });
       await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+    });
+  },
+};
+
+/** What the page is told: which event is read, by its own key, and null when none is any longer. */
+export const Told: Story = {
+  args: { onActiveChange: fn() },
+  render: function Told({ events, ...args }) {
+    const [all, setAll] = useState(true);
+    const keyed = events.map((event, at) => ({ ...event, key: `e${at}` }));
+    return (
+      <>
+        <button type="button" onClick={() => setAll(false)}>
+          Fernsehen streichen
+        </button>
+        <ImpactStairs
+          {...args}
+          events={all ? keyed : keyed.filter(({ label }) => label !== television)}
+        />
+      </>
+    );
+  },
+  play: async ({ args, canvas, canvasElement, step }) => {
+    const { events } = years.year;
+    const key = keyOf(years.year, television);
+    const told = () =>
+      (args.onActiveChange as unknown as ReturnType<typeof fn>).mock.calls.map(
+        ([active]) => (active as ImpactActive | null)?.key ?? null,
+      );
+    const user = userEvent.setup();
+    const move = (target: Element) =>
+      send(target, "pointermove", { ...at(target), pointerType: "mouse" });
+    const leave = () =>
+      send(plotOf(canvasElement), "pointerout", {
+        pointerType: "mouse",
+        relatedTarget: document.body,
+      });
+
+    await step("The pointer: once for each it comes to, and once when it leaves", async () => {
+      const target = canvasElement.querySelector(chip(key))!;
+      move(target);
+      await waitFor(() => expect(told()).toEqual([`e${key}`]));
+      move(target);
+      leave();
+      await waitFor(() => expect(told()).toEqual([`e${key}`, null]));
+      await expect(args.onActiveChange).toHaveBeenCalledWith(
+        expect.objectContaining({ event: { ...events[key]!, key: `e${key}` } }),
+      );
+    });
+
+    await step("A notch says all that happened on its day", async () => {
+      const notch = [...canvasElement.querySelectorAll("[data-notch]")].find((own) =>
+        own.checkVisibility({ visibilityProperty: true }),
+      )!;
+      move(notch);
+      await waitFor(() =>
+        expect(args.onActiveChange).toHaveBeenLastCalledWith(
+          expect.objectContaining({ key: "e0", events: [{ ...events[0]!, key: "e0" }] }),
+        ),
+      );
+      leave();
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+    });
+
+    await step("The keys, and Escape", async () => {
+      const before = told().length;
+      await user.click(canvas.getByRole("group"));
+      plotOf(canvasElement).focus();
+      await user.keyboard("{ArrowRight}{ArrowRight}{ArrowLeft}{ArrowLeft}{Escape}");
+      const [shop, roasts] = ["shop", "roestungen"].map(
+        (href) => `e${events.findIndex((event) => event.href === `#${href}`)}`,
+      );
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+      // The first arrow back leads to the first one, the second nowhere: nobody is told twice.
+      await expect(told().slice(before)).toEqual([shop, roasts, shop, null]);
+    });
+
+    await step("A finger, until it presses somewhere else", async () => {
+      const target = canvasElement.querySelector(chip(key))!;
+      send(target, "pointerdown", { ...at(target), pointerType: "touch" });
+      send(target, "pointerout", { pointerType: "touch", relatedTarget: document.body });
+      await waitFor(() => expect(told().at(-1)).toBe(`e${key}`));
+      send(document.body, "pointerdown", { pointerType: "touch" });
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+    });
+
+    await step("One that goes while it is read", async () => {
+      const target = canvasElement.querySelector(chip(key))!;
+      move(target);
+      await waitFor(() => expect(told().at(-1)).toBe(`e${key}`));
+      canvas.getByRole("button", { name: "Fernsehen streichen" }).click();
+      await waitFor(() => expect(told().at(-1)).toBeNull());
+    });
+  },
+};
+
+/**
+ * A row of the list, where the drawing has no room for words: a tap reads it until a finger presses
+ * somewhere else, and a scroll that starts on it reads nothing.
+ */
+export const TouchRows: Story = {
+  args: { onActiveChange: fn() },
+  render: (args) => (
+    <div style={{ width: 340 }}>
+      <ImpactStairs {...args} />
+      <p>Daneben</p>
+    </div>
+  ),
+  play: async ({ args, canvas, canvasElement, step }) => {
+    const keys = [television, "Wochenzeitung: Acht Adventskalender mit Kaffee"].map((label) =>
+      keyOf(years.year, label),
+    );
+    const told = () =>
+      (args.onActiveChange as unknown as ReturnType<typeof fn>).mock.calls.map(
+        ([active]) => (active as ImpactActive | null)?.key ?? null,
+      );
+    const [first, second] = [television, "Wochenzeitung"].map((name) =>
+      canvas.getAllByText(new RegExp(name)).at(-1)!.closest("li")!,
+    );
+    const finger = (target: Element, ...types: string[]) => {
+      const how = { ...at(target), pointerType: "touch" };
+      for (const type of types)
+        send(target, type, type === "pointerout" ? { ...how, relatedTarget: document.body } : how);
+    };
+    // All of it at once, as a quick finger is: nothing is drawn in between.
+    const tap = (target: HTMLElement) => {
+      finger(target, "pointerover", "pointerdown", "pointerup", "pointerout");
+      target.click();
+    };
+
+    await step("A tap reads the row, and nothing lets go as the finger lifts", async () => {
+      tap(first!);
+      await waitFor(() => expect(litOf(canvasElement)).toContain(keys[0]));
+      await expect(told()).toEqual([`${keys[0]}`]);
+    });
+
+    await step("A tap on another one goes over to it", async () => {
+      tap(second!);
+      await waitFor(() => expect(told()).toEqual(keys.map(String)));
+    });
+
+    await step("A scroll that starts on a row changes nothing", async () => {
+      finger(first!, "pointerover", "pointerdown", "pointermove", "pointercancel", "pointerout");
+      await new Promise(requestAnimationFrame);
+      await expect(told()).toEqual(keys.map(String));
+    });
+
+    await step("A press beside it lets go, in the figure as well", async () => {
+      tap(canvas.getByText("Daneben"));
+      await waitFor(() => expect(told()).toEqual([...keys.map(String), null]));
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+      tap(first!);
+      await waitFor(() => expect(litOf(canvasElement)).toContain(keys[0]));
+      tap(canvas.getByText(/Ereignissen haben etwas bewegt/));
+      await waitFor(() => expect(told().slice(3)).toEqual([`${keys[0]}`, null]));
+    });
+
+    await step("A mouse that only crosses a row leaves nothing read", async () => {
+      const before = told().length;
+      const mouse = { ...at(first!), pointerType: "mouse" };
+      send(first!, "pointerover", mouse);
+      send(first!, "pointerout", { ...mouse, relatedTarget: document.body });
+      await waitFor(() => expect(told().slice(before)).toEqual([`${keys[0]}`, null]));
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+    });
+  },
+};
+
+/** A stair and a fan share what is read: one of them is read at a time, and the other has it lit. */
+export const Linked: Story = {
+  parameters: { visual: { viewport: { width: 1240, height: 1200 } } },
+  render: function Linked(args) {
+    const [active, setActive] = useState<ImpactActive | null>(null);
+    const shared = { ...args, active: active?.key, onActiveChange: setActive };
+    return (
+      <div className="flex flex-col gap-10">
+        <ImpactStairs {...shared} />
+        <ImpactFan {...shared} summary={null} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement, step }) => {
+    const [stairs, fan] = canvasElement.querySelectorAll<HTMLElement>("figure");
+    const key = keyOf(years.year, television);
+    const other = keyOf(years.year, "Verbrauchermagazin: Testsieger unter zwölf Hofröstereien");
+    const current = (root: HTMLElement) =>
+      new Set(
+        [...root.querySelectorAll<HTMLElement>('[data-event] [aria-current="true"]')].map((own) =>
+          Number(own.closest<HTMLElement>("[data-event]")!.dataset.event),
+        ),
+      );
+    const isLit = async (own: number | null) => {
+      const lit = new Set(own === null ? [] : [own]);
+      await waitFor(() => expect([current(stairs!), current(fan!)]).toEqual([lit, lit]));
+    };
+    const press = (root: HTMLElement, own: number) => {
+      const target = [...root.querySelectorAll(`[data-event="${own}"] [data-mark]`)].find((one) =>
+        one.checkVisibility(),
+      )!;
+      send(target, "pointerdown", { ...at(target), pointerType: "touch" });
+    };
+
+    await step("What a finger reads in one is lit in both, and read in that one", async () => {
+      press(stairs!, key);
+      await isLit(key);
+      await expect(stairs!.querySelector("[data-shown]")).not.toBeNull();
+      await expect(fan!.querySelector("[data-shown]")).toBeNull();
+    });
+
+    await step("Pressed in the other, the first one lets go and blanks nothing", async () => {
+      press(fan!, other);
+      await isLit(other);
+      await expect(stairs!.querySelector("[data-shown]")).toBeNull();
+    });
+
+    await step("The keys in one, then the pointer in the other", async () => {
+      plotOf(stairs!).focus();
+      await userEvent.keyboard("{Home}");
+      await isLit(keyOf(years.year, "Online-Shop mit Versand am selben Tag eröffnet"));
+      const row = [...fan!.querySelectorAll(`[data-event="${other}"] [data-mark]`)].find((one) =>
+        one.checkVisibility(),
+      )!;
+      send(row, "pointermove", { ...at(row), pointerType: "mouse" });
+      await isLit(other);
+      await expect(stairs!.querySelector("[data-shown]")).toBeNull();
+      // The focus leaves the first one: it was done before, and says nothing more.
+      plotOf(stairs!).blur();
+      await isLit(other);
+    });
+  },
+};
+
+/** The steps without words: a line opens them, and each lights its chip while it is pointed at. */
+export const Unnamed: Story = {
+  args: { ...years.fifteen, onActiveChange: fn() },
+  parameters: { visual: { viewport: { width: 1240, height: 660 } } },
+  render: (args) => (
+    <div style={{ width: 1160 }}>
+      <ImpactStairs {...args} />
+    </div>
+  ),
+  play: async ({ args, canvasElement, step }) => {
+    const trigger = canvasElement.querySelector<HTMLElement>('[data-slot="impact-bare-trigger"]')!;
+    const shown = [...canvasElement.querySelectorAll<HTMLElement>("li[data-event]")];
+    const bare = shown.filter(
+      (own) => own.querySelector('[data-slot="impact-words"]')!.getBoundingClientRect().width < 2,
+    );
+    await step("It counts those that have none here", async () => {
+      await expect(bare.length).toBeGreaterThan(0);
+      await expect(trigger).toHaveAccessibleName(
+        expect.stringMatching(
+          new RegExp(`^${bare.length}\\s*weitere Stufen mit zusammen [+−][\\d.]+\\s€$`),
+        ),
+      );
+    });
+    await step("Open, it has a row for each of them, which lights its chip", async () => {
+      await userEvent.click(trigger);
+      const rows = () =>
+        [...canvasElement.querySelectorAll('[data-slot="impact-bare-panel"] li')].filter((own) =>
+          own.checkVisibility(),
+        );
+      await waitFor(() => expect(rows()).toHaveLength(bare.length));
+      const [first] = rows();
+      await userEvent.hover(first!);
+      const key = Number(bare[0]!.dataset.event);
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([key]));
+      await expect(args.onActiveChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ key: `${key}` }),
+      );
+    });
+  },
+};
+
+/** Nothing reaches out over its end, open or not: a phone's page would scroll sideways with it. */
+export const KeepsToItsWidth: Story = {
+  render: (args) => (
+    <>
+      {[320, 390, 600, 900].map((width) => (
+        <div key={width} style={{ width }}>
+          <ImpactStairs {...args} {...years.fifteen} label={`${width}`} />
+        </div>
+      ))}
+    </>
+  ),
+  play: async ({ canvas, step }) => {
+    const figures = canvas.getAllByRole("figure");
+    const reach = () =>
+      figures.map((figure) => {
+        const { right } = figure.getBoundingClientRect();
+        const parts = [
+          ...figure.querySelectorAll('[data-slot$="-trigger"], [data-slot$="-panel"], li, p'),
+        ].filter((own) => own.checkVisibility() && !own.classList.contains("sr-only"));
+        return Math.max(...parts.map((own) => own.getBoundingClientRect().right - right)) <= 0.5;
+      });
+    await step("Closed", () => expect(reach()).toEqual(figures.map(() => true)));
+    await step("Open", async () => {
+      for (const figure of figures)
+        for (const trigger of figure.querySelectorAll<HTMLElement>('[data-slot$="-trigger"]'))
+          if (trigger.checkVisibility()) trigger.click();
+      await waitFor(() =>
+        expect(canvas.getAllByRole("button", { expanded: true }).length).toBeGreaterThan(3),
+      );
+      await expect(reach()).toEqual(figures.map(() => true));
     });
   },
 };

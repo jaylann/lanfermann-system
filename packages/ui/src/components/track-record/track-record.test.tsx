@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
-import { donations, drives, luck, offers, unsettled } from "./story-data";
+import { donations, drives, luck, offers, summed, unsettled } from "./story-data";
 import { TrackRecord, type TrackRecordProps } from "./track-record";
 
 const blood = { data: drives, chance: luck, unit: donations, label: "Aktionen nach Art" };
@@ -58,6 +58,63 @@ describe("the table behind a track record", () => {
     expect(table(html)[1]).toBe("Termin in der Berufsschule: Gehalten 11 von 13");
     expect(html).toContain("+262 Spenden</td><td>hielt");
     expect(html).toContain("kann Zufall sein");
+  });
+});
+
+describe("the sum of a kind", () => {
+  const plain = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+
+  it("stands under its count, written as its tries are, with a head of its own", () => {
+    const html = draw({ data: summed });
+    expect(plain(html)).toContain("Gewirkt|Zusammen|");
+    expect(plain(html)).toContain("|11|von 13|+492 Spenden|");
+    expect(table(html)[1]).toBe(
+      "Termin in der Berufsschule: Gewirkt 11 von 13. Zusammen +492 Spenden",
+    );
+    // Without one there is neither.
+    expect(draw()).not.toContain("Zusammen");
+  });
+
+  it("is left out where nobody knows it, and is not a nought", () => {
+    const [school, ...others] = drives;
+    const html = draw({
+      data: [
+        { ...school!, sum: null },
+        { ...others[0]!, sum: 0 },
+      ],
+    });
+    expect(html.match(/data-slot="track-record-sum"/g)).toHaveLength(1);
+    expect(html).toContain("±0 Spenden");
+    expect(draw({ data: [{ ...school!, sum: null }] })).not.toContain("Zusammen");
+  });
+
+  it("is hidden with the amounts, and has the caller's words", () => {
+    const html = draw({ data: summed, masked: true });
+    expect(html).not.toContain("492");
+    expect(html).toContain("Zusammen Ausgeblendet");
+    expect(draw({ data: summed, words: { sum: "In Summe" } })).toContain(". In Summe +492");
+  });
+
+  it("keeps the page's word where the caller's is undefined", () => {
+    const none = { sum: undefined, usual: undefined, outcomes: { worked: undefined } };
+    expect(draw({ data: summed, words: none })).toBe(draw({ data: summed }));
+  });
+});
+
+describe("what is no kind of its own", () => {
+  it("stands last, and not among those without a verdict where it has one", () => {
+    const html = draw({ data: summed });
+    expect(
+      table(html)
+        .filter((row) => !row.includes(" | "))
+        .at(-1),
+    ).toMatch(/^Alles andere: Gewirkt 3 von 5\./);
+    // Its group follows theirs, and none is headed twice.
+    expect(html.match(/<ul/g)).toHaveLength(3);
+    expect(html.slice(0, html.indexOf("<table>")).match(/Noch kein Urteil/g)).toHaveLength(1);
+    // Without them it ends the others.
+    const sure = summed.filter(({ tries }) => tries.length > 3);
+    expect(draw({ data: sure }).match(/<ul/g)).toHaveLength(1);
   });
 });
 

@@ -41,8 +41,13 @@ export const LABEL = {
   seat: 4,
   /** A step this high carries a chip on its line; a lower one would be gone under it. */
   carries: 40,
-  /** How far one may reach over the plot. */
+  /**
+   * How far one may reach over the plot; and how much further where a fall begins on the highest level
+   * there is, whose words have their place over it. The plot then leaves that room, as it does under a
+   * rise from the lowest level (`StairRoom`).
+   */
   head: 20,
+  more: 28,
   /**
    * How far one hangs off its own place before its line says more than its step does, and how far at
    * most: less among many, where one that hangs low seems to be the largest.
@@ -98,7 +103,8 @@ type LabelRoom = {
   /** The narrowest and the widest the plot is where these places hold. */
   width: number;
   widest: number;
-  /** The lowest anything may reach, and the furthest a chip hangs off its own place. */
+  /** The highest and the lowest anything may reach, and the furthest a chip hangs off its own place. */
+  ceiling: number;
   floor: number;
   most: number;
   /** How high the line of the usual lies; the notches on it stand over it where the stair hangs. */
@@ -223,7 +229,7 @@ function placesOf(
   stair: Stair,
   lap = 0,
 ): Place[] {
-  const { width, widest, floor, most, taken } = room;
+  const { width, widest, ceiling, floor, most, taken } = room;
   const [middle, start] = [item.x * width, item.start * width];
   const { left, right, bottom: half } = boxesOf(item, { y: 0, side }, width).box;
   // Words may reach past its end, over the column beside it, but not out of the figure.
@@ -266,7 +272,7 @@ function placesOf(
   const seat = seatOf(item, room);
   // On the other side of the stair it hangs off the end of its step.
   const across = item.foot + (rises(item) ? -chip : chip);
-  const [highest, lowest] = [half - LABEL.head, floor - half];
+  const [highest, lowest] = [ceiling + half, floor - half];
   /** Whether the stair goes on right beside its line, up from its step or down. */
   const sides = [stair(middle + 1, middle + 6)];
   if (start > middle - 6) sides.push(stair(middle - 6, start - HAIR));
@@ -499,14 +505,65 @@ export type StairPlaces = {
   before: readonly number[];
 };
 
+/** What the plot leaves free over it and under it in every tier, in px, beside what it always does. */
+export type StairRoom = { over: readonly number[]; under: readonly number[] };
+
+/** Where the words of a chip end, over it and under it, in px. */
+const reachOf = (labels: readonly StairLabel[]) => {
+  const ys = labels.filter(({ side }) => side !== null).map(({ y }) => y);
+  const half = LABEL.tall / 2;
+  return { high: Math.min(...ys) - half, low: Math.max(...ys) + half };
+};
+
 /**
- * Every event's places for every tier, in the order of `items`, which is that of the days. Their
- * levels are shares of the plot, as is `level`, how high the line of the usual lies.
+ * The labels of a plot with words, and how much more room they take over it or under it than it has. A
+ * fall from the highest level has its words over that, and a rise from the lowest under it: there the
+ * plot ends. It gets more room only where one of them would be without words, and they have a place
+ * then.
+ */
+function withRoom(items: readonly LabelItem[], room: LabelRoom) {
+  const labels = layLabels(items, room, true);
+  const hasWords = (some: readonly StairLabel[], { key }: LabelItem) =>
+    some.some((label) => label.key === key && label.side !== null);
+  const [over, under] = [
+    (y: number) => y - LABEL.tall / 2 < room.ceiling,
+    (y: number) => y + LABEL.tall / 2 > room.floor,
+  ];
+  const cut = items.filter((item) => !hasWords(labels, item));
+  const high = cut.filter((item) => over(seatOf(item, room)));
+  const low = cut.filter((item) => under(seatOf(item, room)));
+  if (high.length + low.length > 0) {
+    const more = layLabels(
+      items,
+      {
+        ...room,
+        ceiling: room.ceiling - (high.length > 0 ? LABEL.more : 0),
+        floor: room.floor + (low.length > 0 ? LABEL.more : 0),
+      },
+      true,
+    );
+    const words = (some: readonly StairLabel[]) => some.filter(({ side }) => side !== null).length;
+    if (words(more) >= words(labels) && [...high, ...low].some((item) => hasWords(more, item))) {
+      const reach = reachOf(more);
+      return {
+        labels: more,
+        over: Math.max(0, room.ceiling - reach.high),
+        under: Math.max(0, reach.low - room.floor),
+      };
+    }
+  }
+  return { labels, over: 0, under: 0 };
+}
+
+/**
+ * Every event's places for every tier, in the order of `items`, which is that of the days, and the room
+ * they take beside the plot. Their levels are shares of the plot, as is `level`, how high the line of
+ * the usual lies.
  */
 export function layTiers(
   items: readonly (LabelItem & { amount: number })[],
   level: number,
-): StairPlaces[] {
+): { places: StairPlaces[]; room: StairRoom } {
   const largest = items.toSorted(
     (a, b) => Math.abs(b.amount) - Math.abs(a.amount) || a.key - b.key,
   );
@@ -520,26 +577,30 @@ export function layTiers(
     const usual = level * height;
     const end = sumTop((items.at(-1)?.foot ?? level) * height, usual);
     const beside = { left: width + 12, right: width + PLOT.side };
-    const labels = layLabels(
-      largest.map((item) => ({ ...item, foot: item.foot * height, found: item.found * height })),
-      {
-        ...{ width, widest: (STAIR_TIERS[tier + 1] ?? WIDEST) - less },
-        most: LABEL.most[items.length > MOST ? "many" : "few"],
-        ...{ floor: height + (dips ? PLOT.deep : -4), level: usual, hangs: level < 0.5 },
-        taken: named
-          ? [
-              // „wie üblich“, at the end of its line.
-              { ...beside, top: usual - 8, bottom: usual + 8 },
-              // The sum of all: there is none of one alone.
-              ...(items.length > 1 ? [{ ...beside, top: end - 20, bottom: end + 60 }] : []),
-            ]
-          : [],
-      },
-      named,
-    );
-    return { height, labels: new Map(labels.map((label) => [label.key, label])) };
+    const room: LabelRoom = {
+      ...{ width, widest: (STAIR_TIERS[tier + 1] ?? WIDEST) - less },
+      most: LABEL.most[items.length > MOST ? "many" : "few"],
+      ...{ ceiling: -LABEL.head, floor: height + (dips ? PLOT.deep : -4) },
+      ...{ level: usual, hangs: level < 0.5 },
+      taken: named
+        ? [
+            // „wie üblich“, at the end of its line.
+            { ...beside, top: usual - 8, bottom: usual + 8 },
+            // The sum of all: there is none of one alone.
+            ...(items.length > 1 ? [{ ...beside, top: end - 20, bottom: end + 60 }] : []),
+          ]
+        : [],
+    };
+    const drawn = largest.map((item) => ({
+      ...item,
+      ...{ foot: item.foot * height, found: item.found * height },
+    }));
+    const { labels, over, under } = named
+      ? withRoom(drawn, room)
+      : { labels: layLabels(drawn, room, false), over: 0, under: 0 };
+    return { height, over, under, labels: new Map(labels.map((label) => [label.key, label])) };
   });
-  return items.map(({ key, foot }) => {
+  const places = items.map(({ key, foot }) => {
     const own = tiers.map(({ labels }) => labels.get(key));
     const where = (is: (label: StairLabel | undefined) => boolean) =>
       own.flatMap((label, tier) => (is(label) ? tier : []));
@@ -550,6 +611,11 @@ export function layTiers(
       before: where((label) => label?.side === "before"),
     };
   });
+  const px = (value: number) => Math.ceil(value);
+  return {
+    places,
+    room: { over: tiers.map(({ over }) => px(over)), under: tiers.map(({ under }) => px(under)) },
+  };
 }
 
 /** The room a plot without words leaves at its end, in px, where a chip would reach out over it. */

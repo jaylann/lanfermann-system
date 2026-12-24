@@ -14,6 +14,7 @@ import {
   PLOT,
   STAIR_TIERS,
   type StairPlaces,
+  type StairRoom,
   sumTop,
   wideHeight,
 } from "./stairs-labels";
@@ -39,7 +40,7 @@ const meet = (a: Box, b: Box) =>
 /** Every label of a tier in a figure `width` px wide, with its boxes, and the stair in px. */
 function drawn(
   { items, level }: Stair,
-  places: readonly StairPlaces[],
+  { places, room }: { places: readonly StairPlaces[]; room: StairRoom },
   tier: number,
   width: number,
 ) {
@@ -73,13 +74,20 @@ function drawn(
     const last = steps.findLast(({ start }) => start < share);
     return last ? curveAt(last, share) : level * height;
   };
-  return { labels, plot, height, usual: level * height, end: steps.at(-1)!.foot, heightAt };
+  return {
+    ...{ labels, plot, height, usual: level * height, end: steps.at(-1)!.foot, heightAt },
+    /** The highest and the lowest words may reach. */
+    ...{ high: -LABEL.head - room.over[tier]!, low: height + PLOT.deep + room.under[tier]! },
+  };
 }
 
 type Drawn = ReturnType<typeof drawn>;
 
 /** What is wrong with the labels of a stair, in words: nothing, for one that can be read. */
-function faultsOf({ labels, plot, usual, height, end, heightAt }: Drawn, tier: number): string[] {
+function faultsOf(
+  { labels, plot, usual, height, end, heightAt, high, low }: Drawn,
+  tier: number,
+): string[] {
   const faults: string[] = [];
   const width = plot + (tier >= NAMED ? PLOT.side : LABEL.chip / 2);
   const hangs = usual < height / 2;
@@ -97,6 +105,7 @@ function faultsOf({ labels, plot, usual, height, end, heightAt }: Drawn, tier: n
   labels.forEach(({ key, box, tie, words, side }, at) => {
     if (words) {
       if (words.left < 0 || words.right > width) faults.push(`${key} is cut`);
+      if (words.top < high || words.bottom > low) faults.push(`${key} leaves the room of the plot`);
       if (meet(words, line)) faults.push(`${key} lies on the line of the usual`);
       for (const [name, other] of beside)
         if (meet(words, other)) faults.push(`${key} lies on ${name}`);
@@ -153,10 +162,10 @@ describe("the labels of a stair", () => {
 
   /** The faults of a stair at both ends of every tier. */
   const faults = (stair: Stair) => {
-    const places = layTiers(stair.items, stair.level);
+    const laid = layTiers(stair.items, stair.level);
     return STAIR_TIERS.flatMap((least, tier) =>
       [Math.max(280, least), (STAIR_TIERS[tier + 1] ?? 1900) - 1].flatMap((width) =>
-        faultsOf(drawn(stair, places, tier, width), tier).map((fault) => `${width}px: ${fault}`),
+        faultsOf(drawn(stair, laid, tier, width), tier).map((fault) => `${width}px: ${fault}`),
       ),
     );
   };
@@ -196,7 +205,7 @@ describe("the labels of a stair", () => {
       ],
     ]) {
       const { items, level } = stairOf(yearWith(days, parts));
-      for (const { named, lost } of layTiers(items, level)) {
+      for (const { named, lost } of layTiers(items, level).places) {
         expect(lost).toEqual([]);
         expect(named).toEqual(STAIR_TIERS.slice(NAMED).map((_, tier) => tier + NAMED));
       }
@@ -205,7 +214,7 @@ describe("the labels of a stair", () => {
 
   it("give words to what brought more before what brought less, among many", () => {
     const { items, level } = stairOf(years.many);
-    const places = layTiers(items, level);
+    const { places } = layTiers(items, level);
     const largest = items
       .map(({ amount }, at) => ({ amount, named: places[at]!.named }))
       .toSorted((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
@@ -220,13 +229,13 @@ describe("the labels of a stair", () => {
 
   it("take the chip of none, among many, from the tier on that has room for all", () => {
     const { items, level } = stairOf(years.many);
-    const all = layTiers(items, level).flatMap(({ lost }) => lost);
+    const all = layTiers(items, level).places.flatMap(({ lost }) => lost);
     expect(Math.max(...all)).toBeLessThan(STAIR_TIERS.indexOf(940));
   });
 
   it("name what went the other way in a year of many", () => {
     const { items, level } = stairOf(years.many);
-    const places = layTiers(items, level);
+    const { places } = layTiers(items, level);
     const loss = places[items.findIndex(({ amount }) => amount < 0)]!;
     expect(loss.named).toContain(STAIR_TIERS.indexOf(860));
     expect(loss.named).toContain(STAIR_TIERS.indexOf(940));
@@ -234,7 +243,7 @@ describe("the labels of a stair", () => {
 
   it("leave the crowd of a phone without chips, but for the largest", () => {
     const { items, level } = stairOf(years.many);
-    const places = layTiers(items, level);
+    const { places } = layTiers(items, level);
     const shown = places.filter(({ lost }) => !lost.includes(1));
     expect(shown.length).toBeGreaterThan(4);
     expect(shown.length).toBeLessThan(10);
@@ -246,7 +255,7 @@ describe("the labels of a stair", () => {
     const [test, television] = [633, 781].map((amount) =>
       items.findIndex((item) => Math.round(item.amount) === amount),
     );
-    const places = layTiers(items, level);
+    const { places } = layTiers(items, level);
     const y = (at: number | undefined) => places[at!]!.ys[tier]! / PLOT.narrow;
     // The first of the two that touch hangs under its step, the second stands over its own.
     expect(y(test)).toBeGreaterThan(items[test!]!.foot);
@@ -255,12 +264,59 @@ describe("the labels of a stair", () => {
 
   it("names all seven of a year in a card, and none on a phone", () => {
     const { items, level } = stairOf(years.year);
-    const places = layTiers(items, level);
+    const { places } = layTiers(items, level);
     const named = (tier: number) => places.filter((own) => own.named.includes(tier)).length;
     expect(named(STAIR_TIERS.indexOf(1040))).toBe(7);
     expect(named(1)).toBe(0);
     // Nor does a chip go missing there.
     expect(places.every(({ lost }) => !lost.includes(1))).toBe(true);
+  });
+
+  /** A year that ends high, and one more thing after that. */
+  const topped = (last: { day: number; days: number; amount: number }, way = 1) =>
+    stairOf(
+      yearWith(
+        365,
+        [
+          { day: 30, days: 14, amount: 900 },
+          { day: 90, days: 10, amount: 400 },
+          { day: 160, days: 8, amount: 500 },
+          { day: 310, days: 12, amount: 1700 },
+          last,
+        ].map((part) => ({ ...part, amount: part.amount * way })),
+      ),
+      150,
+    );
+
+  it("give words to a fall right after the highest step, at every width", () => {
+    for (const last of [
+      { day: 335, days: 6, amount: -240 },
+      { day: 326, days: 1, amount: -700 },
+      { day: 350, days: 14, amount: -300 },
+    ]) {
+      const stair = topped(last);
+      const { places, room } = layTiers(stair.items, stair.level);
+      expect(places.at(-1)!.named).toEqual(STAIR_TIERS.slice(NAMED).map((_, at) => at + NAMED));
+      expect(faults(stair)).toEqual([]);
+      expect(Math.max(...room.over)).toBeGreaterThan(0);
+      expect(Math.max(...room.under)).toBe(0);
+    }
+  });
+
+  it("give words to a rise right after the lowest step, at every width", () => {
+    const stair = topped({ day: 335, days: 6, amount: -240 }, -1);
+    const { places, room } = layTiers(stair.items, stair.level);
+    expect(places.at(-1)!.named).toEqual(STAIR_TIERS.slice(NAMED).map((_, at) => at + NAMED));
+    expect(faults(stair)).toEqual([]);
+    expect(Math.max(...room.under)).toBeGreaterThan(0);
+  });
+
+  it("take no more room than there always is where every step has its words", () => {
+    for (const year of [years.year, years.falls, years.one]) {
+      const { items, level } = stairOf(year, 150);
+      const { over, under } = layTiers(items, level).room;
+      expect([...over, ...under].every((px) => px === 0)).toBe(true);
+    }
   });
 
   it("are laid out in a moment, also for a crowd", () => {
