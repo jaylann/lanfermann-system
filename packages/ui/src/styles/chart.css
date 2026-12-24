@@ -686,7 +686,9 @@
    * has its dates over the list.
    */
   &[data-stretched] {
-    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"],
+    /* A row of the caller's own (`TimeSeriesChartRow`) comes after the last chart, wherever that is. */
+    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart-row"] {
       order: 3;
     }
     & > .chart-group-foot {
@@ -703,6 +705,9 @@
       margin-top: 16px;
     }
     &:not(:has(> [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"])) {
+      & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart-row"] {
+        order: 0;
+      }
       & > .chart-group-foot {
         order: 1;
       }

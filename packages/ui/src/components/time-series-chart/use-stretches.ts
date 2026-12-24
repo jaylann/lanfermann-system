@@ -1,7 +1,7 @@
 import { type FocusEvent, type PointerEvent, useCallback, useMemo, useState } from "react";
 
 import { overAYear } from "@/internal/chart/frame";
-import type { GroupStretch, GroupStretches, GroupTime } from "@/internal/chart/group";
+import type { EarlyTime, GroupStretch, GroupStretches } from "@/internal/chart/group";
 import {
   type ChartStretch,
   daysOf,
@@ -11,7 +11,7 @@ import {
 } from "@/internal/chart/stretches";
 import { chartClock, pointLabel } from "@/internal/chart/time";
 
-import type { ChartReading } from "./group-table";
+import type { LaneReading } from "./early-lanes";
 import type { ListedStretch } from "./stretch-list";
 
 /** The same days are the same stretch, wherever it stands in a list that has changed. */
@@ -36,6 +36,7 @@ export function useStretches({
   onStretchChange,
   time,
   charts,
+  allRead,
   reading,
   readingX,
   zone,
@@ -47,8 +48,11 @@ export function useStretches({
   stretch: number | null | undefined;
   defaultStretch: number | undefined;
   onStretchChange: ((index: number | null) => void) | undefined;
-  time: GroupTime | undefined;
-  charts: readonly ChartReading[];
+  /** The moments of the charts, or those that are seen before they have joined. */
+  time: EarlyTime | undefined;
+  charts: readonly LaneReading[];
+  /** They are all there are: none is still to come. */
+  allRead: boolean;
   /** The moment being read. */
   reading: number | null;
   /** Where the pointer reads it across the plot, as a share: two stretches may share its moment. */
@@ -119,7 +123,10 @@ export function useStretches({
     if (!time) return written.map(({ own, index, days }) => ({ own, index, days }));
     const daysOf = new Map(written.map(({ index, days }) => [index, days]));
     return placed.map(({ index, own, from, to }) => {
-      const each = parts.map((chart) => ({ chart, beyond: chart.beyond(from, to) }));
+      const each = parts.map((chart) => ({ chart, beyond: chart.beyond({ index, from, to }) }));
+      const had = each.flatMap(({ chart, beyond }) =>
+        beyond ? [{ id: chart.id, name: chart.label, beyond }] : [],
+      );
       return {
         index,
         own,
@@ -128,15 +135,17 @@ export function useStretches({
         counting: parts.some(
           ({ counting }) => counting !== undefined && time.times[to]! >= counting,
         ),
-        parts: each
-          .flatMap(({ chart, beyond }) =>
-            beyond ? [{ id: chart.id, name: chart.label, beyond }] : [],
-          )
-          .toSorted((a, b) => Math.abs(b.beyond.amount) - Math.abs(a.beyond.amount)),
+        // That none of them had anything is not said while one is still to come.
+        parts:
+          had.length > 0 || allRead
+            ? had.toSorted((a, b) => Math.abs(b.beyond.amount) - Math.abs(a.beyond.amount))
+            : undefined,
       };
     });
-  }, [written, placed, parts, time]);
+  }, [written, placed, parts, time, allRead]);
 
+  // A stretch is pressed, and where it lies is not known before the charts have named their days.
+  const unplaced = pressed !== null && lit === null && stretches?.[pressed] !== undefined;
   const told = listed.find(({ index }) => index === lit?.index)?.parts;
   const context = useMemo((): GroupStretches | undefined => {
     if (!stretches) return undefined;
@@ -152,8 +161,9 @@ export function useStretches({
         : null,
       // A share beside a sum would give away the whole that is hidden.
       totalSum: whole && !whole.masked ? whole.sum : null,
+      waits: allRead ? undefined : lit ? "sum" : unplaced ? "all" : undefined,
     };
-  }, [stretches, placed, lit, told, charts]);
+  }, [stretches, placed, lit, told, charts, allRead, unplaced]);
 
   const press = useCallback(
     (index: number) => {

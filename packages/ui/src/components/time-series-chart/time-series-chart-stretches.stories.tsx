@@ -1,3 +1,4 @@
+import { Mail01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
@@ -7,6 +8,7 @@ import { expect, fn, waitFor, within } from "storybook/test";
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { Icon } from "@/components/icon/icon";
 import { MaskProvider } from "@/components/masked/mask-context";
 
 import {
@@ -25,6 +27,7 @@ import {
   type TimeSeriesChartGroupProps,
   type TimeSeriesChartStretch,
 } from "./time-series-chart-group";
+import { TimeSeriesChartRow, TimeSeriesChartRowItem } from "./time-series-chart-row";
 
 const GROUP = '[data-slot="time-series-chart-group-plot"]';
 const CHIP = '[data-slot="time-series-chart-stretch"]';
@@ -49,27 +52,45 @@ const orders = [
 function Lanes({
   of = ways,
   counting = false,
+  total = true,
+  given = {},
+  children,
   ...props
-}: Partial<TimeSeriesChartGroupProps> & { of?: readonly OrderWay[]; counting?: boolean }) {
+}: Partial<TimeSeriesChartGroupProps> & {
+  of?: readonly OrderWay[];
+  counting?: boolean;
+  total?: true | "own";
+  /** What the shop counted for each stretch itself, by the way. */
+  given?: Readonly<Record<string, readonly (number | null | undefined)[]>>;
+}) {
   const each = { x: "woche", series: orders, incomplete: counting } as const;
   return (
     <TimeSeriesChartGroup label="Bestellungen nach Weg" stretches={happened} {...props}>
       {of.length > 1 && (
-        <TimeSeriesChart total label="Alle Wege" data={allOf(of).weeks} {...each} />
+        <TimeSeriesChart
+          total={total}
+          label="Alle Wege"
+          data={allOf(of).weeks}
+          beyond={given["Alle Wege"]}
+          {...each}
+        />
       )}
       {of.map(({ name, weeks }) => (
-        <TimeSeriesChart key={name} label={name} data={weeks} {...each} />
+        <TimeSeriesChart key={name} label={name} data={weeks} beyond={given[name]} {...each} />
       ))}
+      {children}
     </TimeSeriesChartGroup>
   );
 }
 
 function Orders({
   title = "Bestellungen nach Weg",
+  from = "3. Nov. 2025",
   until = "27. Sept. 2026",
   children,
 }: {
   title?: string;
+  from?: string;
   until?: string;
   children: ReactNode;
 }) {
@@ -79,7 +100,9 @@ function Orders({
         <Heading level={2} size="label">
           {title}
         </Heading>
-        <span className="text-sm text-fg-muted">Pro Woche, 3. Nov. 2025 bis {until}</span>
+        <span className="text-sm text-fg-muted">
+          Pro Woche, {from} bis {until}
+        </span>
       </CardBar>
       <div className="px-5 py-5">{children}</div>
     </Card>
@@ -224,6 +247,102 @@ export const Hidden: Story = {
         <Lanes defaultStretch={2} />
       </Orders>
     </MaskProvider>
+  ),
+};
+
+/** From the ninth week on: the first stretch began before the first point. */
+const later = ways.map(({ name, weeks }) => ({ name, weeks: weeks.slice(8) }));
+/** The figures of the whole first stretch, which its points on the plot only end. */
+const sinceDecember = {
+  // The two ways that did as ever had 18 more between them, which no lane says of its own.
+  "Alle Wege": [171],
+  Suche: [195],
+  Partnerläden: [null],
+  Newsletter: [null],
+  Empfehlungen: [-42],
+};
+
+/**
+ * The whole says what its own line had beyond its usual (`total="own"`), for a page that names that
+ * figure elsewhere as well. The first stretch began before the first week shown: its figures are the
+ * caller's (`beyond`), since the points would add up the end of it only.
+ */
+export const OwnFigures: Story = {
+  name: "Own figures",
+  render: () => (
+    <Orders from="29. Dez. 2025">
+      <Lanes of={later} total="own" given={sinceDecember} defaultStretch={0} />
+    </Orders>
+  ),
+};
+
+const letters = [
+  ["2025-12-02", "Winterpreise"],
+  ["2026-01-22", "Ketten einstellen"],
+  ["2026-03-04", "Frühjahrsputz"],
+  ["2026-04-22", "Neue Ritzel"],
+  ["2026-06-03", "Abholung im Laden"],
+  ["2026-07-15", "Reifen im Sommer"],
+  ["2026-09-02", "Lichter für den Herbst"],
+] as const;
+
+function Letters() {
+  return (
+    <TimeSeriesChartRow label="Rundbriefe">
+      {letters.map(([day, title]) => (
+        <TimeSeriesChartRowItem key={day} at={day}>
+          <a
+            href={`#rundbrief-${day}`}
+            aria-label={`Rundbrief „${title}“`}
+            className="touch-target relative grid size-6 place-items-center rounded-full text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <Icon icon={Mail01Icon} size={16} />
+          </a>
+        </TimeSeriesChartRowItem>
+      ))}
+    </TimeSeriesChartRow>
+  );
+}
+
+/** A row of the caller's own under the lanes: each sign stands on the week its day is in. */
+export const RowOfYourOwn: Story = {
+  name: "Row of your own",
+  parameters: { visual: { viewport: { width: 1240, height: 1020 } } },
+  render: () => (
+    <Orders>
+      <Lanes defaultStretch={2}>
+        <Letters />
+      </Lanes>
+    </Orders>
+  ),
+};
+
+/** Narrow, its name stands over it as those of the lanes do, and it comes after the last one. */
+export const RowOnAPhone: Story = {
+  name: "Row on a phone",
+  parameters: { visual: { viewport: { width: 390, height: 1620 } } },
+  render: () => (
+    <Orders>
+      <Lanes>
+        <Letters />
+      </Lanes>
+    </Orders>
+  ),
+};
+
+const tooEarly = ways.map(({ name, weeks }) => ({
+  name,
+  weeks: weeks.map((one) => ({ ...one, ueblich: null, auffaellig: false })),
+}));
+
+/** Nobody knows yet what is usual: narrow, the list follows the dates, without an empty line. */
+export const WithoutUsualOnAPhone: Story = {
+  name: "Without a usual on a phone",
+  parameters: { visual: { viewport: { width: 390, height: 1500 } } },
+  render: () => (
+    <Orders>
+      <Lanes of={tooEarly} />
+    </Orders>
   ),
 };
 
@@ -755,9 +874,127 @@ export const OtherData: Story = {
   },
 };
 
+/** The whole's own figure, and the caller's for a stretch that is not whole on the plot. */
+export const FiguresOfItsOwn: Story = {
+  name: "Figures of its own",
+  render: () => (
+    <Orders from="29. Dez. 2025">
+      <Lanes of={later} total="own" given={sinceDecember} />
+    </Orders>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const row = (index: number) => rowsOf(canvasElement)[index]!;
+    await step("The whole says its own, the others what the caller counted", async () => {
+      over(row(0));
+      await waitFor(() =>
+        expect(saidOf(canvasElement)).toEqual(["+171", "+195", "wie sonst", "wie sonst", "−42"]),
+      );
+      await expect(row(0)).toHaveTextContent("Suche +195");
+      await expect(row(0)).toHaveTextContent("Empfehlungen −42");
+      await expect(row(0)).not.toHaveTextContent("Partnerläden");
+    });
+    await step("A stretch the caller says nothing of is added up from its points", async () => {
+      over(row(4));
+      const [, ...own] = MAY;
+      await waitFor(() => expect(saidOf(canvasElement).slice(1)).toEqual(own));
+      // The parts had 648 less together; the whole in the weeks it stood out itself had another figure.
+      await expect(saidOf(canvasElement)[0]).toMatch(/^−\d+$/);
+      await expect(saidOf(canvasElement)[0]).not.toBe(MAY[0]);
+      away(canvasElement);
+    });
+  },
+};
+
+/** Without a key there is no line for the day either: the sheet over the plot names it. */
+export const TouchWithoutUsual: Story = {
+  name: "Touch without a usual",
+  parameters: { visual: { viewport: { width: 390, height: 1500 } } },
+  render: () => (
+    <div className="w-[358px]">
+      <Orders>
+        <Lanes of={tooEarly} />
+      </Orders>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(chipsOf(canvasElement).length).toBeGreaterThan(0));
+    await expect(canvasElement.querySelector(".chart-group-key")).toBeNull();
+    const height = () => canvasElement.querySelector(GROUP)!.getBoundingClientRect().height;
+    const before = height();
+    const sheet = () =>
+      canvasElement.querySelector('[data-shown] [data-slot="chart-readout"]')?.textContent;
+    pointAt(canvasElement, 18, { type: "pointerdown", by: "touch" });
+    await waitFor(() => expect(sheet()).toContain("Woche ab 9. März"));
+    await expect(height()).toBe(before);
+    pointAt(canvasElement, 18, { type: "pointerup", by: "touch" });
+    await waitFor(() => expect(sheet()).toBeUndefined());
+  },
+};
+
+/** The row is as wide as the plots, a sign stands on its week, and pointing at one reads that week. */
+export const RowInUse: Story = {
+  name: "Row in use",
+  render: () => (
+    <div className="grid justify-items-start gap-6">
+      {["w-full", "w-[358px]"].map((width) => (
+        <div key={width} data-host className={width}>
+          <Orders>
+            <Lanes>
+              <Letters />
+            </Lanes>
+          </Orders>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const host of canvasElement.querySelectorAll<HTMLElement>("[data-host]")) {
+      await waitFor(() => expect(saidOf(host)).toEqual(REST));
+      const plots = slot(host, "time-series-chart-plot").map((plot) =>
+        plot.getBoundingClientRect(),
+      );
+      const [row] = slot(host, "time-series-chart-row");
+      const box = row!.lastElementChild!.getBoundingClientRect();
+      await expect(box.left).toBeCloseTo(plots[0]!.left, 0);
+      await expect(box.width).toBeCloseTo(plots[0]!.width, 0);
+      await expect(box.top).toBeGreaterThan(plots.at(-1)!.bottom);
+      const signs = slot(host, "time-series-chart-row-item");
+      await expect(signs).toHaveLength(letters.length);
+      // The 4th of March is in the week of the 2nd, the eighteenth of 47.
+      const sign = signs[2]!.getBoundingClientRect();
+      const middle = (sign.left + sign.right) / 2;
+      await expect(middle).toBeCloseTo(box.left + (17.5 / 47) * box.width, 0);
+      signs[2]!.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          clientX: middle,
+          clientY: sign.top + 4,
+        }),
+      );
+      await waitFor(() => expect(outlined(host)).toEqual([2, 2, 2, 2, 2]));
+      away(host);
+      const card = host.querySelector('[data-slot="card"]')!;
+      await expect(card.scrollWidth).toBe(card.clientWidth);
+    }
+  },
+};
+
+const many = (
+  <Lanes
+    key="many"
+    of={manyWays}
+    defaultStretch={2}
+    given={{ "Alle Wege": [undefined, undefined, 1200] }}
+  >
+    <Letters />
+  </Lanes>
+);
+
 /**
- * From a server the lanes stand where they stay, wide and narrow: only the lines and the figures come
- * to them.
+ * From a server the lanes stand where they stay, wide and narrow, and say the figures they will say:
+ * only the lines and the chips come to them.
  */
 export const FromTheServer: Story = {
   name: "From the server",
@@ -765,32 +1002,35 @@ export const FromTheServer: Story = {
     <div className="grid justify-items-start gap-6">
       <div data-host className="w-full" />
       <div data-host className="w-[640px]" />
+      <div data-host className="w-[358px]" />
     </div>
   ),
   play: async ({ canvasElement }) => {
-    for (const host of canvasElement.querySelectorAll<HTMLElement>("[data-host]")) {
-      const page = (
-        <Orders>
-          <Lanes />
-        </Orders>
-      );
-      host.innerHTML = renderToString(page);
-      const boxes = () =>
-        [...slot(host, "time-series-chart-plot"), ...rowsOf(host), ...slot(host, "card")].map(
-          (element) => {
-            const { left, top, width, height } = element.getBoundingClientRect();
-            return [left, top, width, height].map(Math.round);
-          },
-        );
-      const before = boxes();
-      await expect(before).toHaveLength(13);
-      const failed = fn();
-      const root: Root = hydrateRoot(host, page, { onRecoverableError: failed });
-      await waitFor(() => expect(saidOf(host)).toEqual(REST));
-      await expect(boxes()).toEqual(before);
-      await expect(failed).not.toHaveBeenCalled();
-      root.unmount();
-      host.innerHTML = "";
-    }
+    // With a stretch from the start, and with rows whose ways take more than one line.
+    for (const host of canvasElement.querySelectorAll<HTMLElement>("[data-host]"))
+      for (const lanes of [<Lanes key="rest" />, <Lanes key="march" stretch={2} />, many]) {
+        const page = <Orders>{lanes}</Orders>;
+        host.innerHTML = renderToString(page);
+        const boxes = () =>
+          [...slot(host, "time-series-chart-plot"), ...rowsOf(host), ...slot(host, "card")].map(
+            (element) => {
+              const { left, top, width, height } = element.getBoundingClientRect();
+              return [left, top, width, height].map(Math.round);
+            },
+          );
+        const words = () => [...saidOf(host), ...rowsOf(host).map((row) => row.textContent)];
+        const before = boxes();
+        const said = words();
+        await expect(said.some((text) => text === "" || text.includes("\u200b"))).toBe(false);
+        const failed = fn();
+        const root: Root = hydrateRoot(host, page, { onRecoverableError: failed });
+        // The chips over the first plot come once the charts have told their days.
+        await waitFor(() => expect(chipsOf(host).length).toBeGreaterThan(0));
+        await expect(words()).toEqual(said);
+        await expect(boxes()).toEqual(before);
+        await expect(failed).not.toHaveBeenCalled();
+        root.unmount();
+        host.innerHTML = "";
+      }
   },
 };

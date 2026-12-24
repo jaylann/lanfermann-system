@@ -1215,6 +1215,12 @@ export {
   type TimeSeriesChartGroupProps,
   type TimeSeriesChartStretch,
 } from "./components/time-series-chart/time-series-chart-group";
+export {
+  TimeSeriesChartRow,
+  TimeSeriesChartRowItem,
+  type TimeSeriesChartRowItemProps,
+  type TimeSeriesChartRowProps,
+} from "./components/time-series-chart/time-series-chart-row";
 export { type TimeSeriesChartWayWords } from "./components/time-series-chart/way-text";
 export {
   Timeline,

@@ -1,6 +1,8 @@
 import { type ChartFormat, shareOptions } from "@/internal/chart/format";
-import type { GroupStretches } from "@/internal/chart/group";
+import type { GroupStretch, GroupStretches } from "@/internal/chart/group";
+import { type ChartIncomplete, firstIncomplete } from "@/internal/chart/incomplete";
 import { beyondUsual, type HeldPoint } from "@/internal/chart/stretches";
+import type { ChartClock } from "@/internal/chart/time";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
 import { neverAsZero, numberFormatter } from "@/lib/format";
 
@@ -41,6 +43,40 @@ export function beyondIn(
   return amount && beyondOf(amount.sum, style);
 }
 
+/** What a chart had beyond its usual in each of a group's stretches, where its caller says so. */
+export type GivenBeyond = readonly (number | null | undefined)[] | undefined;
+
+/** `beyondIn` for a stretch of the group's, or what the caller says the chart had in it. */
+export function beyondInStretch(
+  points: readonly HeldPoint[],
+  { index, from, to }: Pick<GroupStretch, "index" | "from" | "to">,
+  given: GivenBeyond,
+  style: BeyondStyle,
+) {
+  const said = given?.[index];
+  if (said === null) return null;
+  return said === undefined || !Number.isFinite(said)
+    ? beyondIn(points, from, to, style)
+    : beyondOf(said, style);
+}
+
+/**
+ * The time from which on a chart's values are still being counted, that of its first series that is;
+ * endless where none is. `times` are those it has rows for.
+ */
+export const countingFrom = (
+  series: readonly { incomplete?: ChartIncomplete }[],
+  incomplete: ChartIncomplete | undefined,
+  times: readonly number[],
+  clock: ChartClock,
+): number =>
+  Math.min(
+    ...series.map((entry) => {
+      const first = firstIncomplete(entry.incomplete ?? incomplete, times, clock);
+      return first === null ? Infinity : times[first]!;
+    }),
+  );
+
 /** The sum of the values that are known, or null without any. */
 export function sumOf(values: readonly (number | null)[]): number | null {
   const known = values.filter((value) => value !== null);
@@ -64,10 +100,12 @@ export type Lane = {
   /** The sum of its values, or null without any. */
   sum: number | null;
   /**
-   * The whole that a group's charts add up to, or a part of it; undefined for what stands beside a
-   * chart's line (a period to compare with) or is one of several.
+   * The whole that a group's charts add up to, or a part of it; undefined for a whole that says its own
+   * figure, and for what stands beside a chart's line (a period to compare with) or is one of several.
    */
-  role: "total" | "part" | undefined;
+  role?: "total" | "part" | undefined;
+  /** What the caller says it had in each stretch. */
+  given?: GivenBeyond;
   numbers: ChartFormat;
   locale: string;
   words: LaneWords;
@@ -80,13 +118,17 @@ export type Lane = {
  * did as ever.
  */
 export function laneFigure(
-  { points, sum, role, numbers, locale, words, style }: Lane,
-  { lit, beyond, totalSum }: GroupStretches,
+  { points, sum, role, given, numbers, locale, words, style }: Lane,
+  { lit, beyond, totalSum, waits }: GroupStretches,
 ): Said {
   const say = (text: string): Said => ({ text, words: true, masked: undefined });
-  if (sum === null) return say(words.missing);
   const { masked } = style;
+  const adds = role === "total" && lit !== null && given?.[lit.index] === undefined;
+  // Nothing rather than a figure that is another one a moment later.
+  if (waits === "all" || (waits === "sum" && adds))
+    return { text: undefined, words: true, masked: undefined };
   if (!lit) {
+    if (sum === null) return say(words.missing);
     const share = role !== "part" || masked || !totalSum ? undefined : sum / totalSum;
     return {
       text: numbers.value(sum),
@@ -95,10 +137,11 @@ export function laneFigure(
       aside: share === undefined ? undefined : shareText(share, locale),
     };
   }
-  const own = beyondIn(points, lit.from, lit.to, style);
+  const own = beyondInStretch(points, lit, given, style);
+  if (sum === null && !own) return say(words.missing);
   // The sum's part is that of its charts together, so the figures of a stretch add up; its own where
   // that would write out what one of them hides.
-  const added = role === "total" && beyond && (masked || !beyond.masked);
+  const added = adds && beyond && (masked || !beyond.masked);
   const part = added ? beyondOf(beyond.amount, style) : own;
   if (part)
     return {
@@ -127,6 +170,7 @@ export function laneRoom({
   numbers,
   words,
   style,
+  given = [],
 }: Lane): Required<Pick<GroupFigure, "figures" | "notes" | "pairs">> {
   const notes = [words.asUsual];
   if (sum === null) notes.push(words.missing);
@@ -143,5 +187,6 @@ export function laneRoom({
     role === "part" ? [{ figure: whole, aside: patternsOf([numbers.share(0.99)])[0]! }] : [];
   if (value !== undefined && usual !== undefined)
     pairs.push({ figure: value, aside: words.usualAt(usual) });
-  return { figures: patternsOf([whole, style.signed(sum)]), notes, pairs };
+  const said = given.flatMap((amount) => (amount ? [style.signed(amount)] : []));
+  return { figures: patternsOf([whole, style.signed(sum), ...said]), notes, pairs };
 }

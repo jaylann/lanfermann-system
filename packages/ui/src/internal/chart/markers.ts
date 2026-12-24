@@ -172,6 +172,26 @@ export function stretchEnds(
   };
 }
 
+/** The range some points stand for (at least one), and which of them a moment inside it belongs to. */
+export function pointsOver(
+  times: readonly number[],
+  clock: ChartClock,
+): { begin: number; end: number; pointOf: (time: number) => number } {
+  const starts = times.map((time) => unitStart(time, clock.interval, clock.zone));
+  const endOf = stretchEnds(times, clock);
+  return {
+    begin: starts[0]!,
+    end: endOf(times.length - 1),
+    pointOf: (time) => {
+      const near = nearest(starts, time);
+      // The point whose stretch holds it, which may lie further than the next one (a day's
+      // point holds its evening); else, in a stretch no point stands for, the nearest one.
+      const before = starts[near]! <= time ? near : near - 1;
+      return before >= 0 && time < endOf(before) ? before : near;
+    },
+  };
+}
+
 const NONE: readonly never[] = [];
 
 /**
@@ -222,19 +242,7 @@ export function placeMarkers<M extends ChartMarker>(
   if (times.length === 0 || markers.length === 0) {
     return { flags: [], spans: [], at: () => NONE };
   }
-  const starts = times.map((time) => unitStart(time, clock.interval, clock.zone));
-  const begin = starts[0]!;
-  const endOf = stretchEnds(times, clock);
-  const end = endOf(times.length - 1);
-
-  /** The point a moment inside the range belongs to. */
-  const pointOf = (time: number) => {
-    const near = nearest(starts, time);
-    // The point whose stretch holds it, which may lie further than the next one (a day's
-    // point holds its evening); else, in a stretch no point stands for, the nearest one.
-    const before = starts[near]! <= time ? near : near - 1;
-    return before >= 0 && time < endOf(before) ? before : near;
-  };
+  const { begin, end, pointOf } = pointsOver(times, clock);
 
   const spans: MarkerSpan<M>[] = [];
   const flags = new Map<number, { markers: M[]; moments: M[] }>();

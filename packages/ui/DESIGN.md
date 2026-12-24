@@ -1040,6 +1040,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   sum's figure is that of the ways together, so what stands beside the lanes adds up; it takes the
   colour of its own line there, or none. More is green or Indigo, less is red, and `better="less"`
   turns the two round (above, "More or less than usual").
+  Where a page names what the whole had elsewhere, two figures for one thing are worse than a sum that
+  does not add up: `total="own"` then says what its own line had, by the same rule as any lane, so its
+  figure and its colour always agree. A figure the caller knows better (`beyond`: a stretch that began
+  before the first point) takes the place of the added up one beside the lane and in the list, without
+  a mark that says so (picked overnight 2026-12-24, Justin to confirm).
   The usual level is drawn only under a stretch, or the level and the line would be two greys on
   top of each other. For the same reason a lane has no line across it: its numbers have a short tick
   beside the plot. The axis gives way for a spike only where one stands far out (twice the rest, for
@@ -1049,6 +1054,18 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   after it. A chip with no room is left out, its bracket and its row stay. What is still being
   counted is dotted, also inside a stretch, and its row says „bisher“. Masked, a figure keeps its
   sign. Days have a year only where the charts show more than one.
+  Narrow, the key of the usual level has a line of its own under the first lane, and the day being
+  read stands in it. Where nobody knows what is usual there is no such line, not an empty one: the
+  sheet over the lanes then names the day, as it does where the head of the column is scrolled away
+  (picked overnight 2026-12-24, Justin to confirm).
+  A row of the caller's own (`TimeSeriesChartRow`) stands after the last lane and over the dates, 16px
+  under its baseline: signs are read on the days as the lanes are. Its name is as quiet as the dates,
+  where the lanes' names stand. A sign stands on the point its day is part of, not on the day itself,
+  so that the line through the lanes runs to it (picked overnight 2026-12-24, Justin to confirm).
+  A server says the figures the lanes will say, the ways in each row of the list included, or rows
+  grew under the reader's eyes. It reads them from the group's children; of a lane a component of the
+  caller's renders it knows nothing, and what would be another figure a moment later stays empty, with
+  its room kept.
 - **What moved the figure** (#605) is read once for both of its parts (`components/impact/impact.ts`):
   what an event brought is its days less their usual, a day belongs to one event only, and so steps,
   figures and their sum are the same numbers and add up. Which event moved it is the caller's to say;
