@@ -59,6 +59,8 @@ describe("splitText", () => {
       startWay: "rtl",
     });
     expect(splitText("Angebot הצעת.pdf", 3)).toMatchObject({ end: ".pdf", startWay: undefined });
+    // Digits go along with the letters before them, so ".123" stands inside the Hebrew.
+    expect(splitText("Angebot הצעת.123", 3)).toMatchObject({ start: "Angebot הצעת.123", end: "" });
     // The Latin end stands in the middle of a line from right to left.
     expect(splitText("הצעת Angebot.pdf", 3)).toMatchObject({ start: "הצעת Angebot.pdf", end: "" });
   });

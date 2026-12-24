@@ -55,8 +55,9 @@ export function splitText(text: string, keep: number): SplitText {
       startWay: way,
     };
   }
-  const stemWays = waysOf(stem);
-  const turns = extension !== "" && stemWays.at(-1) !== waysOf(extension)[0];
+  // An extension of digits alone has no way of its own: it goes along with what is before it.
+  const extensionWay = waysOf(extension)[0];
+  const turns = extensionWay !== undefined && extensionWay !== waysOf(stem).at(-1);
   const start = turns ? stem : drawn;
   return { start, end: turns ? extension : "", way: undefined, startWay: oneWay(waysOf(start)) };
 }

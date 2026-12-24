@@ -75,8 +75,9 @@ function CutByStyle({ text, keep }: { text: string; keep: number }) {
  * It is as wide as the whole text where that fits, and narrower where its place runs out: the
  * cut is measured in the text's own font and worked out again when the place changes. In the
  * server's HTML it is cut as well, by the style sheet: the same end stays, and up to a letter's
- * room is left before it until the script has measured. Assistive tech hears the whole text, never
- * the ellipsis.
+ * room is left before it until the script has measured. Of a text of both ways (Hebrew and Latin)
+ * only the extension stays there, or no end at all. Assistive tech hears the whole text, never the
+ * ellipsis.
  */
 export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: MiddleTruncateProps) {
   const room = useRef<HTMLSpanElement>(null);
