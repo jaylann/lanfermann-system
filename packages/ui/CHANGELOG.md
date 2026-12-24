@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.32.0](https://github.com/jaylann/lanfermann-system/compare/v0.31.0...v0.32.0) (2026-12-24)
+
+
+### Features
+
+* **ui:** cut a long text in the server's html ([#639](https://github.com/jaylann/lanfermann-system/issues/639)) ([34db4b4](https://github.com/jaylann/lanfermann-system/commit/34db4b464ec145ae9c3ee8564bdca13d55e22bc7))
+* **ui:** export how a number column writes and skip unknown words in the search ([#635](https://github.com/jaylann/lanfermann-system/issues/635)) ([ac7a04b](https://github.com/jaylann/lanfermann-system/commit/ac7a04b87b874b66d5255a4c7a965f390a18459d)), refs [#586](https://github.com/jaylann/lanfermann-system/issues/586)
+* **ui:** give a sidebar menu subpages and a marked place ([#638](https://github.com/jaylann/lanfermann-system/issues/638)) ([08f6c03](https://github.com/jaylann/lanfermann-system/commit/08f6c031e9dd64da99563fe43766bea89a3ab49c))
+* **ui:** hold the lanes of a chart group against their usual level ([#622](https://github.com/jaylann/lanfermann-system/issues/622)) ([28b43f4](https://github.com/jaylann/lanfermann-system/commit/28b43f4c5992001478bac2338e9076fcb261d39c))
+* **ui:** let a page keep a calendar's entry in sight on a full day ([#636](https://github.com/jaylann/lanfermann-system/issues/636)) ([f3d7c42](https://github.com/jaylann/lanfermann-system/commit/f3d7c42f7a49518735714ea210c43008fad51fc7)), refs [#617](https://github.com/jaylann/lanfermann-system/issues/617)
+* **ui:** let a page say which marks of a calendar's full day warn ([#637](https://github.com/jaylann/lanfermann-system/issues/637)) ([c9c2462](https://github.com/jaylann/lanfermann-system/commit/c9c2462e2e1c7baccd97fc7c26e8409826b57f42))
+* **ui:** let a river say a step's own share and keep to one scale ([#601](https://github.com/jaylann/lanfermann-system/issues/601)) ([b595d0b](https://github.com/jaylann/lanfermann-system/commit/b595d0b3a6a069e0f9db0a2b6540f86d1da77e19))
+* **ui:** let a timeline say what came of each thing that was done ([#624](https://github.com/jaylann/lanfermann-system/issues/624)) ([fa359a7](https://github.com/jaylann/lanfermann-system/commit/fa359a7f00d0d8486aec5eeb8193f2398b0323e8))
+* **ui:** let a world map open whole, keep its head in one row and read every country ([#640](https://github.com/jaylann/lanfermann-system/issues/640)) ([895d08f](https://github.com/jaylann/lanfermann-system/commit/895d08f7ad018ff7c358e96f25483ae954b87c0c))
+* **ui:** let the marks of a long time stand in a strip ([#631](https://github.com/jaylann/lanfermann-system/issues/631)) ([665f63d](https://github.com/jaylann/lanfermann-system/commit/665f63d3b85ca92bf3b9954ba741f7aead7648a8))
+* **ui:** name places on a slider's scale and stop on them ([#625](https://github.com/jaylann/lanfermann-system/issues/625)) ([ac48b7b](https://github.com/jaylann/lanfermann-system/commit/ac48b7be8c043bf8b6a9ded05813961d2bae4333)), refs [#587](https://github.com/jaylann/lanfermann-system/issues/587)
+* **ui:** order a rating's groups either way and search by its stars ([#628](https://github.com/jaylann/lanfermann-system/issues/628)) ([07a2c27](https://github.com/jaylann/lanfermann-system/commit/07a2c274473ab2c14316c6e6c754cbfb85ccd8bc)), refs [#608](https://github.com/jaylann/lanfermann-system/issues/608)
+* **ui:** say a share as people one can count, in a square of marks ([#619](https://github.com/jaylann/lanfermann-system/issues/619)) ([3b7b8f2](https://github.com/jaylann/lanfermann-system/commit/3b7b8f2dfaf804054dcd57b8760eba21ec658159))
+* **ui:** say for every row where it stands in each column, and what to do ([#612](https://github.com/jaylann/lanfermann-system/issues/612)) ([ec75847](https://github.com/jaylann/lanfermann-system/commit/ec7584730eaada5f1707924074025bbb1e1fddf2)), refs [#592](https://github.com/jaylann/lanfermann-system/issues/592)
+* **ui:** say where one stands among the others and how far up one could get ([#618](https://github.com/jaylann/lanfermann-system/issues/618)) ([f0c7911](https://github.com/jaylann/lanfermann-system/commit/f0c79114648d2682d97c5a7d284dac1301e5838f)), refs [#596](https://github.com/jaylann/lanfermann-system/issues/596)
+* **ui:** say whether a rate really changed or whether that is chance ([#620](https://github.com/jaylann/lanfermann-system/issues/620)) ([66b2ca9](https://github.com/jaylann/lanfermann-system/commit/66b2ca9872eae6fdad1b095872c352def09f6fd3))
+* **ui:** say whether values lie within their limits ([#621](https://github.com/jaylann/lanfermann-system/issues/621)) ([ed5327e](https://github.com/jaylann/lanfermann-system/commit/ed5327ee779ec78296ac7b61e556179b94070fcd)), refs [#597](https://github.com/jaylann/lanfermann-system/issues/597)
+* **ui:** say who really differs from all the others, as a plot or a list ([#626](https://github.com/jaylann/lanfermann-system/issues/626)) ([9e9724a](https://github.com/jaylann/lanfermann-system/commit/9e9724ae6b8202bb38a0918f8881698facf5a0d5))
+* **ui:** show a rating's stars beside a match in the search dock ([#634](https://github.com/jaylann/lanfermann-system/issues/634)) ([07b3db9](https://github.com/jaylann/lanfermann-system/commit/07b3db90316d5d1e76f286513c84a33a818cff3d)), refs [#608](https://github.com/jaylann/lanfermann-system/issues/608)
+* **ui:** show what closes the gap to a goal ([#630](https://github.com/jaylann/lanfermann-system/issues/630)) ([365ae91](https://github.com/jaylann/lanfermann-system/commit/365ae9181f87a7e46bb9a197cb68201774e733e5))
+* **ui:** show what shape a rise or a fall had against the usual ([#615](https://github.com/jaylann/lanfermann-system/issues/615)) ([5e78107](https://github.com/jaylann/lanfermann-system/commit/5e78107021108c1803bf324f87fc8df37d3387ce))
+* **ui:** write a score's change in points and not in percent ([#633](https://github.com/jaylann/lanfermann-system/issues/633)) ([82a3a43](https://github.com/jaylann/lanfermann-system/commit/82a3a43305da64c926220b038dcb304639e20e44)), refs [#623](https://github.com/jaylann/lanfermann-system/issues/623)
+
+
+### Bug Fixes
+
+* **ui:** let the finger that opened a context menu lift without a press ([#629](https://github.com/jaylann/lanfermann-system/issues/629)) ([6c3e4cc](https://github.com/jaylann/lanfermann-system/commit/6c3e4cc0d3f317cd613871fcb95a162fb0c5f18d)), refs [#616](https://github.com/jaylann/lanfermann-system/issues/616)
+
 ## [0.31.0](https://github.com/jaylann/lanfermann-system/compare/v0.30.0...v0.31.0) (2026-12-23)
 
 
