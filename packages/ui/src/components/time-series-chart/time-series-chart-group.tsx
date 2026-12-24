@@ -551,7 +551,8 @@ export function TimeSeriesChartGroup({
     setPlace((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
   }, []);
   const reading = activeIndex !== null;
-  useEffect(() => {
+  // With the day on the screen, not a moment after it: a scroll in between would go unnoticed.
+  useLayoutEffect(() => {
     if (!reading) return;
     const options = { capture: true, passive: true };
     window.addEventListener("scroll", reach, options);
