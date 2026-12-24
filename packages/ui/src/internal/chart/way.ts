@@ -10,7 +10,7 @@
  * Pure and server-safe.
  */
 
-import { textWidth, wrapped } from "@/internal/text-width";
+import { lineCount, textWidth } from "@/internal/text-width";
 
 import { type Curve, linePath, type MaybePoint, type Point } from "./path";
 import type { Direction, Stretch } from "./usual";
@@ -289,8 +289,7 @@ const SIZE = { sm: 13.5, xs: 12 } as const;
 
 /** On how many lines a text of a `size` stands in a column of `width` px. */
 export const linesOf = (text: string, width: number, size: keyof typeof SIZE = "sm"): number =>
-  // A word wider than the column goes on in the next line.
-  wrapped(text, SIZE[size], width)?.length ?? Math.ceil(textWidth(text, SIZE[size]) / width);
+  lineCount(text, SIZE[size], width);
 
 /**
  * The widths of the chart from which on the rise may be named over the plot, in rem, narrowest first:

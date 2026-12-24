@@ -1,5 +1,5 @@
-import { textWidth } from "@/internal/chart/mark-names";
 import type { TimeTick } from "@/internal/chart/time";
+import { tabular, textWidth } from "@/internal/text-width";
 
 /** The least width of a plot whose marks of time show each level (`chart-ticks`), in px. */
 export const SHOWN_FROM = [280, 352, 576] as const;
@@ -17,8 +17,8 @@ export function clearTicks(
   type Written = { tick: TimeTick; level: number; x: number; half: number };
   const own = ticks.map((tick): Written => ({
     ...{ tick, level: tick.level, x: at(tick.time) },
-    // They are written smaller than what is measured here.
-    half: (textWidth(write(tick)) * 6) / 14,
+    // In `text-xs`.
+    half: textWidth(tabular(write(tick)), 12) / 2,
   }));
   SHOWN_FROM.forEach((width, shown) => {
     const middle = ({ x, half }: Written) => Math.min(width - half, Math.max(half, x * width));

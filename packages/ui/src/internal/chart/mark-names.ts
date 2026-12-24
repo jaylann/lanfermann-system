@@ -4,10 +4,13 @@
  *
  * As the chips are (`layMarks`), they are laid out once for each of a few widths of the plot
  * (`NAME_TIERS`), of which a container query shows one (`chart-names`): nobody measures the plot, and
- * a server draws the final picture. How wide a name is it reads off a table of the letters' widths.
+ * a server draws the final picture. How wide a name is, its letters tell.
  *
  * Pure and server-safe.
  */
+
+import { MASK_LENGTH } from "@/components/masked/masked-glyphs";
+import { tabular, textWidth } from "@/internal/text-width";
 
 import { byTier, MARK, markWidth } from "./mark-layout";
 import type { ChartMarker, MarkerFlag, MarkerSpan } from "./markers";
@@ -31,8 +34,8 @@ export const NAME = {
   part: 6,
   /** The least room between a name and the next chip in its row. */
   apart: 14,
-  /** The least room between a name and a line that passes it; the letters below are a little wide. */
-  clear: 3,
+  /** The least room between a name, as wide as its letters say, and a line that passes it. */
+  clear: 1,
   /** How far a name may reach past the plot: over the numbers of its axis, and at its other end. */
   over: { start: 40, end: 8 },
   /** The least room between a chip and a line that passes it. */
@@ -43,32 +46,11 @@ export const NAME = {
   lasts: 24,
 } as const;
 
-/** How wide the letters are in `text-sm`, in px; any other is `LETTER`, or `WIDE` in a square script. */
-const LETTERS: Record<number, string> = {
-  3.2: "ijlI .,:;'",
-  4.2: 'J"()/',
-  5.2: "frt„“”",
-  6.2: "1sxzL",
-  8.2: "0689hnABKRSVÄ-+−",
-  9.2: "CDGHNOQUÖÜ€&",
-  10.2: "wM",
-  11.2: "mW–",
-  13.2: "%",
-};
-const LETTER = 7.2;
-const WIDE = 14;
-const WIDTHS = new Map(
-  Object.entries(LETTERS).flatMap(([width, letters]) =>
-    [...letters].map((letter) => [letter, Number(width)] as const),
-  ),
-);
-/** About how wide a line of `text-sm` is, in px. */
-export const textWidth = (text: string): number =>
-  [...text].reduce(
-    (sum, letter) =>
-      sum + (WIDTHS.get(letter) ?? (letter.codePointAt(0)! >= 0x2e80 ? WIDE : LETTER)),
-    0,
-  );
+/** The font size of a name, its value and its day, in px: `text-sm`. */
+const SIZE = 13.5;
+/** How wide a name is with its day and what it did, in px. Both of these are `tabular-nums`. */
+export const nameWidth = (name: string, date: string, value = ""): number =>
+  textWidth(name + tabular(date + value), SIZE) + NAME.part * (value === "" ? 1 : 2);
 
 /** What stands beside a chip: the marker's short name, or its whole label. */
 export const nameOf = ({ short, label }: ChartMarker): string => short ?? label;
@@ -289,17 +271,14 @@ export function layNames<M extends Listed>(
   const items = flags.flatMap(({ index, markers }) =>
     markers.map((marker, order): Item<M> => {
       const own = order === 0 ? [marker, ...others(index)] : [marker];
-      const value = marker.masked ? "000000" : marker.value;
+      // A glyph is as wide as an N.
+      const value = marker.masked ? "N".repeat(MASK_LENGTH) : marker.value;
       const date = dateOf(marker, index);
       return {
         ...{ index, x: xs[index]!, marker, markers: own, date },
         // What it did stands with its name, not in its chip.
         half: markWidth(own.map((one) => ({ ...one, value: undefined }))) / 2,
-        long:
-          textWidth(nameOf(marker)) +
-          NAME.part +
-          textWidth(date) +
-          (value === undefined ? 0 : textWidth(value) + NAME.part),
+        long: nameWidth(nameOf(marker), date, value),
       };
     }),
   );
