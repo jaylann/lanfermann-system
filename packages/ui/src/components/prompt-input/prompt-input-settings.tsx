@@ -35,7 +35,8 @@ export type PromptInputSettingsProps = {
   summary: ReactNode | readonly ReactNode[];
   /**
    * The main one drawn small before the summary (a shape's outline). In a tight row it goes before
-   * the parts do, and stands for them where none has room; without one a symbol of the kit's does.
+   * the chips and the parts do, since the first part says the same, and stands for them where none
+   * has room; without one a symbol of the kit's does.
    */
   picture?: ReactNode;
   /** The settings: a `PromptInputTiles` for each, or fields and sliders. */

@@ -32,6 +32,7 @@ import {
   bandsOf,
   type DatabaseSection,
   type DatabaseSectionHead,
+  type KeyedUnknown,
   NO_BAND,
   NO_VALUE,
   optionById,
@@ -78,10 +79,11 @@ export function titleLangOf(item: DatabaseItem): string | undefined {
  * for a number nobody knows, or „Ohne Angabe“. `property` is the one the view is grouped by.
  */
 export function sectionName(
-  { key, group }: DatabaseSectionHead,
+  { key, group, unknown }: DatabaseSectionHead,
   property: DatabaseProperty | undefined,
   messages: GroupWords,
 ): string {
+  if (unknown !== undefined) return unknown;
   return property && group && group.value !== null
     ? keyName(property, key, messages)
     : messages.databaseView.noValue;
@@ -93,9 +95,15 @@ export type GroupWords = Pick<Messages, "databaseView" | "bands">;
 /**
  * What a group or a filter's value is called by its key alone: its option's, its person's, its
  * band's (the band's own word, else its tone's) or „4 Sterne“. The key itself where the property no
- * longer has it.
+ * longer has it. The word of a number nobody knows by its `id` is the records' to say (`unknowns`);
+ * where none has it, the `id` stands there (not while they are on their way: `unnamed`).
  */
-export function keyName(property: DatabaseProperty, key: string, messages: GroupWords): string {
+export function keyName(
+  property: DatabaseProperty,
+  key: string,
+  messages: GroupWords,
+  unknowns: readonly KeyedUnknown[] = [],
+): string {
   const words = messages.databaseView;
   if (property.type === "rating" && key !== "" && !Number.isNaN(Number(key))) {
     return words.stars(Number(key));
@@ -105,7 +113,7 @@ export function keyName(property: DatabaseProperty, key: string, messages: Group
     const band = bands.find((entry) => entry.key === key)?.band;
     if (band) return band.label ?? messages.bands[band.tone];
     if (key === NO_BAND) return bands.length > 0 ? words.noBand : words.known;
-    return unknownWordOf(key) ?? key;
+    return unknowns.find((entry) => entry.key === key)?.word ?? unknownWordOf(key) ?? key;
   }
   return optionById(property, key)?.label ?? personById(property, key)?.name ?? key;
 }

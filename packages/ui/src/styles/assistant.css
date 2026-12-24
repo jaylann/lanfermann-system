@@ -128,13 +128,18 @@
     padding-inline: 0.125rem;
   }
   /* While it is measured the row is as wide as what is in it, whatever width a page gave it
-     (`w-full`), and the model's name counts as its picture and a few letters. */
+     (`w-full`), and the model's name counts as its picture and some eight letters (`short`), then
+     as a few (`cut`). Drawn, it takes all the room there is. */
   [data-slot="prompt-input-actions"][data-fitting] {
     width: max-content !important;
     min-width: 0 !important;
     max-width: none !important;
   }
   /* Not in a group's later keys, which stay whole (`rowFitting`, prompt-input.tsx). */
+  [data-fitting][data-gone~="short"]
+    [data-slot="select-value"]:not([data-group-key] ~ [data-group-key] *) {
+    max-width: 5.5rem;
+  }
   [data-fitting][data-gone~="cut"]
     [data-slot="select-value"]:not([data-group-key] ~ [data-group-key] *) {
     max-width: 4.5rem;

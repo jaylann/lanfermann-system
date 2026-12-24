@@ -590,8 +590,8 @@ export function DatabaseView({
   const [draft, setDraft] = useState<DatabaseDraft | null>(null);
   const started = draft?.section;
   const { sections, hidden } = useMemo(
-    () => sectionsToCreateIn(can, visible, properties, view, started),
-    [can, visible, properties, view, started],
+    () => sectionsToCreateIn(can, visible, properties, view, started, items),
+    [can, visible, properties, view, started, items],
   );
 
   const [editing, setEditing] = useState<string | null>(null);
