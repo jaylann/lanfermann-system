@@ -416,11 +416,16 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     return { to, place, count: others.length + moving.length };
   };
 
-  /** The records a hand or a key carries from a card: every chosen one where it is chosen. */
+  /**
+   * The records a hand or a key carries from a card: every chosen one where it is chosen, but only
+   * those of its own column where no record may change columns.
+   */
   const carriedFrom = (key: string): string[] => {
     const id = itemOfPlace(key);
     if (!selected.has(id)) return [id];
+    const own = places.find((place) => place.key === key)?.item.section;
     return columns
+      .filter((section) => movesBetweenGroups(groupProperty) || section.key === own)
       .flatMap((section) => section.items.map((item) => item.id))
       .filter((other, index, all) => selected.has(other) && all.indexOf(other) === index);
   };

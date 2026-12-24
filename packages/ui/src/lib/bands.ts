@@ -15,7 +15,9 @@ export type Band = {
   /**
    * What a record names the band by (a number property's `band` in a `DatabaseView`). Without it
    * its tone does: `"success"`, and `"success-2"` for the next of that tone. Two ranges with the
-   * same `id` are one band.
+   * same `id` are one band. Where filters are kept and a tone comes twice, give both an `id`: the
+   * counted name goes with their order. Not `"__none__"`, `"__value__"` or one that begins with
+   * `"unknown:"`, which a filter reads as something else.
    */
   id?: string;
   /** The lowest number in the band („ab 90“). Without it, the band has no lower end. */

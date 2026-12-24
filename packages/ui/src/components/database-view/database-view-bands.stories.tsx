@@ -16,7 +16,7 @@ import {
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
 import { ROOM_ITEMS, ROOM_PROPERTIES, ROOM_VIEWS } from "./story-bands";
-import type { DatabaseViewConfig } from "./types";
+import type { DatabaseChange, DatabaseViewConfig } from "./types";
 
 // The band of a number: said by the record itself where its cell shows only part of what decides,
 // and a way to filter and to group by it.
@@ -37,9 +37,11 @@ type DemoProps = {
   first?: Partial<DatabaseViewConfig>;
   look?: "dot" | "text";
   onView?: (view: DatabaseViewConfig) => void;
+  onChange?: (change: DatabaseChange) => void;
+  selected?: readonly string[];
 };
 
-function Demo({ view = "raeume", first, look, onView }: DemoProps) {
+function Demo({ view = "raeume", first, look, onView, onChange, selected }: DemoProps) {
   const [items, setItems] = useState(ROOM_ITEMS);
   const [views, setViews] = useState(() =>
     ROOM_VIEWS.map((entry) => (entry.id === view ? { ...entry, ...first } : entry)),
@@ -49,7 +51,11 @@ function Demo({ view = "raeume", first, look, onView }: DemoProps) {
       aria-label="Räume"
       properties={ROOM_PROPERTIES}
       items={items}
-      onItemsChange={(next) => setItems(next)}
+      onItemsChange={(next, change) => {
+        setItems(next);
+        onChange?.(change);
+      }}
+      defaultSelected={selected}
       views={views}
       onViewsChange={(next) => {
         setViews(next);
@@ -74,6 +80,7 @@ function Demo({ view = "raeume", first, look, onView }: DemoProps) {
 }
 
 const onView = fn<(view: DatabaseViewConfig) => void>();
+const onChange = fn<(change: DatabaseChange) => void>();
 
 const body = within(document.body);
 const rowOf = (root: HTMLElement, title: string) => within(root).getByRole("row", { name: title });
@@ -257,6 +264,41 @@ export const FilterByBand: Story = {
       const chip = canvas.getByRole("button", { name: /Luftfeuchte: Schlecht, zu wenige/ });
       await userEvent.click(chip);
       await waitFor(() => expect(titlesIn(canvasElement)).toHaveLength(ROOM_ITEMS.length));
+    });
+  },
+};
+
+/** Two rooms of two bands chosen: only the one in the band goes to another place in it. */
+export const ReorderInBand: Story = {
+  render: () => <Demo view="feuchtetafel" selected={["r1", "r2"]} onChange={onChange} />,
+  play: async ({ canvasElement, userEvent }) => {
+    onChange.mockClear();
+    canvasElement.querySelector<HTMLElement>('[data-selection-item="r1"]')!.focus();
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await waitFor(() => expect(onChange).toHaveBeenCalledOnce());
+    await expect(onChange.mock.lastCall?.[0]).toMatchObject({
+      type: "move",
+      ids: ["r1"],
+      place: { after: "r5", before: null },
+    });
+  },
+};
+
+/** „Ohne Angabe“ of one number folded away is not that of the next. */
+export const FoldedThenGroupedOtherwise: Story = {
+  render: () => <Demo view="nach-feuchte" />,
+  play: async ({ canvas, canvasElement, step }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const fold = () => canvas.getByRole("button", { name: "„Ohne Angabe“ einklappen" });
+    await step("folded", async () => {
+      await user.click(fold());
+      await waitFor(() => expect(fold()).toHaveAttribute("aria-expanded", "false"));
+    });
+    await step("grouped by another number, it stands open", async () => {
+      await user.click(canvas.getByRole("button", { name: "Ansicht" }));
+      await user.click(await body.findByRole("menuitemradio", { name: "Temperatur in °C" }));
+      await waitFor(() => expect(headsIn(canvasElement)).toContain("Zu kalt"));
+      await waitFor(() => expect(fold()).toHaveAttribute("aria-expanded", "true"));
     });
   },
 };

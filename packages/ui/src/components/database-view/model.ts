@@ -1215,8 +1215,10 @@ export function newView(
 ): DatabaseViewConfig | null {
   // A board's cards leave out its grouping (the column says it): a view grouped otherwise
   // shows it again, first.
+  // Not a number, which stays on them: one that is not there was taken off by hand.
   const { groupBy: grouped, shown: was } = from;
-  const shown = grouped && was && !was.includes(grouped) ? [grouped, ...was] : was;
+  const left = grouped && was && !was.includes(grouped);
+  const shown = left && groupIsValue(propertyById(properties, grouped)) ? [grouped, ...was] : was;
   const base: DatabaseViewConfig = {
     id: made.id,
     label: made.label,

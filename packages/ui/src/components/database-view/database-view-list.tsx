@@ -393,6 +393,13 @@ function RecordRows({
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
 
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  // Grouped otherwise the groups are others, also where one has the same key („Ohne Angabe“, or a
+  // band two numbers name by its tone): it does not come folded.
+  const [foldedBy, setFoldedBy] = useState(view.groupBy);
+  if (foldedBy !== view.groupBy) {
+    setFoldedBy(view.groupBy);
+    setFolded(new Set());
+  }
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
   const limitOf = (key: string) => limits[key] ?? PAGE;
 

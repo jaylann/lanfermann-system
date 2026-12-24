@@ -175,9 +175,9 @@ type PropertyWithUnknown = {
    * Every layout that shows values (a calendar does not) and the details show the word. Everything
    * else, the search too, takes the value as the empty one it is: it sorts last in both directions
    * and passes a filter on `null`. A number can be filtered and grouped by the word as well
-   * (`DatabaseFilter`), so keep it the same for the same reason. A value that can be changed is changed by a press on the word,
-   * on a card by one on the property's name, since a card says a word once for all the values it
-   * is said of.
+   * (`DatabaseFilter`), so keep it the same for the same reason. A value that can be changed is
+   * changed by a press on the word, on a card by one on the property's name, since a card says a
+   * word once for all the values it is said of.
    *
    * It is called for every record of the view, not only for those in sight: keep it quick, and
    * use no hooks in it. Define the properties outside the component (or in a `useMemo`), so the
@@ -295,9 +295,10 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      *
      * Called with the record, and only where it has a number. Keep it quick, and use no hooks in
      * it. While somebody types a new number the cell keeps the old one and its band; once it is
-     * taken the function is asked again with the record as it then stands. What it reads from another value (a rating
-     * the server keeps) is therefore the old one until the page hands over the record with the new
-     * one: write both in `onItemsChange`, or work the band out from the measurements themselves.
+     * taken the function is asked again with the record as it then stands. What it reads from
+     * another value (a rating the server keeps) is therefore the old one until the page hands over
+     * the record with the new one: write both in `onItemsChange`, or work the band out from the
+     * measurements themselves.
      *
      * ```tsx
      * band: ({ values }) => (typeof values.urteil === "string" ? values.urteil : null)
@@ -668,7 +669,9 @@ export function databaseViewOf(
 /**
  * A group of a grouped view: a property and one of its values, `null` for the empty ones. A
  * rating's is its whole stars as text, `"4"`, and a number's what a filter asks for
- * (`DatabaseFilter`), but with only those under `null` that have no word of their own.
+ * (`DatabaseFilter`), but with only those under `null` that have no word of their own. That is no
+ * value to write: a record moved within a number's band names the band as its group, and keeps its
+ * number.
  */
 export type DatabaseGroup = { property: string; value: string | null };
 

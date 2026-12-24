@@ -19,6 +19,7 @@ import {
   canGroupBy,
   layoutPatch,
   matchesFilters,
+  newView,
   NO_BAND,
   NO_VALUE,
   ownBand,
@@ -262,12 +263,25 @@ describe("grouping by a band", () => {
     ]);
   });
 
+  it("names the one run of a view that names a property it cannot be grouped by", () => {
+    const { sections } = sectionsOf(ROOM_ITEMS, [plain], { groupBy: "wert" });
+    expect(sections.map((section) => sectionName(section, plain, de))).toEqual(["Ohne Angabe"]);
+  });
+
   it("keeps the number on its rows and cards, as the group says only the band", () => {
     expect(names(shownProperties(ROOM_PROPERTIES, view))).toContain("feuchte");
     expect(names(shownProperties(ROOM_PROPERTIES, { groupBy: "etage" }))).not.toContain("etage");
     expect(layoutPatch(ROOM_PROPERTIES, { ...view, shown: ["feuchte"] }, "board")).toEqual({
       type: "board",
     });
+  });
+
+  it("stays off a view made from one it was taken off, as no group had said it", () => {
+    const from = { id: "a", label: "A", type: "table", ...view, shown: ["etage"] } as const;
+    const made = (groupBy: string) =>
+      newView(ROOM_PROPERTIES, { ...from, groupBy }, { id: "b", label: "B", type: "list" })?.shown;
+    expect(made("feuchte")).toEqual(["etage"]);
+    expect(made("fuehler")).toEqual(["fuehler", "etage"]);
   });
 
   it("is not what a board starts with where a choice can make its columns", () => {
