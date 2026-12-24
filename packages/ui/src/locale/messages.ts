@@ -1273,7 +1273,7 @@ const german = {
   },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
-    none: "n/a",
+    none: "k.\u00a0A.",
     notMeasured: "Nicht gemessen",
     /**
      * After the score and its band, for assistive tech, how it moved against the earlier one:
