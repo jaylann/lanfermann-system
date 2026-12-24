@@ -1007,6 +1007,54 @@ const german = {
     /** The same where the list begins with them. */
     runFirst: (entries: number) => `${entries} ohne eigenes Ergebnis`,
   },
+  impact: {
+    /**
+     * How many of all events moved the figure, in one sentence, and how often it moved with nothing
+     * noted for it (which is no event).
+     */
+    answer: (moved: number, events: number, unnoted: number) => {
+      const often = unnoted === 1 ? "einmal" : `${unnoted}-mal`;
+      if (events === 0)
+        return unnoted === 0
+          ? "Nichts eingetragen."
+          : `Nichts eingetragen, aber ${often} hat sich etwas bewegt.`;
+      const without = unnoted === 0 ? "." : `, ${often} ist nichts vermerkt.`;
+      if (moved === 0)
+        return events === 1
+          ? `Bei dem einzigen Ereignis ist keine Wirkung zu sehen${without}`
+          : `Bei keinem von ${events} Ereignissen ist eine Wirkung zu sehen${without}`;
+      if (events === 1) return `Das einzige Ereignis hat etwas bewegt${without}`;
+      if (moved === events)
+        return `${events === 2 ? "Beide" : `Alle ${events}`} Ereignisse haben etwas bewegt${without}`;
+      return moved === 1
+        ? `Eines von ${events} Ereignissen hat etwas bewegt${without}`
+        : `${moved} von ${events} Ereignissen haben etwas bewegt${without}`;
+    },
+    /** Under the sum of all of it, and, with a capital, before it as the last row of a list. */
+    together: (way: "more" | "less" | "even") =>
+      way === "even"
+        ? "zusammen wie üblich"
+        : `zusammen ${way === "less" ? "weniger" : "mehr"} als üblich`,
+    /** At the line all of it is held against. */
+    usual: "wie üblich",
+    /** After the count of what moved nothing: beside what did, and where nothing did. */
+    others: (count: number): string => (count === 1 ? "anderes" : "andere"),
+    events: (count: number): string => (count === 1 ? "Ereignis" : "Ereignisse"),
+    /** What came of so many of them, joined by commas. */
+    chance: (count: number) => `${count} im Rahmen des Zufalls`,
+    shared: (count: number) => `${count} an denselben Tagen wie ein anderes`,
+    measuring: (count: number) => `${count} ${count === 1 ? "wird" : "werden"} noch gezählt`,
+    unknown: (count: number) => `${count} mit zu wenig Daten`,
+    /** What came of one of them, after its name; no more than chance is `timeline.chance`. */
+    one: {
+      shared: "an denselben Tagen wie ein anderes",
+      measuring: "wird noch gezählt",
+      unknown: "zu wenig Daten",
+    },
+    /** The heading of those without a kind, in a list by kinds. */
+    noKind: "Ohne Art",
+    hint: "Mit den Pfeiltasten durch die Ereignisse gehen.",
+  },
   otpField: {
     /** The name of each box after the first. */
     slot: (position: number, total: number) => `Ziffer ${position} von ${total}`,
@@ -2051,6 +2099,44 @@ export const en: Messages = {
     measuring: (day, of) => (day === 0 ? "no day measured yet" : `day ${day} of ${of}`),
     run: (entries) => `${entries} more without a result of their own`,
     runFirst: (entries) => `${entries} without a result of their own`,
+  },
+  impact: {
+    answer: (moved, events, unnoted) => {
+      if (events === 0)
+        return unnoted === 0
+          ? "Nothing entered."
+          : `Nothing entered, yet it moved ${unnoted === 1 ? "once" : `${unnoted} times`}.`;
+      const without =
+        unnoted === 0
+          ? "."
+          : `, and ${unnoted === 1 ? "one change has" : `${unnoted} changes have`} no note.`;
+      if (moved === 0)
+        return events === 1
+          ? `The only event shows no effect${without}`
+          : `None of ${events} events shows an effect${without}`;
+      if (events === 1) return `The only event moved something${without}`;
+      if (moved === events)
+        return `${events === 2 ? "Both" : `All ${events}`} events moved something${without}`;
+      return `${moved} of ${events} events moved something${without}`;
+    },
+    together: (way) =>
+      way === "even"
+        ? "as usual in total"
+        : `${way === "less" ? "less" : "more"} than usual in total`,
+    usual: "as usual",
+    others: (count) => (count === 1 ? "other" : "others"),
+    events: (count) => (count === 1 ? "event" : "events"),
+    chance: (count) => `${count} within chance`,
+    shared: (count) => `${count} on the same days as another`,
+    measuring: (count) => `${count} still being counted`,
+    unknown: (count) => `${count} with too little data`,
+    one: {
+      shared: "on the same days as another",
+      measuring: "still being counted",
+      unknown: "too little data",
+    },
+    noKind: "No kind",
+    hint: "Use the arrow keys to move through the events.",
   },
   otpField: {
     slot: (position, total) => `Digit ${position} of ${total}`,

@@ -1,0 +1,435 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, fn, userEvent, waitFor } from "storybook/test";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/card/card";
+
+import { ImpactStairs } from "./impact-stairs";
+import { years } from "./story-data";
+import { Reached } from "./story-reached";
+
+/** The chip of an event, by its name; shown at the width there is. */
+const keyOf = (year: (typeof years)[keyof typeof years], label?: string) =>
+  year.events.findIndex((event) => event.label === label && event.result === "moved");
+const chip = (key: number) => `[data-event="${key}"] [data-slot="impact-chip"] > *`;
+const television = "Regionalfernsehen: Ein Morgen in der Rösterei";
+
+const meta = {
+  title: "Components/ImpactStairs",
+  component: ImpactStairs,
+  args: {
+    ...years.year,
+    label: "Einnahmen pro Tag",
+    format: { style: "currency", currency: "EUR", maximumFractionDigits: 0 },
+    timeZone: "UTC",
+  },
+  decorators: [
+    (Story) => (
+      <Card>
+        <CardHeader>
+          <CardTitle>Was die Einnahmen bewegt hat</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Story />
+        </CardContent>
+      </Card>
+    ),
+  ],
+  parameters: { layout: "padded", visual: { viewport: { width: 1240, height: 600 } } },
+} satisfies Meta<typeof ImpactStairs>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A year: seven things moved the figure, and most did nothing. */
+export const Default: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 1240, height: 600 },
+      target: chip(keyOf(years.year, television)),
+      motion: [
+        { name: "read", hover: chip(keyOf(years.year, television)) },
+        { name: "notch", hover: '[data-slot="impact-band"]' },
+        { name: "open", click: '[data-slot="impact-others-trigger"]' },
+      ],
+    },
+  },
+};
+
+/** A hundred more: words for what brought the most, a chip for each of the others. */
+export const Many: Story = { args: years.many };
+
+/** What each brought on its own day alone: steps as steep as a wall, some of them low. */
+export const Days: Story = { args: years.days };
+
+/** What cost something hangs from the line of the usual, and what did nothing stands on it. */
+export const Falls: Story = { args: years.falls };
+
+/** Nothing of it moved the figure: then that is all there is to draw. */
+export const Still: Story = {
+  args: years.still,
+  parameters: { visual: { viewport: { width: 1240, height: 260 } } },
+};
+
+/** One thing was done. A sum of one is not written twice. */
+export const One: Story = {
+  args: years.one,
+  parameters: { visual: { viewport: { width: 1240, height: 460 } } },
+};
+
+/** Nothing was done at all. */
+export const None: Story = {
+  args: years.none,
+  parameters: { visual: { viewport: { width: 1240, height: 240 } } },
+};
+
+/** What the last one brings is still growing. */
+export const Incomplete: Story = { args: years.growing };
+
+/** Figures hidden: what was more than what stays, and nothing of how much. */
+export const Masked: Story = { args: { masked: true } };
+
+/** For a page that keeps to one hue. */
+export const Accent: Story = { args: { colors: "accent" } };
+
+/** In a column beside another: the words are a list there. */
+export const Column: Story = { parameters: { visual: { viewport: { width: 700, height: 920 } } } };
+
+export const Phone: Story = { parameters: { visual: { viewport: { width: 390, height: 1080 } } } };
+
+export const PhoneMany: Story = {
+  name: "Phone, many",
+  args: years.many,
+  parameters: { visual: { viewport: { width: 390, height: 2160 } } },
+};
+
+/** One that has no room for words, pointed at: its sheet says what it was. */
+export const Read: Story = {
+  args: years.many,
+  decorators: [
+    (Story) => (
+      <Reached
+        mark={chip(
+          years.many.events.findIndex(
+            ({ at, result }) => at === "2026-10-04" && result === "moved",
+          ),
+        )}
+      >
+        <Story />
+      </Reached>
+    ),
+  ],
+};
+
+/** One with a short name beside it, pointed at: only its whole name is said, over its step. */
+export const ReadName: Story = {
+  name: "Read, a name",
+  decorators: [
+    (Story) => (
+      <Reached mark={chip(keyOf(years.year, television))}>
+        <Story />
+      </Reached>
+    ),
+  ],
+};
+
+/** On a stair that falls the sheet stands under its step, where the stair leaves room. */
+export const ReadFall: Story = {
+  name: "Read, a fall",
+  args: years.falls,
+  decorators: [
+    (Story) => (
+      <Reached mark={chip(keyOf(years.falls, "Preise für alle Röstungen um 9\u202f% erhöht"))}>
+        <Story />
+      </Reached>
+    ),
+  ],
+};
+
+/** A day without an effect, pointed at. */
+export const ReadNotch: Story = {
+  name: "Read, a notch",
+  decorators: [
+    (Story) => (
+      <Reached mark="[data-notch]">
+        <Story />
+      </Reached>
+    ),
+  ],
+};
+
+/** Its others, open in their place. */
+export const Open: Story = {
+  parameters: { visual: { viewport: { width: 1240, height: 1080 } } },
+  render: (args) => {
+    const open = (box: HTMLDivElement | null) =>
+      box?.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
+    return (
+      <div ref={open}>
+        <ImpactStairs {...args} />
+      </div>
+    );
+  },
+};
+
+// --- how it is read, as tests -------------------------------------------------------------------
+
+const plotOf = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-slot="impact-plot"]')!;
+const sheetOf = (root: HTMLElement) =>
+  [...root.querySelectorAll('[data-shown] [data-slot="chart-readout"]')]
+    // Of its sheet and that of its whole name one is shown.
+    .find((own) => own.checkVisibility())
+    ?.textContent.replace(/[\u00a0\u202f]/g, " ") ?? "";
+const litOf = (root: HTMLElement) =>
+  [...plotOf(root).querySelectorAll<HTMLElement>("[data-lit]")].map(({ dataset }) =>
+    Number(dataset.mark),
+  );
+
+/** The arrows go from step to step, Enter follows the link of the one that is read. */
+export const Keyboard: Story = {
+  args: { onEventClick: fn((_, click: { preventDefault: () => void }) => click.preventDefault()) },
+  play: async ({ args, canvasElement, step }) => {
+    const said = () =>
+      canvasElement
+        .querySelector('[aria-live="polite"]')!
+        .textContent.replace(/\u202f|\u00a0/g, " ");
+    const user = userEvent.setup();
+
+    await step("It is one stop of the keyboard, and its others are the next", async () => {
+      await user.tab();
+      await expect(plotOf(canvasElement)).toHaveFocus();
+      await user.tab();
+      await expect(
+        canvasElement.querySelector('[data-slot="impact-others-trigger"]'),
+      ).toHaveFocus();
+      await user.tab({ shift: true });
+    });
+
+    await step("The arrows read one after the other, in the order of the days", async () => {
+      await user.keyboard("{ArrowRight}");
+      await expect(said()).toBe(
+        "Online-Shop mit Versand am selben Tag eröffnet, 3. bis 16. Feb.: +2.016 €",
+      );
+      await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+      await expect(said()).toBe(
+        "Versand erst ab 45 € kostenlos statt ab 25 €, 2. bis 11. Juli: −381 €",
+      );
+      await waitFor(() =>
+        expect(litOf(canvasElement)).toEqual([
+          keyOf(years.year, "Versand erst ab 45\u202f€ kostenlos statt ab 25\u202f€"),
+        ]),
+      );
+      await user.keyboard("{ArrowRight}");
+      await expect(said()).toBe("Nichts vermerkt, 29. bis 31. Aug.: +172 €");
+      await user.keyboard("{Home}{ArrowLeft}");
+      await expect(said()).toContain("Online-Shop");
+    });
+
+    await step("Enter opens what it leads to, once", async () => {
+      await user.keyboard("{Enter}");
+      await expect(args.onEventClick).toHaveBeenCalledTimes(1);
+      await expect(args.onEventClick).toHaveBeenLastCalledWith(
+        expect.objectContaining({ href: "#shop" }),
+        expect.anything(),
+      );
+    });
+
+    await step("With a key held it asks for a new tab, which is the browser's", async () => {
+      const shop = keyOf(years.year, "Online-Shop mit Versand am selben Tag eröffnet");
+      const link = canvasElement.querySelector(`[data-event="${shop}"] a[href]`)!;
+      let held: boolean | undefined;
+      const follow = (click: Event) => {
+        held = (click as MouseEvent).metaKey;
+        click.preventDefault();
+      };
+      link.addEventListener("click", follow, { once: true });
+      await user.keyboard("{Meta>}{Enter}{/Meta}");
+      await expect(held).toBe(true);
+      await expect(args.onEventClick).toHaveBeenCalledTimes(1);
+    });
+
+    await step("Escape lets go of it", async () => {
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+    });
+  },
+};
+
+const at = (element: Element) => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { clientX: left + width / 2, clientY: top + height / 2 };
+};
+const send = (target: Element, type: string, how: PointerEventInit) =>
+  target.dispatchEvent(
+    new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, ...how }),
+  );
+
+/** A chip, a step, its words and a notch each say what they stand for. */
+export const Pointer: Story = {
+  args: { onEventClick: fn((_, click: { preventDefault: () => void }) => click.preventDefault()) },
+  play: async ({ args, canvasElement, step }) => {
+    const key = keyOf(years.year, television);
+    const move = (target: Element) => {
+      send(target, "pointermove", { ...at(target), pointerType: "mouse" });
+    };
+
+    await step("A chip says the whole name where a short one stands beside it", async () => {
+      move(canvasElement.querySelector(chip(key))!);
+      await waitFor(() => expect(sheetOf(canvasElement)).toBe(television));
+      await expect(litOf(canvasElement)).toEqual([key]);
+    });
+
+    await step("A step is read as its chip is", async () => {
+      const shape = canvasElement.querySelector(`path[data-event="${keyOf(years.year)}"]`)!;
+      move(shape);
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([keyOf(years.year)]));
+    });
+
+    await step("A notch says what happened that day, and that nothing came of it", async () => {
+      const notch = [...canvasElement.querySelectorAll("[data-notch]")].find((own) =>
+        own.checkVisibility({ visibilityProperty: true }),
+      )!;
+      move(notch);
+      await waitFor(() =>
+        expect(sheetOf(canvasElement)).toBe(
+          "12. Jan.Rechnungen kommen jetzt als PDF mit der Bestätigung · zu wenig Daten",
+        ),
+      );
+    });
+
+    await step("A press on a chip follows its link", async () => {
+      const target = canvasElement.querySelector<HTMLElement>(chip(key))!;
+      target.click();
+      await expect(args.onEventClick).toHaveBeenCalledTimes(1);
+    });
+
+    await step("Beside it nothing is read", async () => {
+      send(plotOf(canvasElement), "pointerout", {
+        pointerType: "mouse",
+        relatedTarget: document.body,
+      });
+      await waitFor(() => expect(sheetOf(canvasElement)).toBe(""));
+    });
+  },
+};
+
+/** A finger reads a chip with its first press, and follows its link with the second. */
+export const Touch: Story = {
+  args: { onEventClick: fn((_, click: { preventDefault: () => void }) => click.preventDefault()) },
+  play: async ({ args, canvasElement, step }) => {
+    const key = keyOf(years.year, television);
+    const target = canvasElement.querySelector<HTMLElement>(chip(key))!;
+    const press = async () => {
+      const how = { ...at(target), pointerType: "touch" };
+      send(target, "pointerdown", how);
+      await new Promise(requestAnimationFrame);
+      send(target, "pointerup", how);
+      send(target, "pointerout", { ...how, relatedTarget: document.body });
+      target.click();
+      await new Promise(requestAnimationFrame);
+    };
+
+    await step("The first press says what it was", async () => {
+      await press();
+      await waitFor(() => expect(sheetOf(canvasElement)).toContain(television));
+      await expect(args.onEventClick).not.toHaveBeenCalled();
+    });
+
+    await step("The second one follows it", async () => {
+      await press();
+      await expect(args.onEventClick).toHaveBeenCalledTimes(1);
+    });
+
+    await step("A press beside the drawing lets go", async () => {
+      send(document.body, "pointerdown", { pointerType: "touch" });
+      await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+    });
+  },
+};
+
+/** On a phone a sheet has the words: what is still growing says so, and a hidden loss keeps its sign. */
+export const PhoneSheet: Story = {
+  name: "Phone, a sheet",
+  args: years.growing,
+  parameters: { visual: { viewport: { width: 390, height: 1080 } } },
+  render: (args) => (
+    // A page of a phone: a finger's targets are larger than the chips.
+    <div data-pointer="coarse" style={{ width: 372, padding: 16, overflowX: "auto" }}>
+      <ImpactStairs {...args} />
+      <ImpactStairs {...args} {...years.falls} masked />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const [growing, hidden] = canvasElement.querySelectorAll<HTMLElement>(
+      '[data-slot="impact-stairs"]',
+    );
+    const read = (root: HTMLElement, key: number) => {
+      const target = root.querySelector(`[data-slot="impact-plot"] ${chip(key)}`)!;
+      send(target, "pointerdown", { ...at(target), pointerType: "touch" });
+    };
+    await step("A chip at the very end leaves the page as wide as it is", async () => {
+      const page = growing!.parentElement!;
+      await expect(page.scrollWidth).toBe(page.clientWidth);
+    });
+    await step("What is still growing says „bisher“ before its amount", async () => {
+      read(growing!, keyOf(years.growing, television));
+      await waitFor(() => expect(sheetOf(growing!)).toMatch(/ · bisher\+731 €$/));
+    });
+    await step("A loss that is hidden is still a loss", async () => {
+      read(hidden!, keyOf(years.falls, "Bezahlen mit Karte gestört"));
+      await waitFor(() => expect(sheetOf(hidden!)).toMatch(/gestört−/));
+      await expect(sheetOf(hidden!)).not.toMatch(/\d €/);
+    });
+  },
+};
+
+/** Read while its list changes: another one that now stands in its place is not read for it. */
+export const Changing: Story = {
+  render: function Changing(args) {
+    const [events, setEvents] = useState(args.events);
+    const more = () => {
+      setEvents([{ at: "2026-01-05", result: "unknown", label: "Neues Schild" }, ...events]);
+    };
+    return (
+      <>
+        <button type="button" onClick={more}>
+          Neues Schild eintragen
+        </button>
+        <ImpactStairs {...args} events={events} />
+      </>
+    );
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const chipAt = canvasElement.querySelector(chip(keyOf(years.year, television)))!;
+    send(chipAt, "pointermove", { ...at(chipAt), pointerType: "mouse" });
+    await waitFor(() => expect(sheetOf(canvasElement)).toBe(television));
+    canvas.getByRole("button", { name: "Neues Schild eintragen" }).click();
+    await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
+    await expect(sheetOf(canvasElement)).toBe("");
+  },
+};
+
+/** What moved nothing opens in its place, each with its name. */
+export const Others: Story = {
+  play: async ({ canvas, canvasElement, step }) => {
+    const trigger = canvas.getByRole("button", { name: /andere: 24\sim Rahmen des Zufalls/ });
+    await step("Folded, the browser's search still finds it", async () => {
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(canvasElement.querySelector('[hidden="until-found"]')).toHaveTextContent(
+        "Suche findet auch Herkunftsländer",
+      );
+    });
+    await step("Open, it lists all of them by their kinds", async () => {
+      await userEvent.click(trigger);
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await waitFor(() =>
+        expect(
+          canvasElement.querySelectorAll('[data-slot="impact-kinds"] li:not(:has(li))'),
+        ).toHaveLength(36),
+      );
+      await waitFor(() =>
+        expect(canvas.getByText("Radio Westufer: Fünf Minuten über Bohnen")).toBeVisible(),
+      );
+    });
+  },
+};
