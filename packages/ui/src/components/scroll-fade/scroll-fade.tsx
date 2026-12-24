@@ -20,7 +20,10 @@ export type ScrollFadeProps = ComponentProps<"div"> & {
   /**
    * A stop for the keyboard while there is something to scroll, and none while the content
    * fits: for a box that holds nothing focusable, inside a part that already names it (a
-   * pane's landmark). Leave `tabIndex` unset then.
+   * pane's landmark). Leave `tabIndex` unset then. It draws its focus ring itself, inside its
+   * edge, and does not fade while it shows, since the mask would cut the ring. A part that draws
+   * the ring on a box around it hides this one (`focus-visible:outline-hidden`) and keeps the
+   * fade with `data-scroll-ring={undefined}`.
    */
   focusable?: boolean;
 };
@@ -34,7 +37,7 @@ export type ScrollFadeProps = ComponentProps<"div"> & {
  *
  * Give the box its size (`max-h-64`, `h-full`); it sets its own `overflow`. Its background and
  * border belong on a box around it, since the mask fades everything the box paints, and so does
- * a focus outline. What takes the keyboard focus inside is scrolled clear of the fade. A box
+ * a focus outline, unless the box is `focusable`. What takes the keyboard focus inside is scrolled clear of the fade. A box
  * that holds nothing focusable must be reachable itself: give it `tabIndex={0}`, a `role` and a
  * name, as a `Table` does, or `focusable` where something around it carries the name.
  *
@@ -75,9 +78,12 @@ export function ScrollFade({
       data-scroll-fade={axis}
       data-fade-edges={edges === "both" ? undefined : edges}
       data-scroll-bar="quiet"
+      data-scroll-ring={focusable ? "" : undefined}
       className={cn(
         // So a chart's hidden table, far down, does not make the page longer.
         "relative",
+        focusable &&
+          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
         axis === "x" ? "overflow-x-auto overflow-y-clip" : "overflow-x-clip overflow-y-auto",
         className,
       )}

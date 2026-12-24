@@ -2292,7 +2292,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   every ground; a face and a border belong on a box around it. What takes the keyboard focus
   inside is scrolled clear of the fade. With `focusable` the box is a stop for the keyboard
   exactly while it has something to scroll, for a box with nothing focusable inside whose name
-  is already on a part around it. It scrolls along its axis only and clips the other, so what
+  is already on a part around it; it then draws its ring itself, inside its edge, and does not
+  fade while the ring shows, since a mask cuts an outline (picked overnight 2026-12-24, Justin to
+  confirm). In a row the keyboard's stop is scrolled clear of the fade also where a part of it
+  already shows, which a browser leaves as it is; a press moves nothing. It scrolls along its axis only and clips the other, so what
   spills a few pixels to the side (a halo, a row the bar has made narrower) brings no second
   bar; a focus outline at its sides needs padding inside, since a scrolling box clips at its
   padding whatever `overflow-clip-margin` says. What is placed inside it out of the flow (a

@@ -6,6 +6,7 @@ import { Badge } from "@/components/badge/badge";
 import { Button } from "@/components/button/button";
 import { Link } from "@/components/link/link";
 import { SideNav, SideNavGroup, SideNavLink } from "@/components/side-nav/side-nav";
+import { Text } from "@/components/text/text";
 
 import { ScrollFade, type ScrollFadeProps } from "./scroll-fade";
 
@@ -203,6 +204,28 @@ export const Fits: Story = {
   render: () => <Invoices count={3} />,
 };
 
+/** A text longer than its box, with nothing in it that takes the focus. */
+function Terms() {
+  return (
+    <section aria-label="Bedingungen" className="w-80 rounded-lg border border-line bg-surface">
+      <ScrollFade focusable className="flex max-h-40 flex-col gap-3 rounded-[inherit] px-5 py-4">
+        <Text size="sm">
+          Das Angebot gilt vier Wochen. Danach können sich Preise für Material ändern, die Stunden
+          bleiben, wie sie sind.
+        </Text>
+        <Text size="sm">
+          Bezahlt wird in drei Teilen: ein Drittel zum Auftrag, eines zur Mitte der Arbeit und eines
+          nach der Abnahme.
+        </Text>
+        <Text size="sm">
+          Bilder und Texte liefern Sie bis zum Beginn. Fehlt etwas, verschiebt sich das Ende um
+          dieselbe Zeit.
+        </Text>
+      </ScrollFade>
+    </section>
+  );
+}
+
 /** A row that is wider than its place scrolls sideways and fades at the side that has more. */
 export const Row: Story = {
   parameters: { visual: { viewport: { width: 440, height: 140 } } },
@@ -281,6 +304,99 @@ export const Keyboard: Story = {
       for (let step = 6; step < INVOICES.length; step++) await userEvent.tab();
       await expect(canvas.getByRole("link", { name: INVOICES.at(-1)!.customer })).toHaveFocus();
       await waitFor(() => expect(box).toHaveAttribute("data-overflow", "start"));
+    });
+  },
+};
+
+/**
+ * The keyboard in a row, as a test: a control that shows only in part is scrolled clear of the
+ * fade once it takes the focus, so its ring is whole. One that is pressed stays where it is.
+ */
+export const RowKeyboard: Story = {
+  render: () => (
+    <ScrollFade axis="x" role="group" aria-label="Themen" className="w-80 p-1">
+      <div className="flex w-max gap-2">
+        {TOPICS.map((topic) => (
+          <Button key={topic} variant="secondary">
+            {topic}
+          </Button>
+        ))}
+      </div>
+    </ScrollFade>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const FADE = 40;
+    const isClear = (button: HTMLElement) => {
+      const { left, right } = button.getBoundingClientRect();
+      const { left: from, right: to } = box.getBoundingClientRect();
+      const first = box.scrollLeft < 1;
+      const last = box.scrollLeft > box.scrollWidth - box.clientWidth - 1;
+      return left >= from + (first ? 0 : FADE) - 1 && right <= to - (last ? 0 : FADE) + 1;
+    };
+    const buttons = canvas.getAllByRole("button");
+
+    await step("Tab: each stands clear of the fade, on the way there and back", async () => {
+      for (const button of buttons) {
+        await userEvent.tab();
+        await expect(button).toHaveFocus();
+        await waitFor(() => expect(isClear(button)).toBe(true));
+      }
+      for (const button of buttons.slice(0, -1).reverse()) {
+        await userEvent.tab({ shift: true });
+        await expect(button).toHaveFocus();
+        await waitFor(() => expect(isClear(button)).toBe(true));
+      }
+    });
+
+    await step("A press leaves the row where it is", async () => {
+      const cut = buttons.find((button) => !isClear(button))!;
+      const { scrollLeft } = box;
+      cut.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      cut.focus();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      // The browser may move it by itself; the part adds nothing.
+      await expect(Math.abs(box.scrollLeft - scrollLeft)).toBeLessThan(FADE);
+      cut.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    });
+  },
+};
+
+/**
+ * `focusable`, for text alone: a stop for the keyboard while there is more to scroll. It draws
+ * its ring itself, whole, and does not fade while the ring shows.
+ */
+export const Focusable: Story = {
+  parameters: { visual: { viewport: { width: 440, height: 240 } } },
+  render: () => <Terms />,
+};
+
+/** The keyboard on a box that is `focusable`, as a test. */
+export const FocusableKeyboard: Story = {
+  render: () => <Terms />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const depth = () => getComputedStyle(box).getPropertyValue("--scroll-fade-end");
+
+    await step("At rest its foot fades", async () => {
+      await waitFor(() => expect(box).toHaveAttribute("tabindex", "0"));
+      await waitFor(() => expect(depth()).toBe("40px"));
+    });
+
+    await step(
+      "With the focus its ring is drawn inside its edge, and nothing cuts it",
+      async () => {
+        await userEvent.tab();
+        await expect(box).toHaveFocus();
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(box);
+        await expect([outlineStyle, outlineWidth, outlineOffset]).toEqual(["solid", "2px", "-2px"]);
+        await waitFor(() => expect(depth()).toBe("0px"));
+      },
+    );
+
+    await step("The fade is back once the focus has left", async () => {
+      box.blur();
+      await waitFor(() => expect(depth()).toBe("40px"));
     });
   },
 };

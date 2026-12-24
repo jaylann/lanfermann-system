@@ -24,6 +24,14 @@ describe("a scroll fade", () => {
     expect(classes).not.toContain("overflow-y-auto");
   });
 
+  it("draws its ring itself where it is `focusable`, and only there", () => {
+    expect(boxOf().tag).not.toContain("data-scroll-ring");
+    expect(boxOf().classes).not.toContain("focus-visible:outline-2");
+    const { tag, classes } = boxOf({ focusable: true });
+    expect(tag).toContain('data-scroll-ring=""');
+    expect(classes).toContain("focus-visible:outline-2");
+  });
+
   it("keeps its scroll bar quiet", () => {
     expect(boxOf().tag).toContain('data-scroll-bar="quiet"');
     expect(boxOf({ axis: "x" }).tag).toContain('data-scroll-bar="quiet"');

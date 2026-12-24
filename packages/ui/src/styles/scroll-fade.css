@@ -10,7 +10,8 @@
  * frame on (`data-scroll-live`): on page load the edges stand.
  *
  * The mask cuts everything the box paints, its outline too: a box that takes the keyboard
- * focus has its outline drawn by a box around it (`Table`). What takes the focus inside is
+ * focus has its outline drawn by a box around it (`Table`), or draws it itself and does not fade
+ * while it shows (`data-scroll-ring`, a `focusable` ScrollFade). What takes the focus inside is
  * scrolled clear of the fade.
  *
  * A `ScrollFade` also keeps its scroll bar quiet (`data-scroll-bar="quiet"`, below): the fade is
@@ -59,6 +60,11 @@
   }
   [data-scroll-fade][data-overflow~="end"]:not([data-fade-edges="start"]) {
     --scroll-fade-end: var(--scroll-fade-size, 2.5rem);
+  }
+  /* The ring of a box that has the focus itself: whole, with the bar to say that more waits. */
+  [data-scroll-fade][data-scroll-ring]:focus-visible {
+    --scroll-fade-start: 0px;
+    --scroll-fade-end: 0px;
   }
   /* While a `SaveBar` shows at the foot of a box that scrolls, that foot is the bar, which
      must not fade: the end goes without its fade until the bar leaves. */
