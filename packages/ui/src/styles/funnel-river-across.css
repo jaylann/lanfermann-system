@@ -1,0 +1,146 @@
+/*
+ * A `FunnelRiver` that runs across (`src/components/funnel/across/`). Its water has the tones, the
+ * edges and the light of one that runs down (`funnel-river.css`); what is here is where its pieces
+ * stand, its colours for a fault and for what is chosen, and how it pours in.
+ */
+
+[data-slot="funnel-river"][data-direction="across"] {
+  /*
+   * How far each side of a cell is from the next whole pixel of the screen: a column is as wide as
+   * it comes out, and an edge between two pixels is a soft one. `use-whole-pixels.ts` sets them on
+   * the cells; until then they are nothing.
+   */
+  --snap-top: 0px;
+  --snap-right: 0px;
+  --snap-bottom: 0px;
+  --snap-left: 0px;
+  /* The ink of its water, whatever a piece of it is of. */
+  --water-ink: var(--river-ink);
+}
+
+/* Between one line and the next. What lies under a line is drawn after what lies over it. */
+[data-slot="funnel-river-cell"] {
+  position: relative;
+  pointer-events: none;
+  isolation: isolate;
+}
+[data-slot="funnel-river-pieces"] {
+  position: absolute;
+  inset: var(--snap-top) calc(-1 * var(--snap-right)) calc(-1 * var(--snap-bottom)) var(--snap-left);
+}
+
+/*
+ * The ink of a piece, and of the light that what lies under its tongue catches, which is that one's
+ * and no matter of the piece it is drawn with.
+ */
+[data-direction="across"]
+  :is([data-slot="funnel-river-section"], [data-slot="funnel-river-glint"]) {
+  --river-ink: var(--water-ink);
+  /* A fault has water of its own colour where the river has colours; else only its words say it. */
+  [data-tone="accent"] &[data-fault="warning"] {
+    --river-ink: var(--lf-warning-solid);
+  }
+  [data-tone="accent"] &[data-fault="danger"] {
+    --river-ink: var(--lf-danger-solid);
+  }
+  /* The one that is chosen is the only Indigo in a grey river, and the deepest in an Indigo one. */
+  &[data-chosen] {
+    --river-ink: var(--lf-accent);
+  }
+}
+[data-direction="across"] [data-slot="funnel-river-section"] {
+  /* Water of who left is as good as the ground, and Indigo is near it: the edge has to be seen. */
+  [data-tone="accent"] &[data-gone]:not([data-fault]) {
+    --edge: color-mix(in oklab, var(--tone) 54%, var(--river-ink));
+  }
+  /*
+   * The arms of the end lie side by side at the river's deepest tone. In the dark that is nearly the
+   * ink itself, and an edge between the two would not be seen: there it is the shade.
+   */
+  &[data-step^="end"][data-deep]:not([data-fault]) {
+    --edge: color-mix(
+      in oklab,
+      color-mix(in oklab, var(--tone) 68%, var(--river-ink)) 72%,
+      var(--river-shade)
+    );
+  }
+}
+
+/*
+ * The part of a tongue that lies on one of several streams, whose light it is, and the edge between
+ * two streams that meet in one tongue. Both go with the tongue while it moves.
+ */
+[data-slot="funnel-river-strip"],
+[data-slot="funnel-river-seam"] {
+  position: absolute;
+  inset: 0;
+  transition:
+    clip-path var(--transition-duration-spring-glide) var(--ease-spring-glide),
+    background-color var(--transition-duration-spring-settle) var(--ease-spring-settle);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+/* So pale it catches little light: as much as any, and it would be a second edge in the dark. */
+[data-slot="funnel-river-glint"][data-gone] {
+  --line: color-mix(in oklab, var(--tone) 88%, var(--river-light));
+}
+
+[data-slot="funnel-river-seam"] {
+  background-color: color-mix(in oklab, var(--edge) var(--stays), var(--river-bed));
+}
+
+/* A stretch nobody has counted, whose way is the one chosen (else as in `funnel-river.css`). */
+[data-slot="funnel-river-bed"][data-chosen] {
+  border-color: var(--lf-accent);
+}
+
+/*
+ * It pours in once from its beginning, each column taking over from the one before. Across the river
+ * nothing is cut: a stream may lead on under its own cell. The 4px are what a tongue reaches back;
+ * before its turn a column shows none of them.
+ */
+@keyframes river-pour-across {
+  from {
+    clip-path: inset(-100rem calc(100% + 4px) -100rem -4px);
+  }
+  to {
+    clip-path: inset(-100rem calc(-1 * var(--pour-past)) -100rem -4px);
+  }
+}
+@keyframes river-pour-turned {
+  from {
+    clip-path: inset(-4px -100rem calc(100% + 4px) -100rem);
+  }
+  to {
+    clip-path: inset(-4px -100rem calc(-1 * var(--pour-past)) -100rem);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-direction="across"][data-draw-in] [data-slot="funnel-river-pieces"] {
+    animation: river-pour-across var(--pour-for) linear var(--pour-from) backwards;
+    &[data-turned] {
+      animation-name: river-pour-turned;
+    }
+  }
+}
+
+/* A contrast theme paints every background in its ground: edges and lines are what is left. */
+@media (forced-colors: active) {
+  [data-slot="funnel-river-seam"] {
+    background-color: CanvasText;
+  }
+  [data-slot="funnel-river-bed"][data-chosen] {
+    border-color: Highlight;
+  }
+  [data-direction="across"]
+    [data-slot="funnel-river-section"][data-chosen]:not([data-quiet])
+    > [data-slot="funnel-river-face"] {
+    background-color: Highlight;
+  }
+}
+@supports not (clip-path: shape(from 0% 0px, line to 100% 0px)) {
+  [data-slot="funnel-river-seam"] {
+    display: none;
+  }
+}

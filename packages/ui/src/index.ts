@@ -564,6 +564,11 @@ export {
 } from "./components/file-upload/files";
 export { FirstLine, type FirstLineProps } from "./components/first-line/first-line";
 export { Form, type FormProps } from "./components/form/form";
+export type {
+  FunnelRiverEnd,
+  FunnelRiverEnds,
+  FunnelRiverLoss,
+} from "./components/funnel/across/across-types";
 export {
   Funnel,
   type FunnelMark,
