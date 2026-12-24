@@ -627,6 +627,7 @@ const SHOWN = {
   0: "",
   180: "@max-[180px]:hidden",
   240: "@max-[240px]:hidden",
+  260: "@max-[260px]:hidden",
   300: "@max-[300px]:hidden",
   360: "@max-[360px]:hidden",
   420: "@max-[420px]:hidden",
