@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { SkeletonGroup } from "@/components/skeleton/skeleton";
 import { LocaleProvider } from "@/locale/locale";
 
-import { StatLabel, StatValue } from "./stat";
+import { Stat, StatGroup, StatLabel, StatValue } from "./stat";
+import { isWords } from "./stat-words";
 
 describe("a figure that is still on its way", () => {
   it("draws a placeholder in place of its children and says that it loads", () => {
@@ -69,5 +70,144 @@ describe("the mark before a figure's label", () => {
       expect(html).not.toContain("stat-label-mark");
       expect(html).toContain(">Verfügbarkeit</p>");
     }
+  });
+});
+
+describe("a group of figures to assistive tech", () => {
+  const roles = (html: string) => [...html.matchAll(/ role="([^"]+)"/g)].map(([, role]) => role);
+
+  it("is a list, and each figure an entry of it", () => {
+    const html = renderToStaticMarkup(
+      <StatGroup aria-label="Zahlen des Abends">
+        <Stat>
+          <StatLabel>Besucher</StatLabel>
+          <StatValue>318</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>Auslastung</StatLabel>
+          <StatValue>82 %</StatValue>
+        </Stat>
+      </StatGroup>,
+    );
+    expect(roles(html)).toEqual(["list", "listitem", "listitem"]);
+  });
+
+  it("stays the same where the caller had given the roles", () => {
+    const given = renderToStaticMarkup(
+      <StatGroup role="list">
+        <Stat role="listitem">
+          <StatLabel>Besucher</StatLabel>
+        </Stat>
+      </StatGroup>,
+    );
+    const own = renderToStaticMarkup(
+      <StatGroup>
+        <Stat>
+          <StatLabel>Besucher</StatLabel>
+        </Stat>
+      </StatGroup>,
+    );
+    expect(given).toBe(own);
+  });
+
+  it("gives an entry no role without a list around it", () => {
+    const figure = (
+      <Stat>
+        <StatLabel>Besucher</StatLabel>
+      </Stat>
+    );
+    expect(roles(renderToStaticMarkup(figure))).toEqual([]);
+    expect(roles(renderToStaticMarkup(<StatGroup role="group">{figure}</StatGroup>))).toEqual([
+      "group",
+    ]);
+    // Nor a figure that stands in another one, in its tooltip for example.
+    expect(
+      roles(
+        renderToStaticMarkup(
+          <StatGroup>
+            <Stat>{figure}</Stat>
+          </StatGroup>,
+        ),
+      ),
+    ).toEqual(["list", "listitem"]);
+  });
+});
+
+describe("the label's row", () => {
+  const boxes = (html: string) => html.split("self-stretch").length - 1;
+
+  it("holds the label, and the figure's row all the rest", () => {
+    const html = renderToStaticMarkup(
+      <StatGroup>
+        <Stat>
+          <StatLabel>Besucher</StatLabel>
+          <StatValue>318</StatValue>
+          <p>am Samstag</p>
+        </Stat>
+      </StatGroup>,
+    );
+    expect(boxes(html)).toBe(2);
+    expect(html).toMatch(/Besucher<\/p><\/div><div[^>]*><p[^>]*>318<\/p><p>am Samstag<\/p><\/div>/);
+  });
+
+  it("is left out where a figure has no label", () => {
+    const html = renderToStaticMarkup(
+      <StatGroup>
+        <Stat>
+          <StatValue>318</StatValue>
+        </Stat>
+      </StatGroup>,
+    );
+    expect(boxes(html)).toBe(1);
+  });
+
+  it("is not there alone, nor in a compact group that keeps to its columns", () => {
+    const figure = (
+      <Stat>
+        <StatLabel>Besucher</StatLabel>
+        <StatValue>318</StatValue>
+      </Stat>
+    );
+    expect(boxes(renderToStaticMarkup(figure))).toBe(0);
+    expect(boxes(renderToStaticMarkup(<StatGroup variant="compact">{figure}</StatGroup>))).toBe(0);
+    expect(
+      boxes(
+        renderToStaticMarkup(
+          <StatGroup variant="compact" max={3}>
+            {figure}
+          </StatGroup>,
+        ),
+      ),
+    ).toBe(2);
+  });
+});
+
+describe("words in a figure's place", () => {
+  it("are a text without a digit", () => {
+    expect(isWords("Noch nichts gezählt")).toBe(true);
+    expect(isWords(["Noch ", <b key="b">nichts</b>, " gezählt"])).toBe(true);
+    expect(isWords(<>keine Messwerte</>)).toBe(true);
+  });
+
+  it("are no figure, no sign and nothing that cannot be read", () => {
+    const Total = () => "keine";
+    for (const value of [
+      "1.284 €",
+      12,
+      ["heute um ", 14, " Uhr"],
+      "–",
+      "",
+      null,
+      <Total key="t" />,
+    ]) {
+      expect(isWords(value)).toBe(false);
+    }
+  });
+
+  it("are marked on the value, which may then wrap", () => {
+    expect(renderToStaticMarkup(<StatValue>Noch nichts gezählt</StatValue>)).toContain(
+      "data-words",
+    );
+    expect(renderToStaticMarkup(<StatValue>1.284 €</StatValue>)).not.toContain("data-words");
   });
 });

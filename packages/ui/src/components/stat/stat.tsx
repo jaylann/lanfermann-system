@@ -1,6 +1,12 @@
 import type { useRender } from "@base-ui/react/use-render";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
-import type { ComponentProps, ReactNode } from "react";
+import {
+  Children,
+  type ComponentProps,
+  type CSSProperties,
+  isValidElement,
+  type ReactNode,
+} from "react";
 
 import { FirstLine } from "@/components/first-line/first-line";
 import { Icon } from "@/components/icon/icon";
@@ -12,6 +18,9 @@ import { ruleTop } from "@/internal/rule";
 import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
 
+import { StatBox, StatGroupScope } from "./stat-group-context";
+import { isWords } from "./stat-words";
+
 export type StatGroupProps = ComponentProps<"div"> & {
   /**
    * `ruled` (the default) stands the figures in one row with hairlines between them. On an app's
@@ -19,22 +28,52 @@ export type StatGroupProps = ComponentProps<"div"> & {
    * ground a 2px rule opens it. `cards` puts each figure on a card of its own.
    *
    * `compact` is for a narrow place, a pane or a drawer, where a row would stack its figures one
-   * under the other: smaller figures, each on the well, two to a row. Set `--stat-columns` for
-   * another number (`className="[--stat-columns:3]"`). There a label or a value too long for its
-   * tile wraps; a figure that needs the whole row takes `className="col-span-2"`.
+   * under the other: smaller figures, each on the well, two to a row, or as many as `max` lets
+   * stand there. `--stat-columns` sets one number for every width instead
+   * (`className="[--stat-columns:3]"`). A value too long for its tile wraps; without `max`, a
+   * figure that needs the whole row takes `className="col-span-2"`.
    */
   variant?: "ruled" | "cards" | "compact";
+  /**
+   * The most figures that stand in a row, for a wide card whose figures would stand too close, or
+   * to keep them in threes. Fewer stand there where they have no room. In a `compact` group it
+   * also lets the row follow the group's width: up to `max` where each has 7.5rem, else two, of
+   * which a last one alone takes the whole row. Such a group is as wide as its place, so it does
+   * not go beside something else in a box that sizes to its content.
+   */
+  max?: number;
 };
 
 /**
- * A row of figures: what a dashboard shows first. They take the width there is and wrap; on a
- * phone they stand two by two. Put `Stat`s inside.
+ * A row of figures: what a dashboard shows first. Put `Stat`s inside. They take the width there
+ * is; where not all of them fit, they are divided evenly over the rows (eight stand four and
+ * four, not six and two), and on a phone they stand two by two.
+ *
+ * The figures of a row stand on one line, however many lines a label takes. In a `Card` a ruled
+ * row stands under the title: 24px in under a `CardHeader`, 20 under a `CardBar`. In a card padded
+ * by a class, run it to the card's edges and give it the card's own number, at each width:
+ * `<StatGroup className="-mx-5 stat-inset-5 sm:-mx-6 sm:stat-inset-6">` in a `Card` with
+ * `p-5 sm:p-6`.
+ *
+ * It is a list to assistive tech, each `Stat` an entry of it, so a figure is read with its label;
+ * name it with `aria-label` where no heading does. With another `role` of its own, the figures
+ * have none: take that where something other than a `Stat` stands in the group (a link around
+ * one), which a list may not hold.
  */
-export function StatGroup({ variant = "ruled", className, children, ...props }: StatGroupProps) {
+export function StatGroup({
+  variant = "ruled",
+  max,
+  role = "list",
+  className,
+  children,
+  ...props
+}: StatGroupProps) {
   return (
     <div
+      role={role}
       data-slot="stat-group"
       data-variant={variant}
+      data-max={max}
       className={cn(
         "group/stats",
         variant === "ruled" && ruleTop,
@@ -44,22 +83,31 @@ export function StatGroup({ variant = "ruled", className, children, ...props }: 
       )}
       {...props}
     >
-      {/* The grid clips: the hairline before the first figure of each line, and above the
-          figures of the first line, falls outside it. So the dividers stand only between. */}
+      {/* How many stand in a row is worked out in stat.css. The grid clips: the hairline before
+          the first figure of each line, and above the figures of the first line, falls outside
+          it. So the dividers stand only between. */}
       <div
-        className={cn(
-          "grid",
-          variant === "compact"
-            ? "grid-cols-[repeat(var(--stat-columns,2),minmax(0,1fr))] gap-2"
-            : "grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] max-sm:grid-cols-2",
-          variant === "ruled" && "overflow-clip",
-          variant === "cards" && "gap-3",
-        )}
+        data-slot="stat-group-figures"
+        className={cn(variant === "ruled" && "overflow-clip")}
+        style={max === undefined ? undefined : ({ "--stat-most": max } as CSSProperties)}
       >
-        {children}
+        <StatGroupScope list={role === "list"} lined={variant !== "compact" || max !== undefined}>
+          {children}
+        </StatGroupScope>
       </div>
     </div>
   );
+}
+
+/** The label of a figure and what stands under it, where its first child is a `StatLabel`. */
+function splitLabel(children: ReactNode): { label?: ReactNode; rest: ReactNode } {
+  const [first, ...rest] = Children.toArray(children);
+  if (!isValidElement<{ "data-slot"?: string }>(first)) return { rest: children };
+  // Written by a Server Component and handed on by a client one, it is the paragraph already.
+  if (first.type !== StatLabel && first.props["data-slot"] !== "stat-label") {
+    return { rest: children };
+  }
+  return { label: first, rest };
 }
 
 /**
@@ -67,24 +115,28 @@ export function StatGroup({ variant = "ruled", className, children, ...props }: 
  * (`StatChange`). A `Meter` placed after the value shows usage against a limit, a `Sparkline`
  * the way the figure came.
  *
- * A figure is read, not operated: flat, casting no shadow. Several stand in a `StatGroup`.
- * Server-safe; the value may be a `RollingNumber`, which rolls when the figure changes on screen.
+ * A figure is read, not operated: flat, casting no shadow. Several stand in a `StatGroup`, whose
+ * figures stand on one line where the label comes first and is the `StatLabel` itself, not a
+ * component around one. Server-safe; the value may be a `RollingNumber`, which rolls when the
+ * figure changes on screen.
  */
-export function Stat({ className, ...props }: ComponentProps<"div">) {
+export function Stat({ className, children, ...props }: ComponentProps<"div">) {
+  const { label, rest } = splitLabel(children);
   return (
-    <div
-      data-slot="stat"
+    <StatBox
+      label={label}
       className={cn(
-        "flex min-w-0 flex-col gap-1 [&>[data-slot=meter]]:mt-2 [&>[data-slot=sparkline]]:mt-2",
         // In a ruled row: a hairline before and above, of which the grid shows only the inner.
-        "group-data-[variant=ruled]/stats:-mt-px group-data-[variant=ruled]/stats:-ml-px group-data-[variant=ruled]/stats:border-t group-data-[variant=ruled]/stats:border-l group-data-[variant=ruled]/stats:border-hairline group-data-[variant=ruled]/stats:px-5 group-data-[variant=ruled]/stats:py-4 max-sm:group-data-[variant=ruled]/stats:px-4",
+        "group-data-[variant=ruled]/stats:-mt-px group-data-[variant=ruled]/stats:-ml-px group-data-[variant=ruled]/stats:border-t group-data-[variant=ruled]/stats:border-l group-data-[variant=ruled]/stats:border-hairline group-data-[variant=ruled]/stats:px-(--stat-inset) group-data-[variant=ruled]/stats:py-4",
         "group-data-[variant=cards]/stats:rounded-xl group-data-[variant=cards]/stats:bg-surface group-data-[variant=cards]/stats:px-5 group-data-[variant=cards]/stats:py-4 group-data-[variant=cards]/stats:depth-card",
         // Compact: each figure on the well, the recessed strip of a card's footer. Read, so flat.
         "group-data-[variant=compact]/stats:rounded-lg group-data-[variant=compact]/stats:bg-well group-data-[variant=compact]/stats:px-3 group-data-[variant=compact]/stats:py-2.5",
         className,
       )}
       {...props}
-    />
+    >
+      {rest}
+    </StatBox>
   );
 }
 
@@ -107,8 +159,8 @@ export type StatLabelProps = ComponentProps<"p"> & {
 };
 
 /**
- * What the figure is, in a few words: „Umsatz im November“. It stays on one line, cut short where
- * the column is narrower; in a compact group, whose tiles are narrow, it wraps instead.
+ * What the figure is, in a few words: „Umsatz im November“. In a `StatGroup` it wraps where the
+ * column is narrower, so nothing of it is lost to a finger; alone it stays on one line, cut short.
  */
 export function StatLabel({ mark, className, children, ...props }: StatLabelProps) {
   const marked = drawn(mark);
@@ -118,7 +170,7 @@ export function StatLabel({ mark, className, children, ...props }: StatLabelProp
       className={cn(
         "text-sm text-fg-muted",
         // With a mark only the words are cut short: a tile's edge and shadow reach past the line.
-        marked ? "flex min-w-0 items-start gap-1.5 whitespace-nowrap" : "truncate",
+        marked && "flex min-w-0 items-start gap-1.5",
         compactWrap,
         className,
       )}
@@ -128,7 +180,9 @@ export function StatLabel({ mark, className, children, ...props }: StatLabelProp
         <>
           {/* On the first line of a label that wraps. */}
           <FirstLine data-slot="stat-label-mark">{mark}</FirstLine>
-          <span className={cn("min-w-0 truncate", compactWrap)}>{children}</span>
+          <span data-slot="stat-label-words" className={cn("min-w-0", compactWrap)}>
+            {children}
+          </span>
         </>
       ) : (
         children
@@ -164,10 +218,12 @@ export type StatValueProps = ComponentProps<"p"> & {
 
 /**
  * The figure, large and in tabular digits. Plain text, or a `RollingNumber`. It never breaks: a
- * figure split over two lines reads as two. Only in a compact group's narrow tiles does a long
- * one (words such as „keine Messwerte“) wrap, rather than run out of its tile; keep a number
- * with its unit there by a no-break space (`184&nbsp;ms`), as `Intl` writes it. Until it is
- * known, `loading`.
+ * figure split over two lines reads as two. Words in its place do, in any `StatGroup`: a text
+ * without a digit („Noch nichts gezählt“) wraps where its column is narrower. For words with a
+ * number among them („heute um 14:32“) say it yourself: `className="whitespace-normal"`. In a
+ * compact group's narrow tiles any long value wraps; keep a number with its unit there by a
+ * no-break space (`184&nbsp;ms`), as `Intl` writes it. A figure as long as „1.234.567,00 €“ has no
+ * room in half a phone: write it short („1,2 Mio. €“). Until it is known, `loading`.
  */
 export function StatValue({
   total,
@@ -182,8 +238,9 @@ export function StatValue({
     <p
       data-slot="stat-value"
       data-loading={loading ? "" : undefined}
+      data-words={isWords(children) ? "" : undefined}
       className={cn(
-        "text-xl font-medium whitespace-nowrap text-fg tabular-nums",
+        "text-xl font-medium text-fg tabular-nums",
         "group-data-[variant=compact]/stats:text-lg",
         // A little too wide for its half of a small phone, a rolling figure draws together rather than
         // run over the rule beside it.
