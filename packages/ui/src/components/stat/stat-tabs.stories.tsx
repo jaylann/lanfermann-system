@@ -1,15 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
-import { Card, CardContent } from "@/components/card/card";
+import { Badge, type BadgeProps } from "@/components/badge/badge";
+import { Card, CardBar, CardContent } from "@/components/card/card";
+import { Heading } from "@/components/heading/heading";
 import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
 import { STORY_PROVIDERS, StoryLogo } from "@/components/icon-tile/story-marks";
 import { Tabs, TabsPanel } from "@/components/tabs/tabs";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 
 import { StatChange, type StatChangeProps } from "./stat";
-import { StatTab, StatTabsList } from "./stat-tabs";
+import { StatTab, StatTabsList, type StatTabsListProps } from "./stat-tabs";
 
 const meta = {
   title: "Components/StatTabs",
@@ -535,5 +537,563 @@ export const WithTiles: Story = {
       const label = tab.querySelector('[data-slot="stat-tab-label"]');
       await expect(label && getComputedStyle(label).overflow).toBe("visible");
     }
+  },
+};
+
+/** A figure of the boards below, known by a short name, with the word or the change it is judged by. */
+type Vital = {
+  id: string;
+  label: string;
+  description: string;
+  value: string;
+  badge: string;
+  badgeTone: BadgeProps["tone"];
+  change: string;
+  trend: StatChangeProps["trend"];
+  tone: StatChangeProps["tone"];
+};
+
+/** How fast the pages of a made-up shop load. */
+const VITALS: Vital[] = [
+  {
+    id: "lcp",
+    label: "LCP",
+    description: "Größtes Element sichtbar",
+    value: "2,1 s",
+    badge: "Gut",
+    badgeTone: "success",
+    change: "−0,3 s",
+    trend: "down",
+    tone: "positive",
+  },
+  {
+    id: "inp",
+    label: "INP",
+    description: "Antwort auf eine Eingabe",
+    value: "240 ms",
+    badge: "Mittel",
+    badgeTone: "warning",
+    change: "+18 ms",
+    trend: "up",
+    tone: "negative",
+  },
+  {
+    id: "cls",
+    label: "CLS",
+    description: "Verschiebung beim Laden",
+    value: "0,04",
+    badge: "Gut",
+    badgeTone: "success",
+    change: "0,00",
+    trend: "flat",
+    tone: "neutral",
+  },
+  {
+    id: "fcp",
+    label: "FCP",
+    description: "Erster Inhalt sichtbar",
+    value: "1,2 s",
+    badge: "Gut",
+    badgeTone: "success",
+    change: "−0,1 s",
+    trend: "down",
+    tone: "positive",
+  },
+  {
+    id: "ttfb",
+    label: "TTFB",
+    description: "Erste Antwort des Servers",
+    value: "1,9 s",
+    badge: "Langsam",
+    badgeTone: "danger",
+    change: "+0,4 s",
+    trend: "up",
+    tone: "negative",
+  },
+];
+
+type VitalCardsProps = Pick<StatTabsListProps, "layout" | "className"> & {
+  /** Two lists of a board need names of their own. */
+  name?: string;
+  figures?: readonly Vital[];
+  /** The second line under each label. */
+  described?: boolean;
+  /** What stands under each figure. */
+  under?: "badge" | "change";
+  disabled?: string;
+  /** Each card a link to an address that says which figure is shown; called with it on a press. */
+  onFollow?: (address: string) => void;
+};
+
+/** A link as an app's router has one: a plain press changes the address without a new page. */
+function RouterLink({
+  onFollow,
+  onClick,
+  ...props
+}: ComponentProps<"a"> & { href: string; onFollow: (address: string) => void }) {
+  return (
+    <a
+      {...props}
+      onClick={(event) => {
+        onClick?.(event);
+        event.preventDefault();
+        onFollow(props.href);
+      }}
+    />
+  );
+}
+
+/** Figures, each on a card of its own. */
+function VitalCards({
+  name = "Messwert",
+  figures = VITALS.slice(0, 3),
+  described = true,
+  under = "badge",
+  disabled,
+  onFollow,
+  ...props
+}: VitalCardsProps) {
+  return (
+    <StatTabsList variant="cards" aria-label={name} {...props}>
+      {figures.map((each) => (
+        <StatTab
+          key={each.id}
+          value={each.id}
+          label={each.label}
+          description={described && each.description}
+          disabled={each.id === disabled}
+          change={
+            under === "badge" ? (
+              <Badge tone={each.badgeTone}>{each.badge}</Badge>
+            ) : (
+              <StatChange render={<span />} trend={each.trend} tone={each.tone}>
+                {each.change}
+              </StatChange>
+            )
+          }
+          {...(onFollow && {
+            nativeButton: false,
+            render: <RouterLink href={`?messwert=${each.id}`} onFollow={onFollow} />,
+          })}
+        >
+          {each.value}
+        </StatTab>
+      ))}
+    </StatTabsList>
+  );
+}
+
+/** Four weeks of one figure, from a fixed wave so every capture agrees. */
+const WAVES = VITALS.map(({ id }, nth) => ({
+  id,
+  days: Array.from({ length: 28 }, (_, index) => ({
+    tag: `2026-11-${String(index + 1).padStart(2, "0")}`,
+    wert: 2 + nth * 0.4 - index * 0.02 + Math.sin(index / (2 + nth * 0.6)) * 0.25,
+  })),
+}));
+
+/** The cards on the page's ground, and under them the chart of the chosen one on its own card. */
+function Speed({ initial = "lcp", ...props }: VitalCardsProps & { initial?: string }) {
+  const [shown, setShown] = useState(initial);
+  const vital = VITALS.find(({ id }) => id === shown) ?? VITALS[0]!;
+  return (
+    <Tabs value={shown} onValueChange={(next) => setShown(next as string)} className="gap-3">
+      <VitalCards {...props} />
+      <TabsPanel value={shown}>
+        <Card>
+          <CardBar>
+            <Heading level={2} size="label">
+              {vital.description}
+            </Heading>
+            <span className="text-sm text-fg-muted">Die letzten vier Wochen</span>
+          </CardBar>
+          <CardContent>
+            <TimeSeriesChart
+              data={WAVES.find(({ id }) => id === shown)?.days ?? []}
+              x="tag"
+              series={[{ key: "wert", label: vital.label }]}
+              label={`${vital.description} in den letzten vier Wochen`}
+              variant="area"
+              tone="accent"
+              format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+              height={200}
+              drawIn={false}
+            />
+          </CardContent>
+        </Card>
+      </TabsPanel>
+    </Tabs>
+  );
+}
+
+const cardsVisual = {
+  viewport: { width: 1440, height: 560 },
+  motion: [{ name: "glide", click: '[data-slot="stat-tab"]:nth-of-type(3)', frames: 8 }],
+};
+
+/**
+ * `variant="cards"`: each figure on a card of its own, a short name with what it stands for under
+ * it, and a word that judges it. The chosen one has the accent as its outline, which glides to
+ * the next. The cards stand on the page's ground, and the chart on a card of its own under them.
+ */
+export const Cards: Story = {
+  parameters: { visual: cardsVisual },
+  render: () => <Speed />,
+};
+
+/** On a phone each card is one compact row, and the outline glides down the page. */
+export const CardsPhone: Story = {
+  parameters: { visual: { ...cardsVisual, viewport: { width: 390, height: 640 } } },
+  render: () => <Speed />,
+};
+
+/** The boards of `CardsBoard`: two to five figures, by what stands on each card. */
+const BOARDS: (Pick<VitalCardsProps, "described" | "under"> & { count: number; title: string })[] =
+  [
+    { count: 2, title: "Zwei, mit einem Wort", described: true, under: "badge" },
+    { count: 3, title: "Drei, mit der Veränderung", described: true, under: "change" },
+    { count: 4, title: "Vier, ohne zweite Zeile", described: false, under: "badge" },
+    { count: 5, title: "Fünf, mit einem Wort", described: true, under: "badge" },
+    { count: 5, title: "Fünf, ohne zweite Zeile", described: false, under: "change" },
+  ];
+
+function Boards() {
+  return (
+    <div className="flex flex-col gap-8">
+      {BOARDS.map(({ count, title, ...props }) => (
+        <div key={title} className="flex flex-col gap-3">
+          <p className="text-sm text-fg-muted">{title}</p>
+          <Tabs defaultValue={VITALS[count - 2]!.id}>
+            <VitalCards name={title} figures={VITALS.slice(0, count)} {...props} />
+          </Tabs>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Two to five figures, with and without the second line, with a `Badge` and a `StatChange`. */
+export const CardsBoard: Story = {
+  parameters: { visual: { viewport: { width: 1440, height: 1080 } } },
+  render: () => <Boards />,
+};
+
+/** The same board on a phone. */
+export const CardsBoardPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1960 } } },
+  render: () => <Boards />,
+};
+
+/** Figures whose names are as long as German has them, one without a word under it. */
+const LONG: Vital[] = [
+  {
+    ...VITALS[0]!,
+    label: "Seitenladegeschwindigkeit",
+    description: "Bis das größte Element der Seite zu sehen ist",
+    badge: "Verbesserungswürdig",
+    badgeTone: "warning",
+  },
+  { ...VITALS[1]!, value: "1.234.567 €", label: "Umsatz", description: "Netto" },
+  { ...VITALS[2]!, label: "CLS", description: "Layoutverschiebungswahrscheinlichkeit" },
+];
+
+/** The long names; the last figure has nothing under it. */
+function LongCards(props: Pick<StatTabsListProps, "layout">) {
+  return (
+    <Tabs defaultValue="lcp">
+      <StatTabsList variant="cards" aria-label="Kennzahl" {...props}>
+        {LONG.map((each, index) => (
+          <StatTab
+            key={each.id}
+            value={each.id}
+            label={each.label}
+            description={each.description}
+            change={index < 2 && <Badge tone={each.badgeTone}>{each.badge}</Badge>}
+          >
+            {each.value}
+          </StatTab>
+        ))}
+      </StatTabsList>
+    </Tabs>
+  );
+}
+
+/**
+ * Names over more than one line, a long figure and a figure without a word under it: the cards
+ * stay equally wide and high, and the figures on one line.
+ */
+export const CardsLongNames: Story = {
+  parameters: { visual: { viewport: { width: 1040, height: 240 } } },
+  render: () => <LongCards />,
+};
+
+/**
+ * The narrowest phone, and as a test: words, figure and its word have no room beside each other,
+ * so the word stands under the figure in every card, and nothing is cut or reaches past its card.
+ */
+export const CardsNarrowest: Story = {
+  parameters: { visual: { viewport: { width: 320, height: 380 } } },
+  render: () => (
+    <div className="max-w-72">
+      <LongCards layout="container" />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const list = canvas.getByRole("tablist");
+    await waitFor(() => expect(list).toHaveAttribute("data-tight"));
+    await expect(cutIn(list)).toEqual([]);
+  },
+};
+
+/** A figure that cannot be drawn right now: its card lies flat and takes no press. */
+export const CardsDisabled: Story = {
+  parameters: { visual: { viewport: { width: 860, height: 200 } } },
+  render: () => (
+    <Tabs defaultValue="lcp">
+      <VitalCards disabled="inp" />
+    </Tabs>
+  ),
+};
+
+/** What a label's second line looks like in the default look. */
+export const WithDescription: Story = {
+  parameters: { visual: { viewport: { width: 860, height: 200 } } },
+  render: () => (
+    <Card className="mx-auto max-w-3xl">
+      <CardContent>
+        <Tabs defaultValue="lcp">
+          <StatTabsList aria-label="Messwert">
+            {VITALS.slice(0, 4).map((each) => (
+              <StatTab
+                key={each.id}
+                value={each.id}
+                label={each.label}
+                description={each.description}
+              >
+                {each.value}
+              </StatTab>
+            ))}
+          </StatTabsList>
+        </Tabs>
+      </CardContent>
+    </Card>
+  ),
+};
+
+/** The parts of the cards of `list` whose text reaches past its card's padding, by their text. */
+function cutIn(list: HTMLElement) {
+  const out: string[] = [];
+  for (const tab of list.querySelectorAll<HTMLElement>('[data-slot="stat-tab"]')) {
+    const box = tab.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(tab).paddingLeft) - 0.5;
+    const bounds = list.getBoundingClientRect();
+    if (box.right > bounds.right + 0.5) out.push(`card ${tab.textContent}`);
+    const parts = ["label", "description", "value", "change"].map((part) =>
+      tab.querySelector(`[data-slot="stat-tab-${part}"]`),
+    );
+    const boxes = parts.flatMap((part) => {
+      if (!part) return [];
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      return [{ text: part.textContent, at: range.getBoundingClientRect() }];
+    });
+    for (const { text, at } of boxes) {
+      const past = at.left < box.left + inset || at.right > box.right - inset;
+      // Two parts on each other: the words would run under the figure.
+      const over = boxes.some(
+        ({ at: other }) =>
+          other !== at &&
+          at.left < other.right - 0.5 &&
+          other.left < at.right - 0.5 &&
+          at.top < other.bottom - 4 &&
+          other.top < at.bottom - 4,
+      );
+      if (past || over) out.push(text);
+    }
+  }
+  return out;
+}
+
+/** How far, in px, the outline stands from the chosen card's edge, less the 2px it reaches out. */
+function outlineOff(list: HTMLElement) {
+  const chosen = find(list, '[data-slot="stat-tab"][data-active]').getBoundingClientRect();
+  const outline = find(list, '[data-slot="stat-tabs-indicator"]').getBoundingClientRect();
+  return Math.max(
+    Math.abs(chosen.left - 2 - outline.left),
+    Math.abs(chosen.top - 2 - outline.top),
+    Math.abs(chosen.width + 4 - outline.width),
+    Math.abs(chosen.height + 4 - outline.height),
+  );
+}
+
+/** The boxes of a part of every card of `list`. */
+const boxesOf = (list: HTMLElement, slot: string) =>
+  [...list.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`)].map((part) =>
+    part.getBoundingClientRect(),
+  );
+
+/** How far apart the numbers are. */
+const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+
+/**
+ * As a test, by the card's own width: in one row the cards are as wide and as high as each other
+ * and their figures stand on one line, also where one name wraps and one has nothing under its
+ * figure; narrower they stand one under the other, nothing cut. The outline is on its card at
+ * once when the layout changes.
+ */
+export const CardsByWidth: Story = {
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {[60, 54, 44, 24, 18].map((width) => (
+        <div key={width} data-card={width} className="@container" style={{ width: `${width}rem` }}>
+          <LongCards layout="container" />
+        </div>
+      ))}
+      <div data-card="resized" className="@container" style={{ width: "44rem" }}>
+        <Tabs defaultValue="cls">
+          <VitalCards layout="container" />
+        </Tabs>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const box = (name: string | number) => find(canvasElement, `[data-card="${name}"]`);
+    const list = (name: string | number) => find(box(name), '[data-slot="stat-tabs-list"]');
+
+    for (const width of [60, 54]) {
+      await step(`${width}rem: one row, equal cards, the figures on one line`, async () => {
+        const cards = boxesOf(list(width), "stat-tab");
+        await expect(spread(cards.map(({ top }) => top))).toBeLessThan(0.5);
+        await expect(spread(cards.map((card) => card.width))).toBeLessThan(0.5);
+        await expect(spread(cards.map((card) => card.height))).toBeLessThan(0.5);
+        const gap = cards[1]!.left - cards[0]!.right;
+        await expect(gap).toBeCloseTo(12, 0);
+        const figures = boxesOf(list(width), "stat-tab-value");
+        await expect(spread(figures.map(({ top }) => top))).toBeLessThan(0.5);
+        await expect(cutIn(list(width))).toEqual([]);
+      });
+    }
+
+    // Whether the longest word is hyphenated in the row or sends it down is the browser's to say.
+    await step("44rem: nothing cut, whichever layout has room for the longest word", async () => {
+      await expect(cutIn(list(44))).toEqual([]);
+    });
+
+    for (const width of [24, 18]) {
+      await step(`${width}rem: one under the other, nothing cut`, async () => {
+        await expect(rowsOf(list(width))).toBe(3);
+        await expect(cutIn(list(width))).toEqual([]);
+        const figures = boxesOf(list(width), "stat-tab-value");
+        // The figures' column ends on one line, whatever stands beside it.
+        await expect(spread(figures.map(({ right }) => right))).toBeLessThan(0.5);
+      });
+    }
+
+    await step("narrowed and widened: the outline is on the chosen card at once", async () => {
+      for (const [width, rows] of [
+        ["24.03rem", 3],
+        ["44.03rem", 1],
+      ] as const) {
+        const { rows: now } = await afterResize(box("resized"), width, rows);
+        await expect(now).toBe(rows);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        await expect(outlineOff(list("resized"))).toBeLessThan(0.1);
+      }
+    });
+  },
+};
+
+/** A page that keeps the choice in its address: each card a link, the choice read from it. */
+function Linked() {
+  const [address, setAddress] = useState("?messwert=lcp");
+  const shown = new URLSearchParams(address).get("messwert");
+  return (
+    <Tabs value={shown}>
+      <VitalCards onFollow={setAddress} />
+      <TabsPanel value={shown}>
+        <p data-address className="text-fg-body">
+          {address}
+        </p>
+      </TabsPanel>
+    </Tabs>
+  );
+}
+
+/**
+ * As a test: the cards are links, and tabs all the same. The arrow keys move the focus, Enter
+ * follows the link, the address says which figure is shown, and the outline ends on its card.
+ */
+export const CardsAsLinks: Story = {
+  render: () => <Linked />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const tab = (name: RegExp) => canvas.getByRole("tab", { name });
+    const list = canvas.getByRole("tablist");
+    const address = () => find(canvasElement, "[data-address]").textContent;
+
+    await step("each card is a link that is a tab, named by all it says", async () => {
+      await expect(tab(/^LCP/)).toHaveAttribute("aria-selected", "true");
+      await expect(tab(/^INP/).tagName).toBe("A");
+      await expect(tab(/^INP/)).toHaveAttribute("href", "?messwert=inp");
+      await expect(tab(/^INP/)).toHaveAccessibleName(
+        /INP\s*Antwort auf eine Eingabe\s*240 ms\s*Mittel/,
+      );
+    });
+
+    await step("a press follows the link, and the outline ends on the card", async () => {
+      await userEvent.click(tab(/^CLS/));
+      await waitFor(() => expect(tab(/^CLS/)).toHaveAttribute("aria-selected", "true"));
+      await expect(address()).toBe("?messwert=cls");
+      await waitFor(() => expect(outlineOff(list)).toBeLessThan(0.1));
+    });
+
+    await step("the arrow keys move on, and Enter follows", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect(tab(/^INP/)).toHaveFocus();
+      await expect(tab(/^CLS/)).toHaveAttribute("aria-selected", "true");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(tab(/^INP/)).toHaveAttribute("aria-selected", "true"));
+      await expect(address()).toBe("?messwert=inp");
+    });
+  },
+};
+
+/**
+ * The keyboard path on cards, as a test: one stop, the arrows move, Enter and Space choose, and
+ * the outline glides to the chosen card, drawn once all the way.
+ */
+export const CardsKeyboard: Story = {
+  render: () => <Speed />,
+  play: async ({ canvas, userEvent, step }) => {
+    const tab = (name: RegExp) => canvas.getByRole("tab", { name });
+    const list = canvas.getByRole("tablist", { name: "Messwert" });
+    const own = () =>
+      [...list.querySelectorAll('[data-slot="stat-tab"]')].filter(
+        (each) =>
+          !["none", "normal"].includes(getComputedStyle(each, "::after").content) &&
+          getComputedStyle(each, "::after").display !== "none",
+      );
+
+    await step("Tab reaches the chosen card, whose outline is the list's", async () => {
+      await userEvent.tab();
+      await expect(tab(/^LCP/)).toHaveFocus();
+      await expect(outlineOff(list)).toBeLessThan(0.1);
+      await expect(own()).toHaveLength(0);
+    });
+
+    await step("the arrows move without choosing; Enter chooses", async () => {
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+      await expect(tab(/^CLS/)).toHaveFocus();
+      await expect(tab(/^LCP/)).toHaveAttribute("aria-selected", "true");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(tab(/^CLS/)).toHaveAttribute("aria-selected", "true"));
+      await expect(own()).toHaveLength(0);
+      await waitFor(() => expect(outlineOff(list)).toBeLessThan(0.1));
+    });
+
+    await step("Home and Space choose the first again, and the panel is its own", async () => {
+      await userEvent.keyboard("{Home} ");
+      await waitFor(() => expect(tab(/^LCP/)).toHaveAttribute("aria-selected", "true"));
+      await expect(canvas.getByRole("tabpanel")).toHaveAccessibleName(/^LCP/);
+    });
   },
 };

@@ -91,3 +91,77 @@ describe("a list of stat tabs", () => {
     expect(classesOf(html, "stat-tab-change")).toContain("group-data-measuring/stat-tabs:w-max");
   });
 });
+
+/** Three figures on cards of their own, the first chosen, as the server writes them. */
+function cards(layout?: StatTabsListProps["layout"]) {
+  return renderToStaticMarkup(
+    <Tabs defaultValue="lcp">
+      <StatTabsList variant="cards" aria-label="Messwert" layout={layout}>
+        <StatTab value="lcp" label="LCP" description="Größtes Element sichtbar" change="Gut">
+          2,1 s
+        </StatTab>
+        <StatTab value="cls" label="CLS" change={false}>
+          0,04
+        </StatTab>
+        <StatTab
+          value="inp"
+          label="INP"
+          nativeButton={false}
+          render={<a href="?messwert=inp">INP</a>}
+        >
+          240 ms
+        </StatTab>
+      </StatTabsList>
+    </Tabs>,
+  );
+}
+
+describe("stat tabs on cards of their own", () => {
+  it("stand one under the other until there is room, in either layout", () => {
+    for (const [layout, from] of [
+      ["window", "sm"],
+      ["container", "@lg"],
+    ] as const) {
+      const classes = classesOf(cards(layout), "stat-tabs-list");
+      expect(classes).toContain("grid-cols-[minmax(min(8rem,40%),1fr)_auto_auto]");
+      expect(classes).toContain(`${from}:not-data-squeezed:grid-flow-col`);
+      expect(classes).not.toContain("grid-cols-2");
+      const tab = classesOf(cards(layout), "stat-tab");
+      expect(tab).toContain("grid-cols-subgrid");
+      expect(tab).toContain(`${from}:group-not-data-squeezed/stat-tabs:grid-rows-subgrid`);
+    }
+  });
+
+  it("have no mark before the label, and the second line under it", () => {
+    const html = cards();
+    expect(html).not.toContain('data-slot="stat-tab-mark"');
+    expect(html).toMatch(/LCP<\/span><span data-slot="stat-tab-description"[^>]*>Größtes Element/);
+    expect(html.match(/data-slot="stat-tab-description"/g)).toHaveLength(1);
+  });
+
+  it("leave no box for a change that draws nothing", () => {
+    expect(cards().match(/data-slot="stat-tab-change"/g)).toHaveLength(1);
+  });
+
+  it("show the chosen one on the server too: the outline that glides has no place there yet", () => {
+    const html = cards();
+    expect(tagOf(html, "stat-tabs-indicator")).toMatch(/\shidden=/);
+    expect(tagOf(html, "stat-tab")).toMatch(/\sdata-active=/);
+    expect(classesOf(html, "stat-tab")).toContain(
+      "group-has-[&gt;[data-slot=stat-tabs-indicator][hidden]]/stat-tabs:data-active:after:block",
+    );
+  });
+
+  it("may be links", () => {
+    expect(cards()).toMatch(
+      /<a [^>]*href="\?messwert=inp"[^>]*role="tab"|<a [^>]*role="tab"[^>]*href="\?messwert=inp"/,
+    );
+  });
+
+  it("change nothing about a list without the variant", () => {
+    const html = markup();
+    expect(tagOf(html, "stat-tabs-list")).not.toContain("data-variant");
+    expect(html).toContain('data-slot="stat-tab-mark"');
+    expect(html).not.toContain("subgrid");
+  });
+});

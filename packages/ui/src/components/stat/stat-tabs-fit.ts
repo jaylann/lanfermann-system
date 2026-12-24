@@ -8,6 +8,11 @@
  * list is laid out without `data-squeezed`, each change on one line (`data-measuring`), and every
  * figure and change is compared with the column it stands in. The answer depends only on that
  * layout, never on the one shown at the moment, so the list cannot swing between the two.
+ *
+ * With `variant="cards"` a card's words are measured too, since they are never cut: a row has no
+ * room either where the longest word of a label or of its second line is wider than its card.
+ * What stands one under the other then is measured once more, for `data-tight`: whether words,
+ * figure and change have room beside each other, or the change goes under the figure.
  */
 
 /** One tab as it would stand in the row: the width of its column, of its figure, of its change. */
@@ -18,14 +23,18 @@ export type TabRoom = {
   value: number;
   /** How it moved, on one line; 0 where the tab has no change. */
   change: number;
+  /** The longest word of its label and second line, on a card; elsewhere they may be cut. */
+  word?: number;
 };
 
 /** Boxes are laid out on fractions of a pixel: half of one over is not yet a cut. */
 const SLACK = 0.5;
 
-/** Whether any figure or change of the row is wider than its column. */
+/** Whether any figure, change or word of the row is wider than its column. */
 export function overflows(tabs: readonly TabRoom[]): boolean {
-  return tabs.some(({ column, value, change }) => Math.max(value, change) > column + SLACK);
+  return tabs.some(
+    ({ column, value, change, word = 0 }) => Math.max(value, change, word) > column + SLACK,
+  );
 }
 
 /** The width of the first element `selector` finds in `tab`, 0 without one. */
@@ -33,21 +42,62 @@ function widthOf(tab: Element, selector: string): number {
   return tab.querySelector(selector)?.getBoundingClientRect().width ?? 0;
 }
 
+/** Whether each figure of `list` stands on a card of its own (`variant="cards"`). */
+const isCards = (list: HTMLElement) => list.dataset.variant === "cards";
+
+/** The tabs of `list`, in the page's order. */
+const tabsOf = (list: HTMLElement) => [
+  ...list.querySelectorAll<HTMLElement>('[data-slot="stat-tab"]'),
+];
+
+/** What `read` finds while each change stands on one line and each word of a card on its own. */
+function measuring<T>(list: HTMLElement, read: () => T): T {
+  list.dataset.measuring = "";
+  const found = read();
+  delete list.dataset.measuring;
+  return found;
+}
+
+/** The longest word of a card's label and of its second line, while the list measures. */
+const wordOf = (tab: Element) =>
+  Math.max(
+    widthOf(tab, '[data-slot="stat-tab-label"]'),
+    widthOf(tab, '[data-slot="stat-tab-description"]'),
+  );
+
 /**
  * The tabs of `list` as they would stand in the layout its classes give it, without
  * `data-squeezed` and with each change on one line. Leaves `data-squeezed` off.
  */
 function measureRooms(list: HTMLElement): TabRoom[] {
   delete list.dataset.squeezed;
-  list.dataset.measuring = "";
-  const rooms = [...list.querySelectorAll('[data-slot="stat-tab"]')].map((tab): TabRoom => ({
-    // The label stretches across the column; it may be cut, so it is not measured itself.
-    column: widthOf(tab, '[data-slot="stat-tab-label"]'),
-    value: widthOf(tab, '[data-slot="stat-tab-value"]'),
-    change: widthOf(tab, '[data-slot="stat-tab-change"]'),
-  }));
-  delete list.dataset.measuring;
-  return rooms;
+  const cards = isCards(list);
+  return measuring(list, () =>
+    tabsOf(list).map((tab): TabRoom => ({
+      // The label stretches across the column; it may be cut, so it is not measured itself. On
+      // a card the box round both lines does.
+      column: widthOf(tab, `[data-slot="stat-tab-${cards ? "words" : "label"}"]`),
+      value: widthOf(tab, '[data-slot="stat-tab-value"]'),
+      change: widthOf(tab, '[data-slot="stat-tab-change"]'),
+      word: cards ? wordOf(tab) : undefined,
+    })),
+  );
+}
+
+/**
+ * Whether the cards of `list`, one under the other, have no room for their words, their figure
+ * and their change beside each other: the three columns reach past the list, or leave the words
+ * less than the longest of them.
+ */
+function tightRows(list: HTMLElement): boolean {
+  return measuring(list, () => {
+    const width = list.getBoundingClientRect().width;
+    return tabsOf(list).some(
+      (tab) =>
+        tab.getBoundingClientRect().width > width + SLACK ||
+        wordOf(tab) > widthOf(tab, '[data-slot="stat-tab-words"]') + SLACK,
+    );
+  });
 }
 
 /**
@@ -102,9 +152,10 @@ function highlightPlace(list: HTMLElement, tab: HTMLElement): Record<string, str
  * chosen tab was, outside a card that has just narrowed, and then glide across the other figures
  * as if another had been chosen. Only a choice travels; this change of layout does not (as the
  * `SegmentedControl`'s thumb). The layout's own steps (a window crossing 40rem, a card crossing
- * `@lg`) are Base UI's alone and glide as they always did.
+ * `@lg`) are Base UI's alone and glide as they always did; on cards the list calls this for every
+ * new width of its own, since an outline that ran after its card would stand across it.
  */
-function placeHighlight(list: HTMLElement): void {
+export function seatStatTabs(list: HTMLElement): void {
   const highlight = list.querySelector<HTMLElement>('[data-slot="stat-tabs-indicator"]');
   const chosen = list.querySelector<HTMLElement>('[data-slot="stat-tab"][data-active]');
   if (!highlight || !chosen) return;
@@ -119,14 +170,20 @@ function placeHighlight(list: HTMLElement): void {
 
 /**
  * Measures `list` in the layout its classes give it and sets `data-squeezed` where a figure or a
- * change would not fit. Both attributes are written straight on the element, never rendered, so
- * a resize does not render the list; the layouts in between are never painted, as nothing is
- * drawn before the function returns. Where the list goes two abreast or back, the highlight goes
- * with the chosen tab in the same frame.
+ * change would not fit, and on cards that stand one under the other `data-tight`. The attributes
+ * are written straight on the element, never rendered, so a resize does not render the list; the
+ * layouts in between are never painted, as nothing is drawn before the function returns. Where
+ * the list goes two abreast or back, the highlight goes with the chosen tab in the same frame.
  */
 export function fitStatTabs(list: HTMLElement): void {
-  const was = list.dataset.squeezed !== undefined;
-  const squeezed = overflows(measureRooms(list));
-  if (squeezed) list.dataset.squeezed = "";
-  if (squeezed !== was) placeHighlight(list);
+  const layout = () => `${list.dataset.squeezed} ${list.dataset.tight}`;
+  const was = layout();
+  delete list.dataset.tight;
+  const rooms = measureRooms(list);
+  // Cards one under the other share a row with nobody. One row is a grid that flows in columns,
+  // whichever of the classes made it one.
+  const stacked = () => isCards(list) && !getComputedStyle(list).gridAutoFlow.startsWith("column");
+  if (!stacked() && overflows(rooms)) list.dataset.squeezed = "";
+  if (stacked() && tightRows(list)) list.dataset.tight = "";
+  if (layout() !== was) seatStatTabs(list);
 }
