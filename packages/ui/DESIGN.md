@@ -960,7 +960,7 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   until the sheet covers it: leaving at once, both were nearly gone for a moment and the change read
   as a blink. After a tap there was no readout, and so nothing to hold.
   **It closes the way it opened.** The same press again closes it, as do Escape and a press
-  elsewhere; Tab past its last link does too, and like Escape gives the focus back to the chart, not
+  elsewhere; Tab past its last link does too, or Shift and Tab before its first stop, and like Escape gives the focus back to the chart, not
   to the end of the page. Under a finger its rows are 44px high with no dead gap between them, and
   the whole row of a link is pressed.
   Not taken: three events and a key that unfolds the rest (a second press for what the first one

@@ -377,6 +377,15 @@ export function MarkList({
           ref={sheet}
           // Not the first link in it: a long list would open scrolled down to that.
           initialFocus={sheet}
+          onKeyDown={({ key, shiftKey }) => {
+            if (key !== "Tab" || !shiftKey) return;
+            // Left backwards it would stay open, and the chart's keys would walk on behind it.
+            requestAnimationFrame(() => {
+              if (!sheet.current || sheet.current.contains(document.activeElement)) return;
+              list.close(true);
+              list.giveBack();
+            });
+          }}
           aria-label={label}
           {...standing(said, side, box, list.raised)}
           className="max-w-full p-0"

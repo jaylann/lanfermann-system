@@ -359,6 +359,16 @@ const keyboard: Story["play"] = async ({ canvasElement, step }) => {
     await expect(chipOf(canvasElement, LAST)).toHaveAttribute("data-lit");
   });
 
+  await step("Shift and Tab before its first stop does the same", async () => {
+    await user.keyboard(" ");
+    const sheet = await opened();
+    await waitFor(() => expect(sheet).toContainElement(document.activeElement as HTMLElement));
+    await user.tab({ shift: true });
+    await closed();
+    await waitFor(() => expect(chart).toHaveFocus());
+    await expect(chipOf(canvasElement, LAST)).toHaveAttribute("data-lit");
+  });
+
   await step("A day with one event has nothing to open", async () => {
     await user.keyboard(`{ArrowLeft>${LAST - ONE}/}`);
     await expect(chipOf(canvasElement, ONE)).toHaveAttribute("data-lit");
