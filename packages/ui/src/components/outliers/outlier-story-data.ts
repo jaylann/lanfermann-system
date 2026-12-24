@@ -84,6 +84,17 @@ const bookings = { one: "Buchung", other: "Buchungen" };
 const courseWords = { rate: "Belegt", worth: "Unterschied in Buchungen" };
 
 export const courses = against([...loud, ...open, ...quiet]);
+/**
+ * Three right on the edge of their ranges. The page's own rule counts the edge as differing, and it says
+ * so for two of them; the third is left to its range, within which it is.
+ */
+export const onTheEdge: OutlierPart[] = courses.flatMap((part) => {
+  const [low, high] = part.chance ?? [];
+  if (part.name === "Gitarre") return [{ ...part, rate: high!, unusual: true }];
+  if (part.name === "Englisch") return [{ ...part, rate: low!, unusual: true }];
+  if (part.name === "Aquarell") return [{ ...part, rate: high! }];
+  return ["Yoga am Morgen", "Töpfern", "Nähen"].includes(part.name) ? [part] : [];
+});
 /** One of each kind, and one that is still being counted. */
 export const kinds: OutlierPart[] = courses
   .filter(({ name }) =>

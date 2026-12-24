@@ -10,6 +10,7 @@ import { textWidthAtMost } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 
 import {
+  drawnChance,
   foldOf,
   type Held,
   isJudged,
@@ -380,21 +381,34 @@ function Rows({
 /** From this thickness on a bar that is not final has an outline to dash. */
 const OUTLINED = 10;
 
+/** So much of a bar is seen at the least, in px. */
+const LEAST = 2;
+
 /** A row's marks: the ground of chance, and the bar past it or the dot within it. */
 function RowMarks({ held, marks: { axis, thick, ink } }: { held: Judged; marks: Marks }) {
-  const { from, to, cutStart, cutEnd } = axis.span(held.low, held.high);
+  const { from, to, cutStart, cutEnd } = axis.span(...drawnChance(held));
   const own = axis.at(held.gap);
-  /** `joint`: its end that a bar meets, and how round it is there; square where it goes `under` it. */
+  /**
+   * `joint`: its end that a bar meets, and how round it is there; square where it goes `under` it. Over
+   * the bar it leaves its least length free: a part right on the edge may be called unusual.
+   */
   const ground = (joint?: { at: "left" | "right"; round: number }, under = false) => {
     const round = (at: "left" | "right", cut: boolean) =>
       cut ? 0 : joint?.at === at ? (under ? 0 : joint.round) : ROUND;
     const [left, right] = [round("left", cutStart), round("right", cutEnd)];
+    const whole = pct(to - from);
+    const isLeft = joint?.at === "left";
+    const free = `${pct(isLeft ? to - own : own - from)} - ${LEAST}px`;
     return (
       <span
         className={cn("absolute", chanceBox)}
         style={{
-          left: under && joint?.at === "left" ? `calc(${pct(from)} - 1px)` : pct(from),
-          width: under ? `calc(${pct(to - from)} + 1px)` : pct(to - from),
+          left: !isLeft
+            ? pct(from)
+            : under
+              ? `calc(${pct(from)} - 1px)`
+              : `max(${pct(from)}, ${pct(own)} + ${LEAST}px)`,
+          width: !joint ? whole : under ? `calc(${whole} + 1px)` : `min(${whole}, ${free})`,
           borderRadius: `${left}px ${right}px ${right}px ${left}px`,
           ...middle(GROUND),
         }}
@@ -428,7 +442,7 @@ function RowMarks({ held, marks: { axis, thick, ink } }: { held: Judged; marks: 
   // Held at its tip, which is the value; one that hardly passes the ground is still seen.
   const box = {
     ...(more ? { right: pct(1 - own) } : { left: pct(own) }),
-    width: `calc(max(2px, ${pct(Math.abs(own - (more ? to : from)))}) + ${over ? 0 : 1}px)`,
+    width: `calc(max(${LEAST}px, ${pct(Math.abs(own - (more ? to : from)))}) + ${over ? 0 : 1}px)`,
     borderRadius: more ? `${inner} ${tip} ${tip} ${inner}` : `${tip} ${inner} ${inner} ${tip}`,
     ...middle(height),
   };

@@ -1638,6 +1638,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     others). Neither part works it out: that takes a model of how the figures came about. The range has
     to reach far where many are compared: at 95 of 100, one part in twenty stands out by luck alone.
     Among some dozens it is 99 of 100, and the wider the more there are.
+    A rate right on the edge of its range is within it. A page that counts the edge, or judges by a rule
+    of its own, gives its verdict with the part (`unusual`, as a series of a `TimeSeriesChart` has it):
+    its words and the drawing then name the same parts, since the range that is drawn gives way to it.
   - **What is only chance is quiet**: the ground (`bg-chance`, `fill-chance`), and a grey dot or no bar
     at all. Colour begins where chance ends, in the plot as a disc outside the ground, in the list as a
     bar from the ground's edge to the part's rate. The disc's area and the bar's thickness are what the

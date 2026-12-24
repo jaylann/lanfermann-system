@@ -11,6 +11,7 @@ import {
   longNames,
   many,
   manyArgs,
+  onTheEdge,
   seats,
 } from "./outlier-story-data";
 import type { OutlierPart } from "./outliers";
@@ -197,6 +198,42 @@ export const Touch: Story = {
     await waitFor(() => expect(litMarks(canvasElement)).toEqual([]));
     await fireEvent.click(row);
     await expect(went).toHaveBeenCalledWith("Yoga am Morgen");
+  },
+};
+
+/**
+ * What the page calls unusual is so in both forms, also right on the edge of its range: a disc in the
+ * plot, and in the list a bar of which something is seen past the ground.
+ */
+export const OwnVerdict: Story = {
+  render: () => (
+    <div className="flex w-[760px] flex-col gap-8">
+      <OutlierPlot {...shared} data={linked(onTheEdge)} drawIn={false} />
+      <OutlierList {...shared} data={onTheEdge} drawIn={false} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const differing = ["Yoga am Morgen", "Töpfern", "Gitarre", "Englisch"].sort();
+    const discs = shownBoxes(canvasElement, "[data-mark]")
+      .filter(({ offsetWidth }) => offsetWidth >= 8)
+      .map(({ dataset }) => dataset.mark!);
+    await expect(discs.sort()).toEqual(differing);
+    const list = slot(canvasElement, "outlier-list");
+    const rows = within(list)
+      .getAllByRole("listitem")
+      .filter((row) => differing.some((name) => row.textContent.includes(name)));
+    await expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      const name = row.textContent;
+      const [ground] = [...row.querySelectorAll<HTMLElement>('[class*="bg-chance"]')];
+      const bar = [...row.querySelectorAll<HTMLElement>("span[style]")].find(
+        (span) => span.style.backgroundColor !== "",
+      );
+      const [quiet, loud] = [ground!, bar!].map((span) => span.getBoundingClientRect());
+      const past = Math.max(loud!.right - quiet!.right, quiet!.left - loud!.left);
+      await expect(past, name).toBeGreaterThan(1.9);
+    }
   },
 };
 

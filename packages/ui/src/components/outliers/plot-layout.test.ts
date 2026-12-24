@@ -425,6 +425,28 @@ describe("the ground of chance", () => {
     expect(wide(HEIGHT) / wide(end)).toBeLessThan((smallest / heights.sizeAt(HEIGHT)) * 1.1);
   });
 
+  it("ends at a part on the edge of its range that the caller calls unusual", () => {
+    const parts = sample(8, 25, 2).map(({ part }) => part);
+    const { others, chance, of } = parts.find(({ of }) => of > 200 && of < 2000)!;
+    const edge = (unusual?: boolean) => {
+      const own = { name: "edge", of, others, chance, rate: chance![1], unusual };
+      const judged = ranked([...parts, own]).filter(isJudged);
+      const { ground, axis, discs, dots } = layoutOf(judged);
+      const mark = [...discs, ...dots].find(({ key }) => key === "edge")!;
+      const down = heightsOf(
+        judged.map(({ part }) => part.of),
+        HEIGHT,
+      ).down(of);
+      const highs = ground.slice(ground.length / 2).toReversed();
+      return {
+        isDisc: "meets" in mark,
+        inside: axis.at(chance![1] - others!) <= edgeAt(highs, down),
+      };
+    };
+    expect(edge()).toEqual({ isDisc: false, inside: true });
+    expect(edge(true)).toEqual({ isDisc: true, inside: false });
+  });
+
   it("measures nothing where every rate is the others' and has no range", () => {
     // Nobody complained anywhere.
     const parts = [900, 410, 95].map((of, at): OutlierPart => ({
