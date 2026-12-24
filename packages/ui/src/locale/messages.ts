@@ -1233,6 +1233,14 @@ const german = {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
     none: "n/a",
     notMeasured: "Nicht gemessen",
+    /**
+     * After the score and its band, for assistive tech, how it moved against the earlier one:
+     * „74, Mittel, um 5 Punkte gestiegen“. `points` is written without its sign.
+     */
+    change: (trend: "up" | "down" | "flat", points: string, single: boolean): string =>
+      trend === "flat"
+        ? "unverändert"
+        : `um ${points} ${single ? "Punkt" : "Punkte"} ${trend === "up" ? "gestiegen" : "gesunken"}`,
   },
   masked: {
     /** What assistive tech hears in the place of a value that is masked (a privacy mode). */
@@ -2287,6 +2295,8 @@ export const en: Messages = {
   scoreRing: {
     none: "n/a",
     notMeasured: "Not measured",
+    change: (trend, points, single) =>
+      trend === "flat" ? "unchanged" : `${trend} ${points} ${single ? "point" : "points"}`,
   },
   masked: {
     hidden: "Hidden",

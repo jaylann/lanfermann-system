@@ -3,10 +3,13 @@
 import { Meter as MeterPrimitive } from "@base-ui/react/meter";
 import type { ComponentProps, ReactNode } from "react";
 
+import { StatChange } from "@/components/stat/stat";
 import { type Band, bandOf, type BandTone, lighthouseBands } from "@/lib/bands";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
+
+import { goodWay, scoreChange, type ScoreRingChange } from "./score-change";
 
 export type ScoreRingProps = Omit<ComponentProps<"div">, "children"> & {
   /**
@@ -32,6 +35,21 @@ export type ScoreRingProps = Omit<ComponentProps<"div">, "children"> & {
    * Seite hat nicht geantwortet.“ Not shown beside a score.
    */
   reason?: ReactNode;
+  /**
+   * The earlier score this one is held against, `{ from: 69 }`: under the ring stand an arrow and
+   * the points between the two, „+5“, 0 where nothing moved. Whether that is good news is read
+   * from the `bands`, and it is the change's tone alone: a poor score that rose is a red ring over
+   * a green „+17“. Without an earlier score (`from: null`) or without a score there is none.
+   *
+   * What a row of rings is held against, and that these are points, the page says once over the
+   * row: „Punkte seit der Prüfung davor“.
+   *
+   * A ring without a change keeps the line free beside one that has one, so the labels stay on
+   * one line. For that the rings are the direct children of one row; a grid or a row that wraps
+   * counts as one, all its lines together. Rings that each stand in an element of their own (a
+   * list's items) know nothing of each other, and there a label without a change stands higher.
+   */
+  change?: ScoreRingChange;
   /** 0 unless given. */
   min?: number;
   /** 100 unless given. */
@@ -129,7 +147,8 @@ const labelClass = "max-w-full text-sm break-words hyphens-auto text-fg-body";
  *
  * The tone only repeats what the number says: assistive tech hears the number and the band's
  * word („74, Mittel“), and the ring is a meter to it. A score that was not measured is `null`,
- * never 0. Read, not operated: flat, and it stands still.
+ * never 0. How it moved against an earlier score is its `change`, heard with the score in one
+ * sentence („74, Mittel, um 5 Punkte gestiegen“). Read, not operated: flat, and it stands still.
  */
 export function ScoreRing({
   value,
@@ -137,6 +156,7 @@ export function ScoreRing({
   size = "md",
   bands = lighthouseBands,
   reason,
+  change,
   min = 0,
   max = 100,
   className,
@@ -172,7 +192,15 @@ export function ScoreRing({
   const band = bandOf(value, bands);
   const tone = band?.tone ?? "neutral";
   const word = band && tone !== "neutral" ? (band.label ?? messages.bands[tone]) : undefined;
-  const written = formatNumber(value, { locale: tag, maximumFractionDigits: 0 });
+  const whole = { locale: tag, maximumFractionDigits: 0 };
+  const written = formatNumber(value, whole);
+  const said = word ? [written, word] : [written];
+  const move = scoreChange(value, change, goodWay(bands, min, max));
+  if (move) {
+    const points = formatNumber(Math.abs(move.points), whole);
+    const isSingle = points === formatNumber(1, whole);
+    said.push(messages.scoreRing.change(move.trend, points, isSingle));
+  }
   return (
     <MeterPrimitive.Root
       data-slot="score-ring"
@@ -182,7 +210,7 @@ export function ScoreRing({
       min={min}
       max={max}
       locale={tag}
-      aria-valuetext={word ? `${written}, ${word}` : written}
+      aria-valuetext={said.join(", ")}
       className={cn(root, className)}
       {...props}
     >
@@ -191,7 +219,23 @@ export function ScoreRing({
           {written}
         </span>
       </Ring>
-      <MeterPrimitive.Label data-slot="score-ring-label" className={labelClass}>
+      {move && (
+        // The meter's own words say it, so assistive tech skips what the eye reads.
+        <span aria-hidden data-slot="score-ring-change" className="-mt-1">
+          <StatChange
+            render={<span />}
+            trend={move.trend}
+            tone={move.tone}
+            className="flex-nowrap whitespace-nowrap"
+          >
+            {formatNumber(move.points, { ...whole, signDisplay: "exceptZero" })}
+          </StatChange>
+        </span>
+      )}
+      <MeterPrimitive.Label
+        data-slot="score-ring-label"
+        className={move ? cn(labelClass, "-mt-1") : labelClass}
+      >
         {label}
       </MeterPrimitive.Label>
     </MeterPrimitive.Root>
