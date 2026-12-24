@@ -134,7 +134,7 @@ export function BandChoice({
   const { key, band, unknown } = section;
   return (
     <span className="flex min-w-0 items-center gap-2">
-      {band ? (
+      {band && band.tone !== "neutral" ? (
         <BandDot tone={band.tone} />
       ) : (
         bandsOf(property).length > 0 && <span aria-hidden className="size-1.5 shrink-0" />
@@ -195,7 +195,7 @@ export function groupChoices(
 
 /**
  * A group's name as it heads its rows or its column: the option's chip, a person's face, a row
- * of stars, a band's dot and word, and in italics the word for a number nobody knows.
+ * of stars, a band's dot (none for a neutral one, as in a cell) and word, and in italics the word for a number nobody knows.
  *
  * In a header narrower than its parts the name gives way and is cut with an ellipsis, so the
  * count and the keys after it stay inside the list or the column. (A chip among a record's
@@ -222,7 +222,7 @@ export function GroupName({ section }: { section: DatabaseSection }) {
   if (section.band) {
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg">
-        <BandDot tone={section.band.tone} />
+        {section.band.tone !== "neutral" && <BandDot tone={section.band.tone} />}
         <span className="truncate">{name}</span>
       </span>
     );

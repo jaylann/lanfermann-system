@@ -10,7 +10,7 @@ import {
   resolveAbilities,
   sectionsToCreateIn,
 } from "./abilities";
-import { movesBetweenGroups } from "./database-view-context";
+import { movesBetweenGroups, takesMoves } from "./database-view-context";
 import {
   alwaysSet,
   applyChange,
@@ -331,9 +331,20 @@ describe("a band and what is written", () => {
     expect(none.create).toBe(false);
   });
 
+  it("neither makes nor takes a record without a choice where every record has one", () => {
+    const can = abilitiesIn(resolveAbilities(undefined, false), SENSOR);
+    expect(mayCreate(can, { property: SENSOR.id, value: null })).toBe(false);
+    expect(mayCreate(can, { property: SENSOR.id, value: "haar" })).toBe(true);
+    expect(mayCreate(can, null)).toBe(true);
+    expect(takesMoves(SENSOR, NO_VALUE)).toBe(false);
+    expect(takesMoves(SENSOR, "haar")).toBe(true);
+    expect(takesMoves({ ...SENSOR, required: undefined } as typeof SENSOR, NO_VALUE)).toBe(true);
+    expect(takesMoves(HUMIDITY, "gut")).toBe(false);
+  });
+
   it("leaves the abilities of every other view as they are", () => {
     const can = resolveAbilities(undefined, false);
-    expect(abilitiesIn(can, SENSOR)).toBe(can);
+    expect(abilitiesIn(can, { ...SENSOR, required: undefined } as typeof SENSOR)).toBe(can);
     expect(abilitiesIn(can, plain)).toBe(can);
     expect(abilitiesIn(can, undefined)).toBe(can);
   });

@@ -5,7 +5,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import type { IconSvgElement } from "@/components/icon/icon";
 import type { Messages } from "@/locale/messages";
 
-import { type DatabaseSection, groupIsValue } from "./model";
+import { alwaysSet, type DatabaseSection, groupIsValue, NO_VALUE } from "./model";
 import type { DatabaseNewStart } from "./new-record";
 import type { OptionChipLook } from "./option-chip";
 import type {
@@ -270,6 +270,17 @@ export function ordersByHand(view: DatabaseViewConfig, can: Required<DatabaseVie
  */
 export function movesBetweenGroups(groupProperty: DatabaseProperty | undefined): boolean {
   return groupProperty !== undefined && !groupProperty.readOnly && groupIsValue(groupProperty);
+}
+
+/**
+ * Whether records may move into this group from another: into any where they move at all, but not
+ * into the empty one of a property that always has a value (`required`).
+ */
+export function takesMoves(groupProperty: DatabaseProperty | undefined, key: string): boolean {
+  return (
+    movesBetweenGroups(groupProperty) &&
+    !(key === NO_VALUE && groupProperty !== undefined && alwaysSet(groupProperty))
+  );
 }
 
 export const DatabaseViewContext = createContext<DatabaseViewState | null>(null);

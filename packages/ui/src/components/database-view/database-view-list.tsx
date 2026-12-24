@@ -77,9 +77,9 @@ import {
   titleMostVar,
 } from "./database-view-column-resize";
 import {
-  movesBetweenGroups,
   ordersByHand,
   placeKey,
+  takesMoves,
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
@@ -520,7 +520,10 @@ function RecordRows({
     // In a sorted view (or one without an order of its own) only a step into another group
     // changes anything, and that only where the group's property may change.
     const across = target !== null && target.section !== entry.section;
-    if (!target || (across ? !movesBetweenGroups(groupProperty) : !ordersByHand(view, can))) {
+    if (
+      !target ||
+      (across ? !takesMoves(groupProperty, target.section) : !ordersByHand(view, can))
+    ) {
       announce(words.atEdge);
       return;
     }

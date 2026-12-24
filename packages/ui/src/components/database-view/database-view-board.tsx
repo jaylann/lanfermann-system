@@ -38,6 +38,7 @@ import {
   movesBetweenGroups,
   ordersByHand,
   placeKey,
+  takesMoves,
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
@@ -401,7 +402,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     // Within its column a card keeps the sort's place (or the page's) where it has no own order;
     // across columns it moves only where the column's property may change.
     const allowed =
-      toKey === fromSection ? ordersByHand(view, can) : movesBetweenGroups(groupProperty);
+      toKey === fromSection ? ordersByHand(view, can) : takesMoves(groupProperty, toKey);
     if (!allowed) return null;
     const others = to.items.map((item) => item.id).filter((id) => !moving.includes(id));
     const place = placeAt(others, Math.min(index, others.length));
@@ -425,7 +426,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     if (!selected.has(id)) return [id];
     const own = places.find((place) => place.key === key)?.item.section;
     return columns
-      .filter((section) => movesBetweenGroups(groupProperty) || section.key === own)
+      .filter((section) => takesMoves(groupProperty, section.key) || section.key === own)
       .flatMap((section) => section.items.map((item) => item.id))
       .filter((other, index, all) => selected.has(other) && all.indexOf(other) === index);
   };
@@ -442,7 +443,10 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
       "horizontal",
     );
     const across = target !== null && target.section !== entry.section;
-    if (!target || (across ? !movesBetweenGroups(groupProperty) : !ordersByHand(view, can))) {
+    if (
+      !target ||
+      (across ? !takesMoves(groupProperty, target.section) : !ordersByHand(view, can))
+    ) {
       announce(words.atEdge);
       return;
     }

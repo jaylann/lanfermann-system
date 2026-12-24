@@ -3,7 +3,14 @@
 import { useMemo } from "react";
 
 import { allAbilities } from "./database-view-context";
-import { canGroupBy, type DatabaseSection, groupIsValue, NO_VALUE, sectionsOf } from "./model";
+import {
+  alwaysSet,
+  canGroupBy,
+  type DatabaseSection,
+  groupIsValue,
+  NO_VALUE,
+  sectionsOf,
+} from "./model";
 import type {
   DatabaseGroup,
   DatabaseItem,
@@ -63,18 +70,24 @@ export function firstToCreate(
 /**
  * The abilities in a view grouped by `groupProperty`. In a number's band no record is made, nor
  * under a word for one nobody knows: neither says a number to begin with. It begins in the group
- * without one.
+ * without one. Of a choice that always has a value (`required`) it is the group without one that
+ * makes none.
  */
 export function abilitiesIn(
   can: DatabaseAbilities,
   groupProperty: DatabaseProperty | undefined,
 ): DatabaseAbilities {
   if (can.create === false || !groupProperty || !canGroupBy(groupProperty)) return can;
-  if (groupIsValue(groupProperty)) return can;
+  const closed = alwaysSet(groupProperty)
+    ? (value: string | null) => value === null
+    : groupIsValue(groupProperty)
+      ? undefined
+      : (value: string | null) => value !== null;
+  if (!closed) return can;
   return {
     ...can,
     create: (group) =>
-      !(group?.property === groupProperty.id && group.value !== null) && mayCreate(can, group),
+      !(group?.property === groupProperty.id && closed(group.value)) && mayCreate(can, group),
   };
 }
 

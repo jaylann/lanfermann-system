@@ -204,7 +204,8 @@ export type DatabaseChoiceProperty = PropertyBase & {
    * nothing, is left out of the filter, and of the menu that changes a `status` or a `select`, so
    * that a value is changed and never taken away. A filter that asks for the empty ones already
    * keeps its entry, to be ticked off. A record without a value all the same is shown as ever,
-   * and a group of such records too. Of a `multiSelect` only the filter reads it.
+   * and a group of such records too; none is moved into that group or made in it. Of a
+   * `multiSelect` the menu still unticks the last one.
    */
   required?: boolean;
 };
