@@ -81,6 +81,8 @@ export function PromptInputSettings({
         sideOffset={SHEET_OFFSET}
         // On a phone as far off the window's edge as a docked prompt stands.
         collisionPadding={12}
+        // Over or under its key, as the row's menus: beside it, it would lie on the price and send.
+        collisionAvoidance={{ fallbackAxisSide: "none" }}
         aria-label={label}
         className={cn(
           "max-h-(--available-height) w-88 max-w-(--available-width) gap-4 *:shrink-0",

@@ -2875,7 +2875,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   model's name gives way. The + turns with its menu alone, not with the key's tooltip. The three
   sheets of the row treat a press beside them alike: it closes the sheet and does nothing else
   (`modal`, on by default, also on the settings). The settings' sheet stays inside the window:
-  it is never wider than the room there is, and where it is higher than that it scrolls. A page
+  it is never wider than the room there is, and where it is higher than that it scrolls, over its
+  key and never beside it, where it would lie on the price. A page
   may put a `Tooltip` round the model's key, for a name that is cut; the row does not do so
   by itself.
 - **Attachment** is a file attached to a prompt or shown in a message. In a prompt it is a chip
