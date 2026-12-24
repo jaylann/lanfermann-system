@@ -4,7 +4,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "@/components/button/button";
-import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
 import { forcedChance } from "@/internal/chart/forced-colors";
 import { disclosurePanel, disclosureUnfold } from "@/internal/disclosure";
 import { renderAs } from "@/internal/render-as";
@@ -24,6 +24,9 @@ export const chanceBox = cn(
   "bg-chance bg-[linear-gradient(var(--wash,transparent),var(--wash,transparent))] forced-colors:bg-none",
   forcedChance,
 );
+
+/** Glyphs in the place of a hidden figure are as wide as this. */
+export const HIDDEN = "0".repeat(MASK_LENGTH);
 
 /** A row, or a name in the plot, that leads somewhere. */
 const link = cn(
@@ -102,10 +105,31 @@ export const Said = ({ children }: { children: ReactNode }) => (
   <span className="sr-only">, {children}: </span>
 );
 
+/**
+ * What stands in the place of a rate where the scale is hidden (`maskScale`): on which side of the
+ * others the part is, or glyphs where that says nothing. They keep it apart from a rate nobody knows.
+ */
+export function HiddenRate({
+  held,
+  figures: { side, hidden, rateMask },
+}: {
+  held: Held;
+  figures: OutlierFigures;
+}) {
+  return (
+    side(held) ?? (
+      <>
+        <span className="sr-only">{hidden}</span>
+        <MaskedValue unit={rateMask} />
+      </>
+    )
+  );
+}
+
 /** A part's rate and the others': „31,0 % statt 48,5 %“, or the word for one nobody knows. */
 export function Rates({
-  held: { rate, others },
-  figures: { words, rate: written },
+  held,
+  figures,
   quiet = false,
 }: {
   held: Held;
@@ -113,14 +137,22 @@ export function Rates({
   /** Both in the muted colour, where the rate is not what is looked up. */
   quiet?: boolean;
 }) {
+  const { rate, others } = held;
+  const { words, rate: written, scaleless } = figures;
   if (rate === null) return <NoValue>{words.unknown}</NoValue>;
   return (
     <span className={quiet ? "text-fg-muted" : "text-fg-body"}>
-      {written(rate)}
-      {others !== null && (
+      {scaleless ? (
+        <HiddenRate held={held} figures={figures} />
+      ) : (
         <>
-          {" "}
-          <span className="text-sm text-fg-muted">{words.instead(written(others))}</span>
+          {written(rate)}
+          {others !== null && (
+            <>
+              {" "}
+              <span className="text-sm text-fg-muted">{words.instead(written(others))}</span>
+            </>
+          )}
         </>
       )}
     </span>
@@ -237,6 +269,8 @@ function Alone({ held, figures }: { held: Held; figures: OutlierFigures }) {
         <span className="whitespace-nowrap text-fg tabular-nums">
           {held.rate === null ? (
             <NoValue>{figures.words.unknown}</NoValue>
+          ) : figures.scaleless ? (
+            <HiddenRate held={held} figures={figures} />
           ) : (
             figures.rate(held.rate)
           )}

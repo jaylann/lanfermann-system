@@ -8,6 +8,7 @@ import {
   type OutlierPart,
   ranked,
   rateDigits,
+  unstopped,
 } from "./outliers";
 
 const part = (name: string, more: Partial<OutlierPart> = {}): OutlierPart => ({
@@ -73,6 +74,39 @@ describe("how a part stands to the others", () => {
 
   it("is worth nothing where it may be chance", () => {
     expect(ranked([part("a", { rate: 0.55, worth: 90 })])[0]!.worth).toBeNull();
+  });
+});
+
+describe("a range that stops at nought or at all", () => {
+  const range = (others: number, low: number, high: number, rate = others): OutlierPart => ({
+    name: `${others} ${low} ${high}`,
+    of: 90,
+    rate,
+    others,
+    chance: [low, high],
+  });
+  const arms = (data: readonly OutlierPart[]) =>
+    unstopped(ranked(data)).map(({ low, high }) =>
+      [low, high].map((one) => Number(one?.toFixed(6))),
+    );
+
+  it("goes on as far as on its other side, and the others stay", () => {
+    expect(arms([range(0.02, 0, 0.05), range(0.1, 0.06, 0.15), range(0.97, 0.9, 1)])).toEqual([
+      [-0.03, 0.03],
+      [-0.04, 0.05],
+      [-0.07, 0.07],
+    ]);
+    // Both ways as far as the widest that has an end of its own.
+    expect(arms([range(0.4, 0, 1), range(0.4, 0.3, 0.6)])).toEqual([
+      [-0.2, 0.2],
+      [-0.1, 0.2],
+    ]);
+  });
+
+  it("is an end like any other where a rate may go past it", () => {
+    // Orders per visit may be over one, a margin under nought.
+    expect(arms([range(0.9, 0.7, 1), range(1.2, 1.1, 1.4)])[0]).toEqual([-0.2, 0.1]);
+    expect(arms([range(0.05, 0, 0.09), range(-0.1, -0.2, 0.1)])[0]).toEqual([-0.05, 0.04]);
   });
 });
 

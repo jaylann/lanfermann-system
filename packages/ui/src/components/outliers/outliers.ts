@@ -106,6 +106,34 @@ export function drawnChance({ stand, gap, low, high }: Judged): [low: number, hi
   return [Math.min(low, gap), Math.max(high, gap)];
 }
 
+/** Two rates that differ by no more are one. */
+const NONE = 1e-9;
+
+/**
+ * The parts for a drawing nothing may be measured by (`maskScale`). A range that stops at a rate of
+ * nought, or at one of all, stops at a place everybody knows, and from there to the others' line would
+ * be a length with a figure. So it goes on, as far as on its other side; one that stops at both goes as
+ * far as the widest of those that don't.
+ */
+export function unstopped(rows: readonly Held[]): Held[] {
+  const judged = rows.filter(isJudged);
+  const isRate = judged.every(({ rate, others }) => Math.min(rate, others) >= 0);
+  const isShare = isRate && judged.every(({ rate, others }) => Math.max(rate, others) <= 1);
+  const arms = ({ others, low, high }: Judged) => ({
+    down: isRate && Math.abs(others + low) <= NONE ? null : -low,
+    up: isShare && Math.abs(others + high - 1) <= NONE ? null : high,
+  });
+  const widest = Math.max(
+    0,
+    ...judged.flatMap((held) => Object.values(arms(held)).filter((arm) => arm !== null)),
+  );
+  return rows.map((held) => {
+    if (!isJudged(held)) return held;
+    const { down, up } = arms(held);
+    return { ...held, low: -(down ?? up ?? widest), high: up ?? down ?? widest };
+  });
+}
+
 /** Whether a part leads somewhere. */
 export const leads = ({ href, render }: OutlierPart) => href !== undefined || render !== undefined;
 
