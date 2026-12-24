@@ -61,6 +61,9 @@ export type PromptContextValue = {
 
 export const PromptContext = createContext<PromptContextValue | null>(null);
 
+/** Whether the row has no room for the chips, which are then counted on the + key (fit-row.ts). */
+export const ChipsCounted = createContext(false);
+
 export function usePrompt(part: string) {
   const context = useContext(PromptContext);
   if (!context) throw new Error(`${part} belongs inside a PromptInput.`);

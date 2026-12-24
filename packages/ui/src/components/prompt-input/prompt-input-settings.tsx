@@ -2,28 +2,41 @@
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
-import { type ComponentProps, type ReactNode, useId } from "react";
+import { SlidersHorizontalIcon } from "@hugeicons/core-free-icons";
+import { type ComponentProps, Fragment, type ReactNode, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
+import { Icon } from "@/components/icon/icon";
 import {
   Popover,
   PopoverContent,
   type PopoverContentProps,
   PopoverTrigger,
 } from "@/components/popover/popover";
+import { drawn } from "@/internal/drawn";
 import { EaseWidth } from "@/internal/ease-width";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 
+import { MOST_PARTS } from "./fit-row";
 import { usePrompt } from "./prompt-context";
 import { SHEET_OFFSET } from "./prompt-input-options";
 
 export type PromptInputSettingsProps = {
   /** What is set here: „Format und Größe“. It names the sheet, and the key before its summary. */
   label: string;
-  /** How the settings stand, in a few short parts: „16:9 · 4K“. */
-  summary: ReactNode;
-  /** The main one drawn small before the summary (a shape's outline); not on a phone. */
+  /**
+   * How the settings stand. As an array of short parts, the most telling first: `[shape, size,
+   * quality]` reads „16:9 · 4K · Hoch“. In a tight row they go one by one, each whole and the last
+   * one first; they are still read out. The dots between them are the key's, so leave out
+   * separators of your own, and an empty part (`null`, `false`, `""`) is not there at all. Anything
+   * else is one part, which goes whole: a text of several nodes goes in a fragment.
+   */
+  summary: ReactNode | readonly ReactNode[];
+  /**
+   * The main one drawn small before the summary (a shape's outline). In a tight row it goes before
+   * the parts do, and stands for them where none has room; without one a symbol of the kit's does.
+   */
   picture?: ReactNode;
   /** The settings: a `PromptInputTiles` for each, or fields and sliders. */
   children: ReactNode;
@@ -58,26 +71,75 @@ export function PromptInputSettings({
   className,
 }: PromptInputSettingsProps) {
   const prompt = usePrompt("PromptInputSettings");
+  const parts = (Array.isArray(summary) ? (summary as readonly ReactNode[]) : [summary]).filter(
+    (part) => drawn(part),
+  ) as readonly ReactNode[];
+  const { key, anchor, forget } = useHeldPlace();
   return (
-    <Popover open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange} modal={modal}>
+    <Popover
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(opened) => {
+        if (!opened) forget();
+      }}
+      modal={modal}
+    >
       <PopoverTrigger
+        ref={key}
         disabled={prompt.disabled}
-        render={<Button data-slot="prompt-input-settings" className="font-normal" />}
+        render={
+          <Button
+            data-slot="prompt-input-settings"
+            className={cn(
+              "font-normal",
+              // With its words gone it is a key with one symbol, and their box has no width, so
+              // that words that change unseen draw nothing over it.
+              "prompt-wordless:min-w-(--control-md) prompt-wordless:gap-0 prompt-least:min-w-0",
+              "**:data-[slot=ease-width]:prompt-wordless:m-0 **:data-[slot=ease-width]:prompt-wordless:w-0 **:data-[slot=ease-width]:prompt-wordless:p-0 **:data-[slot=ease-width]:prompt-wordless:transition-none",
+            )}
+          />
+        }
       >
         <span className="sr-only">{`${label}: `}</span>
-        {picture === undefined ? null : (
-          <span aria-hidden className="flex items-center @max-[27rem]/prompt:hidden">
+        {drawn(picture) ? (
+          <span
+            aria-hidden
+            data-slot="prompt-input-settings-picture"
+            className={cn("flex items-center", parts.length > 0 && "prompt-picture:hidden")}
+          >
             {picture}
           </span>
+        ) : (
+          <Icon
+            icon={SlidersHorizontalIcon}
+            size={16}
+            data-slot="prompt-input-settings-symbol"
+            className={cn("text-fg-muted", parts.length > 0 && "hidden prompt-wordless:block")}
+          />
         )}
         {/* A summary that gets shorter or longer eases the key to its new width: what stands after
             it in the row moves along instead of jumping under a sheet that is still open. */}
-        <EaseWidth className="tabular-nums">{summary}</EaseWidth>
+        <EaseWidth className="tabular-nums">
+          <span data-slot="prompt-input-summary">
+            {parts.map((part, index) => (
+              <Fragment key={index}>
+                {/* Before a part that is gone the space ends the line, and takes no room. */}
+                {index === 0 ? null : " "}
+                <span data-part={Math.min(index + 1, MOST_PARTS)}>
+                  {index === 0 ? null : "· "}
+                  {part}
+                </span>
+              </Fragment>
+            ))}
+          </span>
+        </EaseWidth>
         <ChevronDownGlyph data-slot="prompt-input-chevron" className="text-fg-muted" />
       </PopoverTrigger>
       <PopoverContent
         side="top"
         align={align}
+        anchor={modal ? anchor : undefined}
         sideOffset={SHEET_OFFSET}
         // On a phone as far off the window's edge as a docked prompt stands.
         collisionPadding={12}
@@ -95,6 +157,41 @@ export function PromptInputSettings({
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * Where a settings' sheet hangs: at its key, but sideways where the key stood when it opened. A
+ * choice in the sheet changes the words on the key, and with them what has room in the row, which
+ * may move the key; the tiles would move with it from under the finger that is choosing. Up and
+ * down it follows the key, and in a window of another width it finds it again: it follows the key
+ * until the frame after, since the row fits itself only once the window has its new width.
+ */
+function useHeldPlace() {
+  const key = useRef<HTMLButtonElement>(null);
+  const held = useRef<{ window: number; place?: DOMRect } | null>(null);
+  const [anchor] = useState(() => () => {
+    const element = key.current;
+    if (!element) return null;
+    return {
+      contextElement: element,
+      getBoundingClientRect: () => {
+        const now = element.getBoundingClientRect();
+        if (held.current?.window !== window.innerWidth) {
+          const next: { window: number; place?: DOMRect } = { window: window.innerWidth };
+          held.current = next;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => (next.place = element.getBoundingClientRect())),
+          );
+        }
+        const { left, width } = held.current.place ?? now;
+        return new DOMRect(left, now.top, width, now.height);
+      },
+    };
+  });
+  const [forget] = useState(() => () => {
+    held.current = null;
+  });
+  return { key, anchor, forget };
 }
 
 /** One tile: a value drawn small, or said in a word, with a fact under it. */
@@ -203,7 +300,11 @@ export function PromptInputNote({ label, className, children, ...props }: Prompt
       className={cn("text-sm whitespace-nowrap text-fg-muted tabular-nums", className)}
       {...props}
     >
-      {label === undefined ? null : <span data-slot="prompt-input-note-label">{label}</span>}
+      {label === undefined ? null : (
+        <span data-slot="prompt-input-note-label" className="prompt-label:sr-only">
+          {label}
+        </span>
+      )}
       <span data-slot="prompt-input-note-figure">{children}</span>
     </span>
   );

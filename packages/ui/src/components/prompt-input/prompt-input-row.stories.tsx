@@ -170,7 +170,7 @@ function ImagePrompt({
             defaultOpen={settingsOpen}
             modal={settingsOpen ? false : undefined}
             picture={<Outline shape={shape} side={13} />}
-            summary={[shape, size, graded ? quality : undefined].filter(Boolean).join(" · ")}
+            summary={[shape, size, graded && quality]}
           >
             <PromptInputTiles
               label="Format"
@@ -638,7 +638,8 @@ function TightPrompt({ projects }: { projects: string[] }) {
 
 /**
  * As a test: a chip with a short name is never cut and never lies on the note, however little
- * room there is; a longer one beside it gives way, and the model's name after it.
+ * room there is; a longer one beside it gives way, and where they do not fit at all they show their
+ * picture, then stand in the + key.
  */
 export const ShortChips: Story = {
   render: () => (
@@ -665,11 +666,16 @@ export const ShortChips: Story = {
       const group = form.querySelector('[data-slot="prompt-input-chosen"]')!;
       const end = group.getBoundingClientRect().right;
       await expect(end, at).toBeLessThanOrEqual(note.left);
+      // Else they are counted on the + key.
+      if (group.getBoundingClientRect().width === 0) continue;
       for (const chip of form.querySelectorAll('[data-slot="prompt-input-option"]')) {
         await expect(chip.getBoundingClientRect().right, at).toBeLessThanOrEqual(end + 0.5);
       }
+      // Whole, or not there at all: the chip is then its picture.
       const short = form.querySelector('[data-short] [data-slot="prompt-input-option-label"]')!;
-      await expect(short.scrollWidth, at).toBe(short.clientWidth);
+      if (short.getBoundingClientRect().width > 1) {
+        await expect(short.scrollWidth, at).toBe(short.clientWidth);
+      }
     }
   },
 };

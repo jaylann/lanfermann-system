@@ -819,6 +819,7 @@ export type {
 export {
   PromptInput,
   PromptInputActions,
+  type PromptInputActionsProps,
   PromptInputAttach,
   PromptInputAttachments,
   type PromptInputAttachmentsProps,
