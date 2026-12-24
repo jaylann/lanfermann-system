@@ -893,6 +893,7 @@ export {
 export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
 export type { ScoreRingChange } from "./components/score-ring/score-change";
 export { ScoreRing, type ScoreRingProps } from "./components/score-ring/score-ring";
+export { keepInView, type KeepInViewOptions } from "./components/scroll-fade/clear-of-fade";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";

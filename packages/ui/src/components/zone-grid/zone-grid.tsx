@@ -424,6 +424,7 @@ export function ZoneGrid({
           <ScrollFade
             axis="x"
             edges="end"
+            data-scroll-focus="own"
             className="group/cells -mx-1 -mb-2 scroll-pl-[calc(var(--name-most)+1rem)] px-1 pb-2 [--name-most:7.5rem] @2xl:[--name-most:14rem]"
           >
             <div

@@ -2,6 +2,8 @@
 
 import { type RefObject, useEffect } from "react";
 
+import { keepFocusClear } from "./clear-of-fade";
+
 export type ScrollEdgesOptions = {
   /** A stop for the keyboard while the box has something to scroll, and none while it fits. */
   focusable?: boolean;
@@ -96,6 +98,9 @@ function fitsWithoutTargets(box: HTMLElement, axis: "x" | "y"): boolean {
  *
  * While the box scrolls, and until 600ms after its last scroll, it carries `data-scrolling`, so
  * a quiet scroll bar can show itself (`data-scroll-bar="quiet"`, scroll-fade.css).
+ *
+ * A control the keyboard reaches in a box that scrolls sideways is scrolled clear of its fade
+ * (`clear-of-fade.ts`); one that is pressed stays under the pointer.
  *
  * What the box shows when it first appears stands at once: an edge that is there on page load
  * does not fade in. Two frames later it is `data-scroll-live`, and from then on an edge that
@@ -193,6 +198,7 @@ export function useScrollEdges(
     watch();
     const joined = new MutationObserver(watch);
     joined.observe(scroller, { childList: true });
+    const leaveFocus = axis === "x" ? keepFocusClear(scroller) : undefined;
     return () => {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(live);
@@ -203,6 +209,7 @@ export function useScrollEdges(
       scroller.removeEventListener("blur", schedule);
       observer.disconnect();
       joined.disconnect();
+      leaveFocus?.();
       if (focusable) scroller.removeAttribute("tabindex");
     };
   }, [ref, axis, mounted, focusable]);
