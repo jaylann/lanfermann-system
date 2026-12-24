@@ -535,7 +535,7 @@ const CountRow = memo(function CountRow({
         >
           <Count count={events.length} lit={active !== null} />
         </PopoverTrigger>
-        {/* Not the box that scrolls in it, whose outline would fade with its content. */}
+        {/* Not the box that scrolls in it: a long list would open scrolled down to its first key. */}
         <PopoverContent
           ref={sheet}
           initialFocus={sheet}

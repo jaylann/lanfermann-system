@@ -37,9 +37,15 @@ export type ScrollFadeProps = ComponentProps<"div"> & {
  *
  * Give the box its size (`max-h-64`, `h-full`); it sets its own `overflow`. Its background and
  * border belong on a box around it, since the mask fades everything the box paints, and so does
- * a focus outline, unless the box is `focusable`. What takes the keyboard focus inside is scrolled clear of the fade. A box
- * that holds nothing focusable must be reachable itself: give it `tabIndex={0}`, a `role` and a
+ * a focus outline, unless the box is `focusable`. What takes the keyboard focus inside is
+ * scrolled clear of the fade, if there is room for the whole of it; `keepInView` does the same for
+ * a part that follows something else. A box that holds nothing focusable must be reachable itself: give it `tabIndex={0}`, a `role` and a
  * name, as a `Table` does, or `focusable` where something around it carries the name.
+ *
+ * A bar of the caller's own that sticks to its foot (`sticky bottom-0`) would lie in the fade and
+ * look disabled: put `data-scroll-foot` on it, and the foot does not fade while the bar is there
+ * (`data-scroll-foot={shown || undefined}` for one that stays in the page). A `SaveBar` does that
+ * by itself.
  *
  * What it holds stays inside it: an absolutely positioned part is placed against the box and
  * scrolls with it, unless a part in between is positioned itself. `className="static"` takes

@@ -17,6 +17,7 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "@/components/collapsible/collapsible";
+import { keepInView } from "@/components/scroll-fade/clear-of-fade";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -120,24 +121,15 @@ function useCurrentSection(ids: readonly string[]) {
   return [current, hold] as const;
 }
 
-/**
- * Brings an entry into view inside the box that scrolls the contents, never the page. It keeps
- * the box's scroll padding off the edge, which clears the box's fade (`DocsLayoutAside`).
- */
-function keepInView(link: HTMLElement) {
+/** Brings an entry into view inside the box that scrolls the contents, never the page. */
+function showEntry(link: HTMLElement) {
   let box = link.parentElement;
-  let style: CSSStyleDeclaration | undefined;
   while (box && box !== document.body) {
-    style = getComputedStyle(box);
-    if (style.overflowY === "auto" || style.overflowY === "scroll") break;
+    const { overflowY } = getComputedStyle(box);
+    if (overflowY === "auto" || overflowY === "scroll") break;
     box = box.parentElement;
   }
-  if (!box || box === document.body || !style) return;
-  const margin = parseFloat(style.scrollPaddingTop) || 24;
-  const top = link.offsetTop - box.offsetTop;
-  if (top < box.scrollTop + margin) box.scrollTop = Math.max(0, top - margin);
-  else if (top + link.offsetHeight > box.scrollTop + box.clientHeight - margin)
-    box.scrollTop = top + link.offsetHeight - box.clientHeight + margin;
+  if (box && box !== document.body) keepInView(box, link, { margin: 24 });
 }
 
 export type TableOfContentsProps = Omit<ComponentProps<"nav">, "children" | "title"> & {
@@ -227,7 +219,7 @@ export function TableOfContents({
       });
     };
     place();
-    keepInView(link);
+    showEntry(link);
     // Entries change height when the font arrives or the column narrows: place the mark again.
     const resized = new ResizeObserver(place);
     resized.observe(box);
