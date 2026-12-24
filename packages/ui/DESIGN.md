@@ -1112,9 +1112,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     least to whatever there is any of, so the marks always add up, the two parts to the figure and
     all of them to a hundred. Less than one of a hundred is told as one in so many („1 von je 480“),
     and beside another figure as „unter 1“.
-  - **What counts is large and full, what does not is a point.** Its two parts are 30 % of ink apart
-    and no more: at half the ink the eye took the first part alone for the figure. The legend says
-    only what the sentence does not.
+  - **What counts is large and full, what does not is a point.** Its two parts are told apart by
+    brightness alone, in marks of 3px too, and no further than that: with the second at 45 % the eye
+    took the first part alone for the figure. The same share is a smaller step on a dark ground, so
+    each ground has its own (`--lf-second-part` in `chart.css`). The legend says only what the
+    sentence does not.
   - **Five things are never drawn alike**: none (points), not known (the question in words and no
     marks), too few (small and pale, and in words), not decided (dashed rings, as dashed is never
     final), and less than one of those that count (a small disc in its own ink).

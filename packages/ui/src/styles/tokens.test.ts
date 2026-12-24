@@ -88,6 +88,16 @@ function contrast(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** `top` at an opacity over `base`, as a browser lays the two over each other. */
+function thinned(top: string, base: string, opacity: number): string {
+  const channels = (hex: string) =>
+    [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `#${channels(top)
+    .map((channel, index) => channel * opacity + channels(base)[index]! * (1 - opacity))
+    .map((channel) => Math.round(channel).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 /** A colour as OKLab, from `#rrggbb`. */
 function toOklab(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -386,16 +396,7 @@ describe("ground tokens", () => {
   it.each([...byScope.keys()])("a chosen watermark card reads on %s", (scope) => {
     const tokens = byScope.get(scope)!;
     const accent = resolve(tokens, "--lf-accent")!;
-    const over = (top: string, base: string, alpha: number) => {
-      const [a, b] = [Number.parseInt(top.slice(1), 16), Number.parseInt(base.slice(1), 16)];
-      return `#${[16, 8, 0]
-        .map((shift) =>
-          Math.round(((a >> shift) & 255) * alpha + ((b >> shift) & 255) * (1 - alpha)),
-        )
-        .map((channel) => channel.toString(16).padStart(2, "0"))
-        .join("")}`;
-    };
-    const wash = over(accent, resolve(tokens, "--lf-surface")!, 0.08);
+    const wash = thinned(accent, resolve(tokens, "--lf-surface")!, 0.08);
     for (const text of ["--lf-text", "--lf-text-muted"]) {
       const colour = resolve(tokens, text)!;
       expect(contrast(colour, wash), `${text} on the wash`).toBeGreaterThanOrEqual(TEXT);
@@ -473,6 +474,19 @@ describe("ground tokens", () => {
     });
   });
 
+  // The second of two parts in marks one can count (`OfHundred`) is the text colour at
+  // `--lf-second-part`. In marks 3px across it has to be told from the first by brightness alone,
+  // and it counts as much, so it stays nearer to the text than to the page.
+  describe.each([...byScope.keys()])("the second part on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    it.each(["ground", "surface", "sheet"])("on the %s", (below) => {
+      const [text, surface] = [resolve(tokens, "--lf-text")!, resolve(tokens, `--lf-${below}`)!];
+      const second = thinned(text, surface, Number(tokens.get("--lf-second-part")));
+      expect(contrast(text, second), "to the first part").toBeGreaterThanOrEqual(2);
+      expect(contrast(second, surface), "to the page").toBeGreaterThan(contrast(text, second));
+    });
+  });
+
   // The hairline inside the country a `WorldMap`'s line names lies on the strongest step
   // (`HAIRLINE` in `map-shapes.tsx`): a line, so 3:1.
   describe.each(["accent", "neutral"] as const)("the named country's line on %s", (tone) => {
@@ -509,13 +523,7 @@ describe("ground tokens", () => {
       tokens.get("--lf-trough")!,
       resolve(tokens, "--lf-raised")!,
     ];
-    const channels = (hex: string) =>
-      [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-    const fadedOn = (below: string) =>
-      `#${channels(text)
-        .map((channel, index) => Math.round(channel * fade + channels(below)[index]! * (1 - fade)))
-        .map((channel) => channel.toString(16).padStart(2, "0"))
-        .join("")}`;
+    const fadedOn = (below: string) => thinned(text, below, fade);
     expect(contrast(fadedOn(trough), trough), "on the trough").toBeGreaterThanOrEqual(MARK);
     expect(contrast(fadedOn(thumb), thumb), "in the thumb").toBeGreaterThanOrEqual(MARK);
     expect(contrast(fadedOn(trough), trough)).toBeLessThanOrEqual(contrast(muted, trough));
