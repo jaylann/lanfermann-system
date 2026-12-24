@@ -134,7 +134,7 @@ export const readingAt = (
 
 /** How many of the longest readings size the line: letters differ in width, so one is not enough. */
 const LONGEST = 8;
-const digits = /\p{Nd}/gu;
+const digits = /\d/g;
 
 /**
  * The longest there is to read in a grid, by its letters: the first few as the typeface has them,
