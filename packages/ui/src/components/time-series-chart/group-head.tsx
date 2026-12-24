@@ -168,7 +168,10 @@ export function GroupHead({
         </span>
       )}
       {dates && (
-        <span className={cn("hidden tabular-nums @2xl/group:grid", lane && laneDay)}>
+        // Without height, and without the gap it would add until the group has its days.
+        <span
+          className={cn("hidden tabular-nums @2xl/group:-mt-0.5 @2xl/group:grid", lane && laneDay)}
+        >
           <DateRoom labels={dates} />
         </span>
       )}

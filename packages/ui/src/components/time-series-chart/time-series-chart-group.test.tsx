@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ComponentType, createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +6,7 @@ import { MaskProvider } from "@/components/masked/mask-context";
 
 import { TimeSeriesChart } from "./time-series-chart";
 import { TimeSeriesChartGroup } from "./time-series-chart-group";
+import { TimeSeriesChartRow, TimeSeriesChartRowItem } from "./time-series-chart-row";
 
 const visits = [16, 17, 18, 19, 20].map((date) => ({
   tag: `2026-11-${date}`,
@@ -147,6 +148,20 @@ describe("a TimeSeriesChartGroup with stretches on a server", () => {
     ueblich: 90,
     auffaellig: index === 2,
   }));
+  const series = [
+    { key: "bestellungen", label: "Bestellungen", usual: "ueblich", unusual: "auffaellig" },
+  ] as const;
+  const lane = <TimeSeriesChart key="suche" label="Suche" data={weeks} x="woche" series={series} />;
+  /** A component of the caller's, which the group does not look into. */
+  const Behind = () => lane;
+  const listOf = (html: string) => html.slice(html.indexOf("<ol "));
+  /** What is seen beside each lane, without the room that is kept for other figures. */
+  const saidOf = (html: string) =>
+    html
+      .split('data-slot="time-series-chart-head"')
+      .slice(1)
+      .map((head) => /<span class="col-start-1 row-start-1 [^"]*">(.*?)<\/span>/.exec(head)![1]!)
+      .map((said) => said.replace(/<[^>]+>/g, ""));
   const lanes = (props: Partial<Parameters<typeof TimeSeriesChartGroup>[0]> = {}) =>
     renderToStaticMarkup(
       <TimeSeriesChartGroup
@@ -158,14 +173,7 @@ describe("a TimeSeriesChartGroup with stretches on a server", () => {
         ]}
         {...props}
       >
-        <TimeSeriesChart
-          label="Suche"
-          data={weeks}
-          x="woche"
-          series={[
-            { key: "bestellungen", label: "Bestellungen", usual: "ueblich", unusual: "auffaellig" },
-          ]}
-        />
+        {props.children ?? lane}
       </TimeSeriesChartGroup>,
     );
 
@@ -218,13 +226,221 @@ describe("a TimeSeriesChartGroup with stretches on a server", () => {
     expect(lanes({ locale: "en-GB" })).toContain("17 bis 19 Nov");
   });
 
-  it("claims nothing before its charts have told", () => {
-    const html = lanes();
+  it("claims nothing of charts it does not see before they have told", () => {
+    const html = lanes({ stretch: 0, children: <Behind /> });
     // The words stand unseen in the column, for the room they take, and nowhere in the list.
-    const list = html.slice(html.indexOf("<ol "));
+    const list = listOf(html);
     expect(list).not.toContain("wie sonst");
     expect(list).not.toContain("nicht bekannt");
     expect(html).not.toContain("<path");
+    // A stretch is read, so its sum over the whole time would be the wrong figure.
+    expect(saidOf(html)).toEqual([""]);
+    expect(saidOf(lanes({ children: <Behind /> }))).toEqual(["406"]);
+  });
+
+  it("names no chart in its list while others may still come", () => {
+    const whole = (
+      <TimeSeriesChart key="all" total label="Insgesamt" {...{ data: weeks, x: "woche", series }} />
+    );
+    const html = lanes({ stretch: 0, children: [whole, <Behind key="behind" />] });
+    // The whole is no part of itself, and its figure without a name would be one of nobody knows what.
+    expect(listOf(html)).not.toMatch(/\+\d/);
+    expect(listOf(html)).not.toContain("_8rem_");
+    // Alone among those it sees, with nothing to come, it is all there is, and needs no name.
+    expect(listOf(lanes({ children: whole }))).toMatch(/\+12/);
+    expect(listOf(lanes({ children: whole }))).toContain("_8rem_");
+  });
+
+  it("says nothing of a stretch beside a chart it does not see that begins on another day", () => {
+    const earlier = ["2026-10-19", "2026-10-26", ...weeks.map(({ woche }) => woche)];
+    const Post = () => (
+      <TimeSeriesChart
+        label="Post"
+        data={earlier.map((woche) => ({
+          woche,
+          bestellungen: woche === "2026-11-16" ? 58 : 50,
+          ueblich: 50,
+          auffaellig: woche === "2026-11-16",
+        }))}
+        {...{ x: "woche", series }}
+      />
+    );
+    // By the days of the lane it sees the stretch is the third week, and by its own the fifth.
+    expect(saidOf(lanes({ stretch: 0, children: [lane, <Post key="post" />] }))).toEqual([
+      "+12",
+      "",
+    ]);
+    expect(saidOf(lanes({ children: [lane, <Post key="post" />] }))).toEqual(["406", "308"]);
+  });
+
+  it("knows such a row where a Server Component wrote it", () => {
+    // There the row itself has run, and the client part it ends in comes as a lazy one.
+    const written = TimeSeriesChartRow({
+      label: "Rundbriefe",
+      children: <TimeSeriesChartRowItem at="2026-11-04">A</TimeSeriesChartRowItem>,
+    });
+    const arrives = createElement(
+      {
+        $$typeof: Symbol.for("react.lazy"),
+        _payload: null,
+        _init: () => written.type as unknown,
+      } as unknown as ComponentType,
+      { ...(written.props as object), key: "row" },
+    );
+    const total = (
+      <TimeSeriesChart key="all" total label="Insgesamt" {...{ data: weeks, x: "woche", series }} />
+    );
+    const html = lanes({ stretch: 0, children: [total, lane, arrives] });
+    expect(html).toContain('aria-label="Rundbriefe"');
+    expect(saidOf(html)).toEqual(["+12", "+12"]);
+    expect(html).not.toMatch(/time-series-chart-row-item" class="[^"]*invisible/);
+    // What tells the group stays between the two.
+    expect(html).toBe(lanes({ stretch: 0, children: [total, lane, written] }));
+    expect(html).not.toMatch(/groupRow|grouprow/i);
+  });
+
+  it("leaves the caller's figures to a chart of one line", () => {
+    const both = (
+      <TimeSeriesChart
+        label="Suche"
+        data={weeks.map((week) => ({ ...week, telefon: 5 }))}
+        x="woche"
+        series={[...series, { key: "telefon", label: "Telefon" }]}
+        beyond={[40]}
+      />
+    );
+    expect(listOf(lanes({ stretch: 0, children: both }))).not.toContain("+40");
+    expect(lanes({ stretch: 0, children: both })).not.toContain("+40");
+  });
+
+  it("says in its list what the charts among its children had, as they say it once they stand", () => {
+    const rows = lanes().split("<li ").slice(1);
+    expect(rows[0]).toContain("wie sonst");
+    expect(rows[1]).toContain("+12");
+    expect(rows[1]).toContain('aria-pressed="false"');
+  });
+
+  it("says the figures of the stretch it is given, and not those of the whole time", () => {
+    const html = lanes({ stretch: 0 });
+    expect(saidOf(html)).toEqual(["+12"]);
+    expect(html).toContain('aria-pressed="true"');
+    expect(saidOf(lanes({ defaultStretch: 1 }))).toEqual(["wie sonst"]);
+    // One that lies nowhere in the range is none.
+    expect(saidOf(lanes({ stretch: 2 }))).toEqual(["406"]);
+  });
+
+  describe("the figure of the whole", () => {
+    /** The whole stood out by 20, of which the search had 12 and the post, as ever, 8. */
+    const two = (total: boolean | "own", props: { beyond?: (number | null)[] } = {}) =>
+      saidOf(
+        lanes({
+          stretch: 0,
+          children: [
+            <TimeSeriesChart
+              key="all"
+              label="Insgesamt"
+              total={total}
+              data={weeks.map((week) => ({
+                ...week,
+                bestellungen: week.bestellungen + 48,
+                ueblich: 130,
+              }))}
+              {...{ x: "woche", series, ...props }}
+            />,
+            lane,
+            <TimeSeriesChart
+              key="post"
+              label="Post"
+              data={weeks.map((week) => ({ ...week, bestellungen: 48, auffaellig: false }))}
+              {...{ x: "woche", series }}
+            />,
+          ],
+        }),
+      );
+
+    it("is what its parts add up to", () => {
+      expect(two(true)).toEqual(["+12", "+12", "wie sonst"]);
+    });
+
+    it("is its own line's where that is asked for", () => {
+      expect(two("own")).toEqual(["+20", "+12", "wie sonst"]);
+    });
+
+    it("is the caller's where one is given", () => {
+      expect(two(true, { beyond: [31] })).toEqual(["+31", "+12", "wie sonst"]);
+      expect(two("own", { beyond: [null] })).toEqual(["wie sonst", "+12", "wie sonst"]);
+    });
+  });
+
+  it("takes the caller's figure for a stretch that began before the first point", () => {
+    const before = [{ from: "2026-10-20", to: "2026-11-05", label: "Messe" }];
+    const early = (beyond?: (number | null | undefined)[]) =>
+      lanes({
+        stretches: before,
+        stretch: 0,
+        children: (
+          <TimeSeriesChart
+            label="Suche"
+            data={weeks.map((week) => ({ ...week, auffaellig: true }))}
+            beyond={beyond}
+            {...{ x: "woche", series }}
+          />
+        ),
+      });
+    // Two weeks in October are not on the plot, and nobody added them up.
+    expect(saidOf(early())).toEqual(["+10"]);
+    expect(saidOf(early([undefined]))).toEqual(["+10"]);
+    expect(saidOf(early([174]))).toEqual(["+174"]);
+    expect(listOf(early([174]))).toContain("+174");
+    expect(listOf(early([null]))).toContain("wie sonst");
+  });
+
+  it("has no line for a key where nobody knows what is usual", () => {
+    const key = "chart-group-key";
+    expect(lanes()).toContain(key);
+    const unknown = weeks.map(({ woche, bestellungen }) => ({ woche, bestellungen }));
+    const plain = (
+      <TimeSeriesChart
+        label="Suche"
+        data={unknown}
+        x="woche"
+        series={[{ key: "bestellungen", label: "Bestellungen" }]}
+      />
+    );
+    expect(lanes({ children: plain })).not.toContain(key);
+    // Of a chart it does not see nobody can say so yet: the line stays until it has told.
+    expect(lanes({ children: <Behind /> })).toContain(key);
+  });
+
+  it("places a row of one's own on the days of its charts", () => {
+    const html = lanes({
+      children: [
+        lane,
+        <TimeSeriesChartRow key="row" label="Rundbriefe">
+          <TimeSeriesChartRowItem at="2026-11-04">A</TimeSeriesChartRowItem>
+          <TimeSeriesChartRowItem at="2026-11-29">B</TimeSeriesChartRowItem>
+          <TimeSeriesChartRowItem at="2026-12-24">C</TimeSeriesChartRowItem>
+        </TimeSeriesChartRow>,
+      ],
+    });
+    const items = html.split('data-slot="time-series-chart-row-item"').slice(1);
+    // In the middle of the first and of the last of four weeks; the third is out of their range.
+    expect(items.map((item) => /left:([\d.]+%)/.exec(item)?.[1])).toEqual(["12.5%", "87.5%"]);
+    expect(html).toContain('aria-label="Rundbriefe"');
+    // It is no chart that may still come: the figures are said beside it.
+    expect(saidOf(html)).toEqual(["406"]);
+  });
+
+  it("keeps the height of such a row until its days are known", () => {
+    const html = lanes({
+      children: [
+        <Behind key="behind" />,
+        <TimeSeriesChartRow key="row" label="Rundbriefe">
+          <TimeSeriesChartRowItem at="2026-11-04">A</TimeSeriesChartRowItem>
+        </TimeSeriesChartRow>,
+      ],
+    });
+    expect(html).toMatch(/time-series-chart-row-item" class="[^"]*invisible/);
   });
 
   it("has no list, no key to press and no room for chips where nothing stood out", () => {

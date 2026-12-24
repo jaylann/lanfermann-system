@@ -36,6 +36,9 @@ export type GroupTime = SharedTime &
     moments: ReadonlyMap<string, readonly TimeValue[]>;
   };
 
+/** The same before any chart has joined, read from the group's children: what a server can know. */
+export type EarlyTime = SharedTime & Frame;
+
 /** What a chart brings to its group: its plot, its moments and the zone it names for them. */
 export type GroupMember = {
   id: string;
@@ -107,6 +110,11 @@ export type GroupStretches = {
   beyond: { amount: number; masked: boolean } | null;
   /** The sum over the whole time of the chart that holds all the others, which their shares are of. */
   totalSum: number | null;
+  /**
+   * What nobody can say until the charts have joined, and which so is not said: every figure (`all`),
+   * or only the one that adds up its parts (`sum`).
+   */
+  waits?: "all" | "sum";
 };
 
 /** What a chart of a group says for itself in the group's table, its keys and its day at rest. */
@@ -133,10 +141,10 @@ export type GroupReading = {
   /** The sum of its one line's values, or null without one or with several lines. */
   sum: number | null;
   /**
-   * What it has beyond its usual level from one moment to another: null where it did as ever, and
-   * undefined where nobody can say.
+   * What it has beyond its usual level in a stretch: null where it did as ever, and undefined where
+   * nobody can say.
    */
-  beyond: (from: number, to: number) => Beyond | null | undefined;
+  beyond: (stretch: Pick<GroupStretch, "index" | "from" | "to">) => Beyond | null | undefined;
   /** The first moment its usual level is known for. */
   usualFrom: number | null;
   /** Somewhere it is beyond its usual, so that the level is drawn. */
@@ -166,6 +174,8 @@ export type ChartGroup = {
   stretches: GroupStretches | undefined;
   /** Undefined until the charts have named their moments: on a server, and in the first pass. */
   time: GroupTime | undefined;
+  /** Until then, the moments of those charts that are seen among the group's children. */
+  early: EarlyTime | undefined;
   active: Scrub | null;
   /** The moment whose values stand beside the plots: the one being read, else the one at rest. */
   day: number | undefined;

@@ -106,7 +106,15 @@ import { useLocale } from "@/locale/locale";
 
 import { ChartSheet, type Saying } from "./chart-sheet";
 import { type GroupFigure, GroupHead, patternsOf, PlotRow } from "./group-head";
-import { beyondIn, type BeyondStyle, type Lane, laneFigure, laneRoom, sumOf } from "./lane-figure";
+import {
+  beyondInStretch,
+  type BeyondStyle,
+  countingFrom,
+  type Lane,
+  laneFigure,
+  laneRoom,
+  sumOf,
+} from "./lane-figure";
 import { type Lit, MarkLight } from "./mark-light";
 import {
   FLAG_STRIP,
@@ -119,6 +127,7 @@ import {
   notesByDay,
 } from "./marker-layer";
 import { PointerDot } from "./pointer-dot";
+import { heldSeries, numberIn, ownSeries, pointOf, quietAt } from "./series-rows";
 import { StretchMarks, StretchOutline } from "./stretch-marks";
 import { StripLayer } from "./strip-layer";
 import { TimeLabels } from "./time-labels";
@@ -383,8 +392,23 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * In a group with `stretches`, this chart holds the sum of all the others: it stands higher than
    * they do, the share each of them has is of it, and the list of stretches names only them. One in a
    * group at most, the first of its charts.
+   *
+   * In a stretch it says what its parts had beyond their usual, added up, so that the figures beside
+   * the lanes agree. `own` says what its own line had instead, where the page names that figure
+   * elsewhere: a part that did as ever counts for nothing in the sum, though the whole it is in moved.
+   * It keeps to that also where a part is told by its `beyond` that it did as ever: give the whole one
+   * too, or it says a change that no part has.
    */
-  total?: boolean;
+  total?: boolean | "own";
+  /**
+   * In a group with `stretches`, what this chart had beyond its usual in each of them, by their place
+   * in that list, where the caller knows it better than the points tell: a stretch that began before
+   * the first of them is added up for the rest of it only. A number is written as it is, with its sign,
+   * beside the lane and in the list; `null` says that it did as ever, and `undefined`, or a list that
+   * ends before, leaves it to the points. On the `total` it is the total's own figure. It is for a chart
+   * of one line, as nobody could tell which of two it is about: beside another it does nothing.
+   */
+  beyond?: readonly (number | null | undefined)[];
   /**
    * A level to reach or stay under, drawn as a quiet line with its name. With a `distance` its name
    * and its value stand beside the plot instead of on the line.
@@ -574,31 +598,6 @@ const through = "-top-(--group-reach) -bottom-(--group-rest)";
 /** How much higher the plot of the sum of a group's charts is than theirs. */
 const TOTAL = 1.625;
 
-const value = (row: unknown, key: string): number | null => {
-  const raw = (row as Record<string, unknown> | undefined)?.[key];
-  if (raw === null || raw === undefined || raw === "") return null;
-  const number = typeof raw === "number" ? raw : Number(raw);
-  return Number.isFinite(number) ? number : null;
-};
-
-/** Whether a row is known without a value for this series: bridged by its line, not a gap. */
-const quietAt = (row: unknown, entry: { key: string; quiet?: string }): boolean =>
-  entry.quiet !== undefined &&
-  Boolean((row as Record<string, unknown> | undefined)?.[entry.quiet]) &&
-  value(row, entry.key) === null;
-
-/** A row's value, and what it is held against; a series that is held against nothing has none. */
-const pointOf = (
-  row: unknown,
-  entry: { key: string; usual?: string; unusual?: string } | undefined,
-): HeldPoint => ({
-  value: entry ? value(row, entry.key) : null,
-  usual: entry?.usual === undefined ? null : value(row, entry.usual),
-  unusual:
-    entry?.unusual !== undefined &&
-    Boolean((row as Record<string, unknown> | undefined)?.[entry.unusual]),
-});
-
 /**
  * The stretches a line bridges, as shares of the width: from the point before a run of quiet
  * rows to the point after it. A run at either end of the line, or beside a gap, has no line
@@ -667,6 +666,7 @@ export function TimeSeriesChart<Row>({
   zero = true,
   colors: colorsProp,
   better: betterProp,
+  beyond,
   total = false,
   target,
   ahead,
@@ -736,7 +736,7 @@ export function TimeSeriesChart<Row>({
   // `held` are the chart's own points. In a group a row stands for each of the group's stops, so all
   // charts count alike; where this chart has none, `missing` says whether that is a gap in its line.
   // `passing` is the pass in which its new moments are not yet among the group's.
-  const main = series.filter((entry) => entry.kind !== "comparison");
+  const main = ownSeries(series);
   // The one line that may be on a way to a target.
   const alone = main.length === 1 && !grouped && !reversed;
   const onWay = alone ? main[0] : undefined;
@@ -755,7 +755,7 @@ export function TimeSeriesChart<Row>({
       const says = [aheadKey, ...valueKeys.split("\n")];
       held = held.slice(
         0,
-        held.findLastIndex(({ row }) => says.some((key) => value(row, key) !== null)) + 1,
+        held.findLastIndex(({ row }) => says.some((key) => numberIn(row, key) !== null)) + 1,
       );
     }
     if (!shared) return { clock, held, rows: held, missing: undefined, passing: false, until };
@@ -797,7 +797,7 @@ export function TimeSeriesChart<Row>({
   const inkOf = (entry: TimeSeriesChartSeries<Row>): MarkInk =>
     entry.kind === "comparison" ? "quiet" : markInkOf(main.length > 1);
   // The one series that is held against what is usual for it.
-  const against = inLanes && main.length === 1 && main[0]!.usual && !reversed ? main[0] : undefined;
+  const against = inLanes ? heldSeries(main, reversed) : undefined;
   const heldAt = (row: unknown): HeldPoint => pointOf(row, against);
   /** What it is held against at each of the moments. */
   const heldPoints = useMemo(
@@ -813,7 +813,7 @@ export function TimeSeriesChart<Row>({
   );
   const area = variant === "area" && main.length === 1 && !reversed;
   const hasValues = useMemo(
-    () => held.some(({ row }) => series.some((entry) => value(row, entry.key) !== null)),
+    () => held.some(({ row }) => series.some((entry) => numberIn(row, entry.key) !== null)),
     [held, series],
   );
 
@@ -834,7 +834,7 @@ export function TimeSeriesChart<Row>({
       without: passingRise?.key,
     },
     { target: aim, better, lift: known(lift?.value) ? lift?.value : undefined },
-    value,
+    numberIn,
   );
   // With nothing to measure from, the target is the line with its name that it is without.
   const measured = way !== undefined && aim !== undefined;
@@ -845,7 +845,7 @@ export function TimeSeriesChart<Row>({
     if (besides) values.push(...besides);
     if (way) values.push(...wayValues(way));
     for (const entry of shown)
-      if (entry !== against) for (const { row } of held) values.push(value(row, entry.key));
+      if (entry !== against) for (const { row } of held) values.push(numberIn(row, entry.key));
     const points = against ? held.map(({ row }) => heldAt(row)) : [];
     if (against && zero) {
       const marked = spikeAxis(
@@ -931,7 +931,7 @@ export function TimeSeriesChart<Row>({
       const rowOf: number[] = [];
       rows.forEach(({ row }, index) => {
         if (quietAt(row, entry) || (row === undefined && !missing?.has(index))) return;
-        const number = value(row, entry.key);
+        const number = numberIn(row, entry.key);
         points.push(number === null ? null : { x: xs[index]!, y: 1 - up(number) });
         rowOf.push(index);
       });
@@ -1077,7 +1077,7 @@ export function TimeSeriesChart<Row>({
           days: lit.flatMap((index) => {
             const x = xs[index];
             if (x === undefined) return [];
-            const number = pointedAt ? value(rows[index]?.row, pointedAt.key) : null;
+            const number = pointedAt ? numberIn(rows[index]?.row, pointedAt.key) : null;
             return [{ x, up: number === null ? null : up(number) }];
           }),
         };
@@ -1147,7 +1147,7 @@ export function TimeSeriesChart<Row>({
   const valueRows = (index: number): ReadoutRow[] =>
     shown.flatMap((entry): ReadoutRow[] => {
       const { row } = rows[index]!;
-      const number = value(row, entry.key);
+      const number = numberIn(row, entry.key);
       const quiet = quietAt(row, entry);
       // A gap says nothing; a moment known without a value says so, in the caller's words. Beside
       // the values of other charts a gap is said too, or this one's name would be missing.
@@ -1409,28 +1409,45 @@ export function TimeSeriesChart<Row>({
     masked: masked ? unit : undefined,
   };
   const sumIn = (entry: { key: string } | undefined) =>
-    entry ? sumOf(held.map(({ row }) => value(row, entry.key))) : null;
+    entry ? sumOf(held.map(({ row }) => numberIn(row, entry.key))) : null;
+  // Before the charts have joined, the moments the group reads from its children stand for its own, but
+  // only where they are all this chart has: figures of fewer would be others a moment later. One that
+  // has others keeps its own rows, and what it had in a stretch it cannot say yet.
+  const { early } = group ?? {};
+  const { laneRows, isUnplaced } = useMemo(() => {
+    const own = { laneRows: rows.map(({ row }) => row), isUnplaced: false };
+    if (shared || !early || !inLanes) return own;
+    const at = early.rowsAt(pointTimes(moments, early.clock, zone));
+    if (at.filter((index) => index !== undefined).length !== held.length)
+      return { ...own, isUnplaced: true };
+    const laneRows = at.map((index) => (index === undefined ? undefined : data[index]));
+    return { laneRows, isUnplaced: false };
+  }, [shared, early, inLanes, rows, held, moments, zone, data]);
   /**
    * What the column says of a series; only the one held against its usual has one to be beyond, and
    * only a chart's one line is a part of the whole, or the whole.
    */
   const laneOf = (entry: TimeSeriesChartSeries<Row>): Lane => ({
     points:
-      entry === against ? heldPoints : rows.map(({ row }) => pointOf(row, { key: entry.key })),
+      shared && entry === against
+        ? heldPoints
+        : laneRows.map((row) => pointOf(row, entry === against ? entry : { key: entry.key })),
     sum: sumIn(entry),
-    role: main.length > 1 || entry !== main[0] ? undefined : total ? "total" : "part",
+    ...(main.length === 1 &&
+      entry === main[0] && {
+        role: total === "own" ? undefined : total ? "total" : "part",
+        given: beyond,
+      }),
+    isUnplaced,
     numbers,
     locale: locale ?? tag,
     words: messages.charts,
     style: beyondStyle,
   });
+  // The same figures in a new list are nothing new.
+  const beyondKey = beyond?.map(String).join(" ") ?? "";
   const reading = useMemo((): GroupReading => {
-    const runs = main.map((entry) =>
-      firstIncomplete(entry.incomplete ?? incomplete, own.times, clock),
-    );
-    const counting = Math.min(
-      ...runs.map((first) => (first === null ? Infinity : own.times[first]!)),
-    );
+    const counting = countingFrom(main, incomplete, own.times, clock);
     return {
       label,
       time: shared,
@@ -1439,13 +1456,14 @@ export function TimeSeriesChart<Row>({
       // A figure still being counted is no value to rest on, however far apart the rows stand.
       has: (index) =>
         !(times[index]! >= counting) &&
-        main.every((entry) => value(rows[index]?.row, entry.key) !== null),
+        main.every((entry) => numberIn(rows[index]?.row, entry.key) !== null),
       counting: Number.isFinite(counting) && !furtherApart(own.times, times) ? counting : undefined,
       empty: !hasValues,
       masked,
-      total,
+      total: Boolean(total),
       sum: main.length === 1 ? sumIn(main[0]) : null,
-      beyond: (from, to) => beyondIn(heldPoints, from, to, beyondStyle),
+      beyond: (stretch) =>
+        beyondInStretch(heldPoints, stretch, main.length === 1 ? beyond : undefined, beyondStyle),
       usualFrom: heldLine?.known ? heldPoints.findIndex(({ usual }) => usual !== null) : null,
       stoodOut: (heldLine?.runs.length ?? 0) > 0,
     };
@@ -1463,6 +1481,7 @@ export function TimeSeriesChart<Row>({
     words.quiet,
     messages,
     total,
+    beyondKey,
     colors,
     better,
   ]);
@@ -1478,7 +1497,7 @@ export function TimeSeriesChart<Row>({
             const texts: string[] = [];
             const notes = new Set<string>();
             for (const { row } of rows) {
-              const number = value(row, entry.key);
+              const number = numberIn(row, entry.key);
               if (number === null)
                 notes.add(quietAt(row, entry) ? words.quiet : messages.charts.missing);
               else if (!masked) texts.push(numbers.value(number));
@@ -1494,7 +1513,20 @@ export function TimeSeriesChart<Row>({
           }),
     // `numbers` is one per locale and format.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [grouped, series, rows, locale, tag, format, masked, words.quiet, messages, inLanes, total],
+    [
+      grouped,
+      series,
+      rows,
+      locale,
+      tag,
+      format,
+      masked,
+      words.quiet,
+      messages,
+      inLanes,
+      total,
+      beyondKey,
+    ],
   );
   const figuresAt = (day: number | undefined): GroupFigure[] => {
     const read = day === undefined || !rows[day] ? [] : readoutRows(day);
@@ -2147,7 +2179,7 @@ export function TimeSeriesChart<Row>({
                 className={cn(lane, !group && "z-10", pointerFade)}
               >
                 {shown.map((entry) => {
-                  const number = value(rows[active.index]!.row, entry.key);
+                  const number = numberIn(rows[active.index]!.row, entry.key);
                   return (
                     <PointerDot
                       key={entry.key}
@@ -2291,7 +2323,7 @@ export function TimeSeriesChart<Row>({
                 <tr key={index}>
                   <th scope="row">{momentAt(index, true)}</th>
                   {series.map((entry) => {
-                    const number = value(row, entry.key);
+                    const number = numberIn(row, entry.key);
                     return (
                       <td key={entry.key}>
                         {number !== null

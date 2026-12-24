@@ -25,6 +25,7 @@ import { pointFrame, weekHeads, wholeFrame } from "@/internal/chart/frame";
 import {
   type ChartGroup,
   ChartGroupContext,
+  type EarlyTime,
   type GroupMember,
   type GroupReading,
   type GroupTime,
@@ -66,7 +67,6 @@ import {
   pointLabel,
   type TimeInterval,
   timeTicks,
-  type TimeValue,
 } from "@/internal/chart/time";
 import { useSaid } from "@/internal/chart/use-details";
 import type { UsualBetter, UsualColors } from "@/internal/chart/usual";
@@ -76,6 +76,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { pointerCovered } from "./chart-sheet";
+import { earlyLanes, type LaneReading, momentsOf, seenIn } from "./early-lanes";
 import { DateRoom, laneDay } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
 import { FLAG_STRIP, followOnlyLink, listNotes, notesAt, notesByDay } from "./marker-layer";
@@ -220,20 +221,6 @@ const LONG_DAY = Date.UTC(2026, 8, 30, 12);
 /** How long before the last moment one may stand at rest because more charts have a value there. */
 const LOOK_BACK = 7 * 86_400_000;
 
-/**
- * The moments of the charts among `children`, before they have joined: a server, and the first pass,
- * lay the strip of the marks out by them, so that it does not change its height when the charts
- * arrive. Of a chart another component renders nothing is known yet.
- */
-const momentsOf = (children: ReactNode): (readonly TimeValue[])[] =>
-  Children.toArray(children).flatMap((child) => {
-    if (!isValidElement<{ children?: ReactNode; data?: unknown; x?: unknown }>(child)) return [];
-    const { data, x } = child.props;
-    if (child.type === Fragment) return momentsOf(child.props.children);
-    if (!Array.isArray(data) || typeof x !== "string") return [];
-    return [data.map((row: Record<string, TimeValue>) => row[x]!)];
-  });
-
 /** Whether one of them hides its figures by itself: a server knows it by this alone. */
 const hasMasked = (children: ReactNode): boolean =>
   Children.toArray(children).some(
@@ -241,6 +228,29 @@ const hasMasked = (children: ReactNode): boolean =>
       isValidElement<{ children?: ReactNode; masked?: unknown }>(child) &&
       (child.type === Fragment ? hasMasked(child.props.children) : child.props.masked === true),
   );
+
+/** Where the head of the column says the day, from the plots' corner, and whether it is out of sight. */
+type DatePlace = { headless: boolean; date: Edges };
+
+/** Narrow, a group without a usual level has no head: the sheet over the plots names the day. */
+const NO_HEAD: DatePlace = { headless: true, date: { left: 0, right: 0, top: 0, bottom: 0 } };
+
+function dateIn(head: HTMLElement, plots: DOMRect, zoom: number, cut: number): DatePlace {
+  const line = head.getBoundingClientRect();
+  // The room it keeps for its widest date, so that no day differs from the next.
+  const { left, right } = head.lastElementChild!.getBoundingClientRect();
+  // The date stands 4px inside its line.
+  const top = line.top + 4 * zoom;
+  return {
+    headless: top < cut,
+    date: {
+      left: (left - plots.left) / zoom,
+      right: (right - plots.left) / zoom,
+      top: (top - plots.top) / zoom,
+      bottom: (line.bottom - plots.top) / zoom - 4,
+    },
+  };
+}
 
 /** The order the charts stand in on the page, whatever the order they came in. */
 const byPlace = (a: GroupMember, b: GroupMember) =>
@@ -292,7 +302,10 @@ function dayAtRest(charts: readonly ChartReading[], times: readonly number[]): n
  * table is built anew at every step.
  *
  * The charts are the group's children, or what a component or a fragment of theirs renders, with no
- * element between: they stand on its grid, which is what lines their plots up. A chart keeps its
+ * element between: they stand on its grid, which is what lines their plots up. Where they are its
+ * children, or in a fragment there, a server says at once what a group with `stretches` says of them;
+ * of a chart behind a component it leaves empty what it is not sure of. A row of the caller's own under
+ * them, signs on their days, is a `TimeSeriesChartRow`. A chart keeps its
  * `format`, `zero`, `reversed` (a rank, which then rises with the figures beside it), `target`,
  * `incomplete`, `tone` and the rest, and leaves to the group what the group does for all: its own
  * `markers`, `details`, `readout`, `interval`, `onActiveChange`, `onPointClick` and `onMarkerClick`
@@ -396,7 +409,13 @@ export function TimeSeriesChartGroup({
   // What a marker did is as much a figure as those of the chart that hides its own.
   const masked = mask || hasMasked(children) || joined.some(({ id }) => readings.get(id)?.masked);
   const hidden = masked ? messages.masked.hidden : undefined;
-  const named = timeZone ?? joined.find((chart) => chart.timeZone)?.timeZone;
+  // Before the charts have joined, what is seen of them: a server says their figures and keeps the
+  // room of what stands over and under them, so that nothing moves when they arrive.
+  const seen = useMemo(
+    () => (joined.length === 0 ? seenIn(children) : undefined),
+    [joined.length, children],
+  );
+  const named = timeZone ?? (seen?.charts ?? joined).find((chart) => chart.timeZone)?.timeZone;
   const zone = useZone(named);
   const time = useMemo((): GroupTime | undefined => {
     if (joined.length === 0) return undefined;
@@ -439,6 +458,13 @@ export function TimeSeriesChartGroup({
   const keyed = useMemo(() => keyMarkers(markers, hidden), [markers, hidden]);
   const places = useMemo(() => placeMarkers(keyed, times, clock), [keyed, times, clock]);
   const look = flagged ? marksLook(markers, marks) : undefined;
+  const asked = whole || look !== undefined || seen?.rows === true;
+  const early = useMemo((): EarlyTime | undefined => {
+    if (!seen || !asked) return undefined;
+    const shared = shareTime(seen.charts.map(momentsOf), { interval, zone });
+    const { times, clock } = shared;
+    return { ...shared, ...(whole ? wholeFrame(times, clock) : pointFrame(times)) };
+  }, [seen, asked, whole, interval, zone]);
   const layouts = useMemo(() => (look ? [] : layMarks(places.flags, xs)), [look, places, xs]);
   // Each moment as the column writes it, and with its year for the table.
   const { moments, dated } = useMemo(() => {
@@ -459,21 +485,11 @@ export function TimeSeriesChartGroup({
 
   // Before the charts have joined it is laid out by what they are seen to bring: it keeps its room
   // then, and the marks come with the charts.
-  const early = look !== undefined && !time;
-  const seen = useMemo(
-    () => (early ? shareTime(momentsOf(children), { interval, zone }) : undefined),
-    [early, children, interval, zone],
-  );
   const strip = useMemo(() => {
     if (!look) return undefined;
-    if (!seen) return planStrip(places, { times, xs, clock }, look, language);
-    return planStrip(
-      placeMarkers(keyed, seen.times, seen.clock),
-      { ...seen, xs: pointFrame(seen.times).xs },
-      look,
-      language,
-    );
-  }, [look, seen, places, times, xs, clock, keyed, language]);
+    if (!early) return planStrip(places, { times, xs, clock }, look, language);
+    return planStrip(placeMarkers(keyed, early.times, early.clock), early, look, language);
+  }, [look, early, places, times, xs, clock, keyed, language]);
 
   // --- the day being read ---------------------------------------------------------------------
 
@@ -490,13 +506,29 @@ export function TimeSeriesChartGroup({
     return index === undefined ? null : { ...scrub, index };
   }, [scrub, time]);
   const activeIndex = active?.shown ? active.index : null;
+  // What is known of the lanes: by the charts themselves, or by those that are seen before.
+  const lanesRead = useMemo(
+    (): readonly LaneReading[] =>
+      early && seen && whole
+        ? earlyLanes(seen.charts, early, {
+            zone,
+            locale: language,
+            masked: mask,
+            colors,
+            better,
+          })
+        : charts,
+    [early, seen, whole, zone, language, mask, colors, better, charts],
+  );
+  const allRead = seen ? !seen.more && lanesRead.length > 0 : charts.length === joined.length;
   const stretched = useStretches({
     stretches,
     stretch,
     defaultStretch,
     onStretchChange,
-    time,
-    charts,
+    time: time ?? (lanesRead.length > 0 ? early : undefined),
+    charts: lanesRead,
+    allRead,
     reading: activeIndex,
     readingX: active?.x,
     zone,
@@ -523,7 +555,7 @@ export function TimeSeriesChartGroup({
   const foot = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
-  const [place, setPlace] = useState<ReadoutPlot & { headless: boolean; date: Edges }>();
+  const [place, setPlace] = useState<ReadoutPlot & DatePlace>();
   // Read from the page when a day is reached and while the page scrolls under one being read.
   const reach = useCallback(() => {
     if (!plot.current || !head.current) return;
@@ -531,22 +563,8 @@ export function TimeSeriesChartGroup({
     const read = readoutPlot(plot.current, cut);
     const box = plot.current.getBoundingClientRect();
     const zoom = read.width > 0 ? box.width / read.width : 1;
-    const shown = head.current.getClientRects().length > 0 ? head.current : foot.current!;
-    const line = shown.getBoundingClientRect();
-    // The room it keeps for its widest date, so that no day differs from the next.
-    const { left, right } = shown.lastElementChild!.getBoundingClientRect();
-    // The date stands 4px inside its line.
-    const top = line.top + 4 * zoom;
-    const next = {
-      ...read,
-      headless: top < cut,
-      date: {
-        left: (left - box.left) / zoom,
-        right: (right - box.left) / zoom,
-        top: (top - box.top) / zoom,
-        bottom: (line.bottom - box.top) / zoom - 4,
-      },
-    };
+    const shown = head.current.getClientRects().length > 0 ? head.current : foot.current;
+    const next = { ...read, ...(shown ? dateIn(shown, box, zoom, cut) : NO_HEAD) };
     setPlace((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
   }, []);
   const reading = activeIndex !== null;
@@ -788,16 +806,20 @@ export function TimeSeriesChartGroup({
   // With stretches the column says the whole time at rest, or the stretch that is read, whose days
   // its chip and its row say.
   const day = activeIndex ?? (whole ? undefined : dayAtRest(charts, times));
-  const since = charts.flatMap(({ usualFrom }) => (usualFrom === null ? [] : [usualFrom]));
+  const since = lanesRead.flatMap(({ usualFrom }) => (usualFrom === null ? [] : [usualFrom]));
   const usualFrom = since.length > 0 ? Math.min(...since) : null;
   const dayOf = (at: number) =>
     pointLabel(at, "week", { locale: language, withYear: stretched.long, zone: clock.zone });
   // The key names the one grey there is: the level under what stood out, else the lines themselves.
-  const levelWords = charts.some((chart) => chart.stoodOut) ? words.usualLevel : words.allAsUsual;
+  const levelWords = lanesRead.some((chart) => chart.stoodOut)
+    ? words.usualLevel
+    : words.allAsUsual;
   const usualText =
     usualFrom === null
       ? undefined
-      : levelWords(usualFrom > 0 ? dayOf(times[usualFrom]!) : undefined);
+      : levelWords(usualFrom > 0 ? dayOf((time ?? early)!.times[usualFrom]!) : undefined);
+  // Without a usual level the head has nothing to say at rest. Narrow, it would be an empty line.
+  const headed = whole && !(allRead && usualFrom === null);
   // The moment being read, or the key at rest, in one place: the head of the column.
   const headWords = (
     <>
@@ -831,6 +853,7 @@ export function TimeSeriesChartGroup({
       better,
       stretches: lanes,
       time,
+      early,
       active,
       day,
       places,
@@ -851,6 +874,7 @@ export function TimeSeriesChartGroup({
       better,
       lanes,
       time,
+      early,
       active,
       day,
       places,
@@ -951,7 +975,7 @@ export function TimeSeriesChartGroup({
           centred={strip !== undefined}
           className={cn(whole && "chart-group-foot", "mt-2")}
         />
-        {whole && (
+        {headed && (
           <div
             ref={foot}
             aria-hidden
@@ -968,7 +992,7 @@ export function TimeSeriesChartGroup({
             stretches={listed}
             lit={lanes?.lit?.index ?? null}
             pressed={stretched.pressed}
-            bare={joined.length === 1}
+            bare={seen ? !seen.more && seen.charts.length === 1 : joined.length === 1}
             long={stretched.long}
             onPress={stretched.press}
             onStretchClick={onStretchClick}
