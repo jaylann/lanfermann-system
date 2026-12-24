@@ -171,20 +171,18 @@
         background-color: var(--lf-hover);
       }
     }
-    /* While its page is on the way the wash stays. */
+    /* Down, as a card is: twice the wash, under a press and while its page is on the way. */
     &:has(
       [data-slot="card-link"]:is(:active, [aria-busy="true"]),
       [data-slot="card-link"] [aria-busy="true"]
     ) {
       background-color: var(--lf-hover);
+      background-image: linear-gradient(var(--lf-hover), var(--lf-hover));
       /* Further in than the ring of the focus, as at the card. */
       @media (forced-colors: active) {
         outline: 2px solid Highlight;
         outline-offset: -5px;
       }
-    }
-    &:has([data-slot="card-link"]:active) {
-      background-image: linear-gradient(var(--lf-hover), var(--lf-hover));
     }
     &:has([data-slot="card-link"]:focus-visible) {
       outline: 2px solid var(--lf-accent);
@@ -249,7 +247,8 @@
     --opening-busy: 1;
     --opening-spinner: block;
     --opening-arrow-goes: var(--transition-duration-spring-leave) var(--ease-spring-leave);
-    --opening-spinner-comes: var(--transition-duration-spring-settle) var(--ease-spring-settle);
+    --opening-spinner-comes: opacity var(--transition-duration-spring-settle)
+      var(--ease-spring-settle);
   }
 }
 
@@ -334,13 +333,11 @@
   & [data-slot="spinner"] {
     display: var(--opening-spinner, none);
     opacity: var(--opening-busy, 0);
-    transition:
-      opacity
-        var(
-          --opening-spinner-comes,
-          var(--transition-duration-spring-leave) var(--ease-spring-leave)
-        ),
-      display var(--transition-duration-spring-leave) allow-discrete;
+    transition: var(
+      --opening-spinner-comes,
+      opacity var(--transition-duration-spring-leave) var(--ease-spring-leave),
+      display var(--transition-duration-spring-leave) var(--ease-spring-leave) allow-discrete
+    );
     @starting-style {
       opacity: 0;
     }

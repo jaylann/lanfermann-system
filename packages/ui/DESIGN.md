@@ -2628,10 +2628,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   the rest. The face, its gloss and its light begin under the drawing, but the light along the upper
   edge and the shade of a press lie over it.
   **CardRow** is a row of a `<ul>` in a card that opens as a whole. It is a line and no object, so it
-  stays flat: a wash under the pointer, twice that under a press, once while its page loads, the
-  ring inside its edges. `detail`
-  is a second fact at its end, under the name where the card is narrow. A row without a link keeps
-  the sign's place, so the details line up.
+  stays flat: a wash under the pointer, twice that under a press and until its page is there, the
+  ring inside its edges. `detail` is a second fact at its end, under the name where the card is
+  narrow. A row without a link keeps the sign's place, so the details line up.
 - **Steps** is where one stands in a set-up of a few steps. Its marks are a checkbox's, with
   each step's number: an empty socket is ahead, the socket with the accent as its rim (one 2px
   outline, no larger than the socket) is where one stands, and a finished step is the accent
