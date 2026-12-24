@@ -208,7 +208,7 @@ export function StatTabsList({
               // their edges and through the gaps, and never strikes through a word. It stands 2px
               // out, and its third pixel is under the face: no seam at the corners. In forced
               // colours the card draws it (`cardChosen`).
-              "pointer-events-none absolute -top-0.5 -left-0.5 -z-1 h-[calc(var(--active-tab-height)+4px)] w-[calc(var(--active-tab-width)+4px)] translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-[calc(var(--radius-xl)+2px)] border-3 border-accent transition-[translate,width,height] spring-glide motion-reduce:transition-none forced-colors:hidden"
+              "pointer-events-none absolute -top-0.5 -left-0.5 -z-1 h-[calc(var(--active-tab-height)+4px)] w-[calc(var(--active-tab-width)+4px)] translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-[calc(var(--radius-xl)+2px)] border-3 border-accent transition-[translate,height] spring-glide motion-reduce:transition-none forced-colors:hidden"
             : "absolute top-0 left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-lg bg-hover transition-[translate,width,height] spring-glide forced-colors:outline forced-colors:-outline-offset-1"
         }
       />
