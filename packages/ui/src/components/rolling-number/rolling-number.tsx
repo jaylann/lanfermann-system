@@ -210,7 +210,8 @@ function hiding(shown: readonly Drawn[], count: number, unit: boolean): Drawn[] 
  * when the value changes afterwards. Assistive tech reads the formatted value, not the columns;
  * announce a change with a live region around it where the change is the news. Under reduced
  * motion the digits change at once. It is never narrower than its text: in a row of tabs without
- * room the row scrolls, and the figure stays whole.
+ * room the row scrolls, and the figure stays whole. In a `StatValue` it draws together a little
+ * before it would run over the stat's edge.
  *
  * Masked (`masked`, or a `MaskProvider` above it), its digits turn into a row of made-up letters from the
  * left and roll back out when it is shown again; the glyphs are always as many, so their width

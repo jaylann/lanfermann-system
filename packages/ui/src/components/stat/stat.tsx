@@ -185,6 +185,9 @@ export function StatValue({
       className={cn(
         "text-xl font-medium whitespace-nowrap text-fg tabular-nums",
         "group-data-[variant=compact]/stats:text-lg",
+        // A little too wide for its half of a small phone, a rolling figure draws together rather than
+        // run over the rule beside it.
+        "**:data-[slot=rolling-number]:min-w-0",
         compactWrap,
         className,
       )}
