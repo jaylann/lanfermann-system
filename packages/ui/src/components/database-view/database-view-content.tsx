@@ -33,6 +33,11 @@ export type DatabaseViewContentProps = {
    * (`DatabaseViewCalendar`'s `renderMark`).
    */
   calendarMark?: DatabaseViewCalendarProps["renderMark"];
+  /**
+   * Which record a calendar keeps in sight on a full day, as the one open in the page's composer
+   * (`DatabaseViewCalendar`'s `keeps`).
+   */
+  calendarKeeps?: DatabaseViewCalendarProps["keeps"];
   /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */
   calendarAllows?: DatabaseViewCalendarProps["allows"];
   /** The menu of an empty place in a calendar (`DatabaseViewCalendar`'s `menu`). */
@@ -52,6 +57,7 @@ function Layout({
   calendarClassName,
   calendarEntry,
   calendarMark,
+  calendarKeeps,
   calendarAllows,
   calendarMenu,
   calendarShortcuts,
@@ -69,6 +75,7 @@ function Layout({
           className={calendarClassName}
           renderEntry={calendarEntry}
           renderMark={calendarMark}
+          keeps={calendarKeeps}
           allows={calendarAllows}
           menu={calendarMenu}
           shortcuts={calendarShortcuts}
