@@ -7,16 +7,26 @@ import { Icon } from "@/components/icon/icon";
 import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
-import { compact } from "@/internal/chart/format";
+import { axisFormat } from "@/internal/chart/format";
 import { known } from "@/internal/chart/scale";
 import { forcedInk } from "@/internal/forced-colors";
 import { renderAs } from "@/internal/render-as";
 import { statusIcons } from "@/internal/status-icon";
 import { cn } from "@/lib/cn";
-import { numberFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
-import { captionsOf, INSET, limitsSentence, narrowPhrases, type Say } from "./captions";
+import { figureOf, type WithinLimitsFormat, writesOf } from "./amounts";
+import {
+  captionsOf,
+  goodBound,
+  INSET,
+  limitsSentence,
+  type NarrowPhrases,
+  narrowPhrases,
+  type Say,
+  STEPS,
+  widthOf,
+} from "./captions";
 import {
   type Columns,
   columnsOf,
@@ -40,7 +50,7 @@ import {
   verdictInk,
 } from "./within-limits-marks";
 
-export type { WithinLimitsArea };
+export type { WithinLimitsArea, WithinLimitsFormat };
 
 export type WithinLimitsItem = {
   /** What is measured: „Pünktlich zugestellt“. A long name wraps, it is never cut. */
@@ -64,8 +74,8 @@ export type WithinLimitsItem = {
   counting?: boolean;
   /** Why this row has no figure, where it isn't just unknown: „zu wenige Messungen“. */
   missing?: string;
-  /** How this row's amounts are written, as `Intl.NumberFormat` options; else the list's. */
-  format?: Intl.NumberFormatOptions;
+  /** How this row's amounts are written, as the list's `format`; else that one. */
+  format?: WithinLimitsFormat;
   /** A unit `Intl` has no word for. It stands once, after the name: „Ferritin, µg/l“. */
   unit?: string;
   /** Stays the same while the figures change; the name when left out. */
@@ -111,8 +121,8 @@ export type WithinLimitsProps = Omit<ComponentProps<"div">, "children"> & {
    * that counts, `["Geplant", "Gemessen"]`. Left out, there is one figure per row and no head for it.
    */
   sources?: readonly [other: string, value: string];
-  /** How amounts are written, as `Intl.NumberFormat` options. */
-  format?: Intl.NumberFormatOptions;
+  format?: WithinLimitsFormat;
+  variant?: "default" | "compact";
   /** The locale the amounts are written with; else that of the nearest `LocaleProvider`. */
   locale?: string;
   /**
@@ -179,6 +189,7 @@ export function WithinLimits({
   locale,
   masked: maskedProp,
   words: wordsProp,
+  variant = "default",
   className,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -194,7 +205,8 @@ export function WithinLimits({
   const rows = data.map((item) => rowOf(item, sources !== undefined));
   const columns = columnsOf(rows.map(({ limits }) => limits));
   const language = locale ?? tag;
-  const cell = "text-right @[40rem]:py-2";
+  const isCompact = variant === "compact";
+  const space = SPACE[variant];
 
   return (
     <div data-slot="within-limits" className={cn("@container min-w-0", className)} {...props}>
@@ -204,7 +216,8 @@ export function WithinLimits({
         // In rem, as the words it has to hold are.
         style={{ "--plot": `${columns.least / 16}rem` } as CSSProperties}
         className={cn(
-          "grid gap-x-3 text-control leading-6 @[40rem]:gap-x-5",
+          "grid gap-x-3 @[40rem]:gap-x-5",
+          space.list,
           sources
             ? "grid-cols-[minmax(0,1fr)_auto_auto] @[40rem]:grid-cols-[fit-content(13rem)_minmax(var(--plot),1fr)_minmax(5rem,auto)_minmax(5rem,auto)]"
             : "grid-cols-[minmax(0,1fr)_auto] @[40rem]:grid-cols-[fit-content(13rem)_minmax(var(--plot),1fr)_minmax(5rem,auto)]",
@@ -214,7 +227,9 @@ export function WithinLimits({
           aria-hidden
           data-slot="within-limits-head"
           className={cn(
-            "col-span-full grid grid-cols-subgrid items-center pb-1.5",
+            "col-span-full grid grid-cols-subgrid items-end pb-1.5",
+            // What the names of the rows (7.5rem), the gaps and the plot leave for the two heads.
+            "[--heads:calc(100cqi-9rem)] @[40rem]:[--heads:calc(100cqi-var(--plot)-11.25rem)]",
             !sources && "hidden @[40rem]:grid",
           )}
         >
@@ -223,21 +238,24 @@ export function WithinLimits({
           </span>
           {sources && (
             <>
-              <SourceHead className="col-start-2 @[40rem]:col-start-3">
-                <Ring />
-                {sources[0]}
-              </SourceHead>
-              <SourceHead>
-                <Disc className="text-fg" />
-                {sources[1]}
-              </SourceHead>
+              <SourceHead
+                mark={<Ring />}
+                name={sources[0]}
+                beside={sources[1]}
+                className="col-start-2 @[40rem]:col-start-3"
+              />
+              <SourceHead
+                mark={<Disc className="text-fg" />}
+                name={sources[1]}
+                beside={sources[0]}
+              />
             </>
           )}
         </li>
         {rows.map((row, index) => {
           const { item, limits } = row;
-          const options = item.format ?? format;
-          const say = sayOf(words, language, options);
+          const written = item.format ?? format;
+          const say: Say = { ...words, ...writesOf(written, language) };
           const isLinked = item.href !== undefined || item.render !== undefined;
           // Heard after the name. Hidden limits are not said: a verdict and a mark still are.
           const limitsHeard = !limits
@@ -245,13 +263,22 @@ export function WithinLimits({
             : masked
               ? ""
               : `, ${limitsSentence(limits, columns.sided, say)}`;
-          const amount = { row, words, sided: columns.sided, options, language, isMasked: masked };
+          const amount = {
+            row,
+            words,
+            sided: columns.sided,
+            format: written,
+            language,
+            isMasked: masked,
+            space,
+          };
           return (
             <li
               key={item.key ?? item.name}
               data-slot="within-limits-item"
               className={cn(
-                "group/row relative isolate col-span-full grid grid-cols-subgrid items-start gap-y-1.5 py-2.5 last:pb-0 @[40rem]:gap-y-0 @[40rem]:py-0",
+                "group/row relative isolate col-span-full grid grid-cols-subgrid items-start last:pb-0 @[40rem]:gap-y-0 @[40rem]:py-0",
+                space.row,
                 index > 0 && "border-t border-hairline",
                 // Narrow, a list without `sources` has nothing over its first row.
                 index === 0 && !sources && "pt-0",
@@ -268,7 +295,7 @@ export function WithinLimits({
               )}
               <span
                 data-slot="within-limits-name"
-                className="min-w-0 text-pretty wrap-anywhere text-fg-body @[40rem]:py-2"
+                className={cn("min-w-0 text-pretty wrap-anywhere text-fg-body", space.cell)}
               >
                 {isLinked
                   ? renderAs("a", item.render, {
@@ -286,11 +313,30 @@ export function WithinLimits({
                   </span>
                 )}
                 <span className="sr-only">{`${limitsHeard}. `}</span>
+                {isCompact && (
+                  // Beside the verdict, where the figures leave it free.
+                  <span
+                    aria-hidden
+                    className="block text-xs leading-4 text-fg-muted @[40rem]:hidden"
+                  >
+                    {limits ? (
+                      <WhereGood limits={limits} say={say} isMasked={masked} />
+                    ) : (
+                      words.noLimits
+                    )}
+                  </span>
+                )}
               </span>
               <span
                 aria-hidden
                 data-slot="within-limits-plot"
-                className="relative order-last col-span-full block pt-0.5 @[40rem]:order-none @[40rem]:col-span-1 @[40rem]:self-stretch @[40rem]:py-2"
+                className={cn(
+                  "relative order-last col-span-full block @[40rem]:order-none @[40rem]:col-span-1 @[40rem]:self-stretch",
+                  space.cell,
+                  space.plot,
+                  // It says so under its name then, and there is nothing to draw.
+                  isCompact && !limits && "hidden @[40rem]:block",
+                )}
               >
                 {limits ? (
                   <>
@@ -300,16 +346,19 @@ export function WithinLimits({
                       // at a row that has no limits.
                       isFirst={!rows[index - 1]?.limits}
                       isLast={!rows[index + 1]?.limits}
+                      className={space.band}
                     />
-                    <Marks row={row} limits={limits} columns={columns} />
+                    <Marks row={row} limits={limits} columns={columns} className={space.marks} />
                     <Captions limits={limits} columns={columns} say={say} isMasked={masked} />
-                    <Phrases limits={limits} columns={columns} say={say} isMasked={masked} />
+                    {!isCompact && (
+                      <Phrases limits={limits} columns={columns} say={say} isMasked={masked} />
+                    )}
                   </>
                 ) : (
                   // Where the band would be, on the line of the figures.
                   <span
                     className={cn(
-                      "block text-xs leading-6 text-fg-muted",
+                      "block text-xs leading-[inherit] text-fg-muted",
                       columns.sided ? "text-center" : "@[40rem]:pl-1.5",
                     )}
                     style={{
@@ -322,12 +371,12 @@ export function WithinLimits({
                 )}
               </span>
               {sources && (
-                <span className={cell}>
+                <span className={cn("text-right", space.cell)}>
                   <span className="sr-only">{`${sources[0]}: `}</span>
                   <Amount {...amount} of="other" />
                 </span>
               )}
-              <span className={cell}>
+              <span className={cn("text-right", space.cell)}>
                 {sources && <span className="sr-only">{`; ${sources[1]}: `}</span>}
                 <Amount {...amount} of="value" />
               </span>
@@ -339,51 +388,69 @@ export function WithinLimits({
   );
 }
 
-/** The most decimals a limit is written with: past them is only what adding floats leaves. */
-const MOST = 12;
+/** How close a list stands: every class its two variants differ in. */
+const SPACE = {
+  default: {
+    list: "text-control leading-6",
+    row: "gap-y-1.5 py-2.5",
+    cell: "@[40rem]:py-2",
+    plot: "pt-0.5 @[40rem]:pt-2",
+    band: "bottom-4.5",
+    marks: "h-5 @[40rem]:h-6",
+    missing: "py-0.5 leading-5",
+  },
+  compact: {
+    list: "text-sm leading-5",
+    row: "gap-y-0.5 py-1.5",
+    cell: "@[40rem]:py-1",
+    plot: "",
+    band: "bottom-0",
+    marks: "h-3.5 @[40rem]:h-5",
+    // As high as a figure and its verdict, on two lines.
+    missing: "leading-4.5",
+  },
+};
+type Space = (typeof SPACE)["default"];
 
-/** The words of the limits, and how this row writes them: as its figures, but never rounded. */
-function sayOf(
-  words: WithinLimitsWords,
-  language: string,
-  options: Intl.NumberFormatOptions | undefined,
-): Say {
-  const least = numberFormatter(language, options).resolvedOptions().minimumFractionDigits ?? 0;
-  const exact: Intl.NumberFormatOptions = {
-    ...options,
-    minimumFractionDigits: least,
-    maximumFractionDigits: Math.max(MOST, least),
-    // What else would round it.
-    minimumSignificantDigits: undefined,
-    maximumSignificantDigits: undefined,
-    roundingIncrement: undefined,
-  };
-  const format = numberFormatter(language, exact);
-  const bare = (amount: number, how: Intl.NumberFormat) =>
-    how
-      .formatToParts(amount)
-      .filter(({ type }) => type !== "unit" && type !== "currency" && type !== "percentSign")
-      .map(({ value }) => value)
-      .join("")
-      .trim();
-  return {
-    ...words,
-    full: (amount) => format.format(amount),
-    bare: (amount) => bare(amount, format),
-    short: (amount) => bare(amount, numberFormatter(language, compact(options ?? {}, MOST, 0))),
-  };
+/** A ring and the gap after it, in the head of a source. */
+const MARK = 20;
+
+/**
+ * The name of a source over its figures. A long one gives way to the names of the rows, which are
+ * what the list is about: it breaks where they would else have less than 7.5rem. What the other head
+ * does not need is its own.
+ */
+function SourceHead({
+  mark,
+  name,
+  beside,
+  className,
+}: {
+  mark: ReactNode;
+  name: string;
+  /** The name of the other source. */
+  beside: string;
+  className?: string;
+}) {
+  const [, first = name, rest = ""] = /^(\S+)(.*)$/s.exec(name.trim()) ?? [];
+  const other = `${(MARK + widthOf(beside)) / 16}rem`;
+  return (
+    <span
+      style={{ maxWidth: `max(min(5.75rem, 30cqi), var(--heads) / 2, var(--heads) - ${other})` }}
+      className={cn(
+        "ml-auto w-fit text-right text-xs leading-4 text-balance wrap-break-word hyphens-auto text-fg-muted @[40rem]:py-0.5",
+        className,
+      )}
+    >
+      {/* The mark goes where the first word goes. */}
+      <span className="inline-flex max-w-full gap-1.5 align-top">
+        <span className="flex h-4 items-center">{mark}</span>
+        <span className="min-w-0">{first}</span>
+      </span>
+      {rest}
+    </span>
+  );
 }
-
-const SourceHead = ({ className, children }: { className?: string; children: ReactNode }) => (
-  <span
-    className={cn(
-      "flex items-center justify-end gap-1.5 text-xs whitespace-nowrap text-fg-muted",
-      className,
-    )}
-  >
-    {children}
-  </span>
-);
 
 /** The verdicts over their columns, each at the line what stands under it begins at. */
 function Heads({ columns, words }: { columns: Columns; words: WithinLimitsWords }) {
@@ -449,22 +516,25 @@ function Band({
   columns: { goodFrom, goodTo },
   isFirst,
   isLast,
+  className,
 }: {
   columns: Columns;
   isFirst: boolean;
   isLast: boolean;
+  className: string;
 }) {
   return (
     <span
       data-slot="within-limits-band"
       className={cn(
-        "absolute top-0 bottom-4.5 -z-20 rounded-sm bg-[color-mix(in_oklab,var(--lf-text)_7%,var(--surface-below))] @[40rem]:bottom-0 @[40rem]:rounded-none",
+        "absolute top-0 -z-20 rounded-sm bg-[color-mix(in_oklab,var(--lf-text)_7%,var(--surface-below))] @[40rem]:bottom-0 @[40rem]:rounded-none",
         "border-[GrayText] forced-colors:border @[40rem]:forced-colors:border-y-0",
         isFirst
           ? "@[40rem]:rounded-t-sm @[40rem]:forced-colors:border-t"
           : // Over the hairline between two rows.
             "@[40rem]:-top-px",
         isLast && "@[40rem]:rounded-b-sm @[40rem]:forced-colors:border-b",
+        className,
       )}
       style={{ left: percent(goodFrom), width: percent(goodTo - goodFrom) }}
     />
@@ -476,15 +546,17 @@ function Marks({
   row: { item, valueStands, otherStands },
   limits,
   columns,
+  className,
 }: {
   row: Row;
   limits: Limits;
   columns: Columns;
+  className: string;
 }) {
   const { ring, disc, isJoined } = pairOf(otherStands, valueStands, limits, columns);
   const past = [valueStands, otherStands].flatMap((one) => (one?.beyond ? [one] : []));
   return (
-    <span className="relative block h-5 @[40rem]:h-6">
+    <span className={cn("relative block", className)}>
       {ring && disc && isJoined && (
         <Between ring={ring} disc={disc} open={item.counting === true} />
       )}
@@ -536,14 +608,93 @@ const Tick = ({ share, className }: { share: number; className: string }) => (
   />
 );
 
-/** Narrow, each row says its own limits: a head would be far from the last of them. */
-function Phrases({ limits, columns, say, isMasked }: LimitWordsProps) {
-  const { sided, fairTo } = columns;
-  const { good, poor, beside, outer } = narrowPhrases(limits, columns, say);
+/**
+ * Where good is, in words that break before its amounts and not inside them. Hidden, the amounts are
+ * glyphs: „gut“ alone, under a name, would be a verdict.
+ */
+function WhereGood({ limits, say, isMasked }: Omit<LimitWordsProps, "columns">) {
+  const hide = () => HIDDEN;
+  const bound = isMasked ? goodBound(limits, say, hide, hide) : goodBound(limits, say);
+  return (
+    <>
+      {`${say.good} `}
+      <span className="inline-block max-w-full">
+        {bound.split(HIDDEN).map((words, index) => (
+          <Fragment key={index}>
+            {index > 0 && <MaskedValue count={3} />}
+            {words}
+          </Fragment>
+        ))}
+      </span>
+    </>
+  );
+}
+
+/** Stands in a phrase where an amount is hidden: no text holds it. */
+const HIDDEN = "\u0000";
+
+/** A row's words for a step are shown from it on, up to the step the next ones are for. */
+const FROM: Record<(typeof STEPS)[number], string> = {
+  260: "block",
+  280: "hidden @[17.5rem]:block",
+  300: "hidden @[18.75rem]:block",
+  318: "hidden @[19.875rem]:block",
+  336: "hidden @[21rem]:block",
+  354: "hidden @[22.125rem]:block",
+  372: "hidden @[23.25rem]:block",
+};
+const UP_TO: Record<(typeof STEPS)[number], string> = {
+  260: "",
+  280: "@[17.5rem]:hidden",
+  300: "@[18.75rem]:hidden",
+  318: "@[19.875rem]:hidden",
+  336: "@[21rem]:hidden",
+  354: "@[22.125rem]:hidden",
+  372: "@[23.25rem]:hidden",
+};
+
+/**
+ * Narrow, each row says its own limits: a head would be far from the last of them. Which words have
+ * room is known for each step of width, so the server draws all that differ and CSS shows one.
+ */
+function Phrases(props: LimitWordsProps) {
+  const { limits, columns, say, isMasked } = props;
+  // Hidden, not even where the words change may tell how long a limit is.
+  const steps = isMasked ? STEPS.slice(0, 1) : STEPS;
+  const said = steps.map((step) => ({ step, phrases: narrowPhrases(limits, columns, say, step) }));
+  const wordings = said.filter(
+    ({ phrases }, index) =>
+      index === 0 || JSON.stringify(phrases) !== JSON.stringify(said[index - 1]!.phrases),
+  );
+  return wordings.map(({ step, phrases }, index) => {
+    const next = wordings[index + 1];
+    return (
+      <Phrase
+        key={step}
+        {...props}
+        phrases={phrases}
+        className={cn(FROM[step], next && UP_TO[next.step])}
+      />
+    );
+  });
+}
+
+function Phrase({
+  phrases: { good, poor, beside, outer },
+  columns: { sided, fairTo },
+  say,
+  isMasked,
+  className,
+}: LimitWordsProps & { phrases: NarrowPhrases; className: string }) {
   const where = isMasked ? say.good : good.words;
   const tick = "-top-2.5 h-2.5";
   return (
-    <span className="relative mt-1 block h-4 text-xs leading-4 whitespace-nowrap text-fg-muted @[40rem]:hidden">
+    <span
+      className={cn(
+        "relative mt-1 h-4 text-xs leading-4 whitespace-nowrap text-fg-muted @[40rem]:hidden",
+        className,
+      )}
+    >
       {good.align === "middle" ? (
         <Under share={good.share}>{where}</Under>
       ) : (
@@ -610,27 +761,34 @@ const heard = "sr-only m-0";
 
 /** A figure, and under it what there is to say about it: its verdict where it is not good. */
 function Amount({
-  row: { item, value, other, valueStands, otherStands },
+  row: { item, limits, value, other, valueStands, otherStands },
   of,
   words,
   sided,
-  options,
+  format,
   language,
   isMasked,
+  space,
 }: {
   row: Row;
   of: "value" | "other";
   words: WithinLimitsWords;
   sided: boolean;
-  options: Intl.NumberFormatOptions | undefined;
+  format: WithinLimitsFormat | undefined;
   language: string;
   isMasked: boolean;
+  space: Space;
 }) {
   const { messages } = useLocale();
   const amount = of === "value" ? value : other;
   if (amount === null) {
     return (
-      <span className="ml-auto block w-fit max-w-18 min-w-min py-0.5 text-sm leading-5 text-fg-muted italic @[37rem]:max-w-26 @[48rem]:max-w-none">
+      <span
+        className={cn(
+          "ml-auto block w-fit max-w-18 min-w-min text-sm text-fg-muted italic @[37rem]:max-w-26 @[48rem]:max-w-none",
+          space.missing,
+        )}
+      >
         {item.missing ?? words.missing}
       </span>
     );
@@ -649,10 +807,15 @@ function Amount({
         {isMasked ? (
           <>
             <span className={heard}>{messages.masked.hidden}</span>
-            <MaskedValue unit={maskUnit(language, options)} />
+            <MaskedValue
+              // What a function writes around a number is read off no amount but a real one.
+              unit={
+                typeof format === "function" ? undefined : maskUnit(language, axisFormat(format))
+              }
+            />
           </>
         ) : (
-          numberFormatter(language, options).format(amount)
+          figureOf(amount, standing, limits, format, language, words)
         )}
       </span>
       {(isCounting || judged) && <span className={heard}>, </span>}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { captionsOf, limitsSentence, narrowPhrases, type Say, widthOf } from "./captions";
+import { captionsOf, limitsSentence, narrowPhrases, type Say, STEPS, widthOf } from "./captions";
 import {
   CLEAR,
   type Columns,
@@ -325,12 +325,14 @@ describe("the words of the limits", () => {
     expect(words(stock, [stock])).toEqual(["19 Mio.", "16 Mio.", "26 Mio.", "29 Mio."]);
   });
 
+  const upTo = (good: number, fair: number) => ({ good: { to: good }, fair: { to: fair } });
+  /** What a row says under its plot, `width` px wide: of good, at the tick, and beside the band. */
+  const said = (limits: Limits, unit: string, list = [limits], width: number = STEPS.at(-1)!) => {
+    const { good, poor, beside } = narrowPhrases(limits, columnsOf(list), say(unit), width);
+    return [good.words, poor, beside?.words];
+  };
+
   it("are as short on a phone as they have to be, a row in one form", () => {
-    const said = (limits: Limits, unit: string, list = [limits]) => {
-      const { good, poor, beside } = narrowPhrases(limits, columnsOf(list), say(unit));
-      return [good.words, poor, beside?.words];
-    };
-    const upTo = (good: number, fair: number) => ({ good: { to: good }, fair: { to: fair } });
     expect(said(upTo(8, 16), " h")).toEqual(["gut bis 8 h", "schlecht über 16 h", undefined]);
     expect(said(more, " %")).toEqual(["gut ab 94 %", "schlecht unter 88 %", undefined]);
     expect(said(upTo(8, 16), " Stunden")).toEqual(["gut bis 8", "schlecht über 16", undefined]);
@@ -343,6 +345,44 @@ describe("the words of the limits", () => {
     const only: Limits = { good: { to: 4 } };
     expect(said(only, " h")).toEqual(["gut bis 4 h", null, undefined]);
     expect(said(only, " h", [less, only])).toEqual(["gut bis 4 h", null, "schlecht über 4 h"]);
+  });
+
+  it("lose their unit, then their verdict, before they begin left of their tick", () => {
+    const at = (width: number, limits: Limits, unit: string) => said(limits, unit, [limits], width);
+    expect(at(336, upTo(8, 16), " Std.")).toEqual([
+      "gut bis 8 Std.",
+      "schlecht über 16 Std.",
+      undefined,
+    ]);
+    expect(at(318, upTo(8, 16), " Std.")).toEqual(["gut bis 8", "schlecht über 16", undefined]);
+    expect(at(280, more, " %")).toEqual(["gut ab 94", "schlecht unter 88", undefined]);
+    expect(at(260, more, " %")).toEqual(["gut ab 94", "unter 88", undefined]);
+    // Beside the band there is more room than from the tick on.
+    const only: Limits = { good: { to: 120 } };
+    expect(said(only, " Std.", [less, only], 280)).toEqual([
+      "gut bis 120 Std.",
+      null,
+      "schlecht über 120 Std.",
+    ]);
+  });
+
+  it.each(STEPS)("have the room they are said in on a plot of %i px", (width) => {
+    const columns = columnsOf([less]);
+    const units = ["", " %", " Std.", " km/h", " Kilometer je Stunde"];
+    for (const [good, fair] of [
+      [8, 16],
+      [92.5, 87.5],
+      [480, 420],
+      [2_400_000, 2_800_000],
+    ] as const) {
+      const limits =
+        good < fair ? upTo(good, fair) : { good: { from: good }, fair: { from: fair } };
+      for (const unit of units) {
+        const { good: where, poor } = narrowPhrases(limits, columns, say(unit), width);
+        expect(widthOf(where.words)).toBeLessThanOrEqual(columns.goodTo * width + 1);
+        expect(widthOf(poor!)).toBeLessThanOrEqual((1 - columns.fairTo) * width + 1);
+      }
+    }
   });
 
   it("say in a list of ranges the bound at each tick, or that a side is open", () => {
