@@ -19,6 +19,8 @@ export type WayDay = {
   tief?: number;
   hoch?: number;
   mitSchritt?: number;
+  /** The same with what is left of the rise by then, where `weiter` is the level without it. */
+  mitRest?: number;
 };
 
 export type WaySample = {
@@ -66,6 +68,8 @@ type Made = {
   low?: Knots;
   high?: Knots;
   step?: Knots;
+  /** What is left of the rise: `middle` is then the level without it, and sets off from there. */
+  rest?: Knots;
   /** The year before, the days ahead included. */
   before?: Knots;
   target: number;
@@ -74,6 +78,8 @@ type Made = {
   format?: Intl.NumberFormatOptions;
   /** Days nobody measured. */
   lost?: readonly [number, number];
+  /** How many decimals a value has. */
+  digits?: number;
 };
 
 const euro = { style: "currency", currency: "EUR", maximumFractionDigits: 0 } as const;
@@ -82,26 +88,31 @@ function make({
   rough = 60,
   label = "Einnahmen der letzten 30 Tage",
   format = euro,
+  digits = 0,
   ...of
 }: Made): WaySample {
+  const round = (value: number) => Number(value.toFixed(digits));
   const start = Date.parse(`${of.start}T00:00:00Z`);
   const last = of.past - 1;
   const days = Array.from({ length: of.past }, (_, at): WayDay => {
     // The last day stands exactly on its knot, so the words and the line say the same.
     const calm = at > last - 4 ? (last - at) / 4 : 1;
-    const level = Math.round(through(of.knots, at) + wobble(at) * rough * calm);
+    const level = round(through(of.knots, at) + wobble(at) * rough * calm);
     const extra = of.rise && at >= of.rise.from ? through(of.rise.extra, at - of.rise.from) : 0;
     const lost = of.lost && at >= of.lost[0] && at <= of.lost[1];
     return {
       tag: iso(start + at * DAY),
-      summe: lost ? null : level + Math.round(extra),
+      summe: lost ? null : round(level + extra),
       ...(of.rise && at >= of.rise.from - 1 ? { ohne: level } : {}),
     };
   });
   const now = days[last]!.summe ?? 0;
+  const setsOff = of.rest ? days[last]!.ohne! : now;
   for (let after = 1; after <= of.ahead; after++) {
     const at = (knots: Knots | undefined) =>
-      knots && Math.round(through([[0, now], ...knots], after));
+      // An estimate is no reading: it has no steps of its own.
+      knots && Number(through([[0, setsOff], ...knots], after).toFixed(digits && digits + 2));
+    const rest = of.rest && through([[0, now - setsOff], ...of.rest], after);
     days.push({
       tag: iso(start + (last + after) * DAY),
       summe: null,
@@ -109,6 +120,7 @@ function make({
       tief: at(of.low),
       hoch: at(of.high),
       mitSchritt: at(of.step),
+      ...(rest && { mitRest: Number((at(of.middle)! + rest).toFixed(digits && digits + 2)) }),
     });
   }
   const before = of.before;
@@ -196,6 +208,56 @@ export const pottery = make({
     [205, 7240],
     [240, 5020],
     [303, 5360],
+  ],
+  target: 8400,
+});
+
+/** The same with an estimate of the level alone, and how the rise passes said beside it. */
+export const passing = make({
+  start: "2026-06-01",
+  past: 171,
+  ahead: 133,
+  knots: [
+    [0, 6900],
+    [34, 7180],
+    [66, 7780],
+    [90, 8600],
+    [108, 7420],
+    [133, 5540],
+    [150, 4870],
+    [170, 4760],
+  ],
+  rise: {
+    from: 151,
+    extra: [
+      [0, 180],
+      [2, 760],
+      [6, 1010],
+      [12, 1220],
+      [19, 1170],
+    ],
+  },
+  rest: [
+    [6, 1010],
+    [12, 640],
+    [18, 210],
+    [24, 0],
+    [133, 0],
+  ],
+  middle: [
+    [30, 4590],
+    [70, 4410],
+    [133, 4380],
+  ],
+  low: [
+    [30, 4380],
+    [70, 4100],
+    [133, 3920],
+  ],
+  high: [
+    [30, 4860],
+    [70, 5040],
+    [133, 5350],
   ],
   target: 8400,
 });
@@ -333,6 +395,142 @@ export const waste = make({
   ],
   target: 1800,
   rough: 26,
+});
+
+/** Its place among the city's courses in a listing, a mean of the last 30 days: the first is the best. */
+const place = {
+  label: "Platz im Kursverzeichnis",
+  format: { maximumFractionDigits: 1 },
+  digits: 1,
+  rough: 0.25,
+  start: "2026-06-01",
+  past: 171,
+  ahead: 133,
+  target: 3,
+} as const;
+
+/** Climbing, and not far enough by the end. */
+export const climbing = make({
+  ...place,
+  knots: [
+    [0, 13.8],
+    [30, 12.1],
+    [62, 12.9],
+    [95, 10.4],
+    [130, 9.1],
+    [170, 7.5],
+  ],
+  middle: [
+    [40, 6.7],
+    [90, 6.1],
+    [133, 5.9],
+  ],
+  low: [
+    [40, 5.6],
+    [90, 4.4],
+    [133, 3.8],
+  ],
+  high: [
+    [40, 7.6],
+    [90, 7.9],
+    [133, 8.2],
+  ],
+});
+
+/** Higher than it will stay: a mention brought it up, and what is left of that passes. */
+export const mentioned = make({
+  ...place,
+  knots: [
+    [0, 8.2],
+    [40, 9.4],
+    [80, 10.2],
+    [120, 9.6],
+    [170, 9.1],
+  ],
+  rise: {
+    from: 152,
+    extra: [
+      [0, -0.6],
+      [5, -2.4],
+      [18, -3.2],
+    ],
+  },
+  rest: [
+    [8, -2.6],
+    [18, -0.9],
+    [26, 0],
+    [133, 0],
+  ],
+  middle: [
+    [50, 8.7],
+    [133, 8.2],
+  ],
+  low: [
+    [50, 7.7],
+    [133, 6.4],
+  ],
+  high: [
+    [50, 9.7],
+    [133, 10.3],
+  ],
+});
+
+/** There already, and it stays there whatever happens. */
+export const onTop = make({
+  ...place,
+  rough: 0.12,
+  knots: [
+    [0, 6.4],
+    [60, 5.1],
+    [110, 3.6],
+    [150, 2.7],
+    [170, 2.3],
+  ],
+  middle: [
+    [40, 2.1],
+    [133, 1.9],
+  ],
+  low: [
+    [40, 1.7],
+    [133, 1.3],
+  ],
+  high: [
+    [40, 2.5],
+    [133, 2.8],
+  ],
+});
+
+/** Too short a time to say where it goes. */
+export const newcomer = make({
+  ...place,
+  start: "2026-11-01",
+  past: 18,
+  knots: [
+    [0, 11.2],
+    [9, 9.6],
+    [17, 7.5],
+  ],
+});
+
+/** The mean of the last hundred reviews of the courses, from 1 to 5. */
+export const ratings = make({
+  label: "Bewertung der Kurse",
+  format: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+  digits: 2,
+  rough: 0.03,
+  start: "2026-06-01",
+  past: 171,
+  ahead: 133,
+  knots: [
+    [0, 4.12],
+    [50, 4.28],
+    [100, 4.21],
+    [170, 4.46],
+  ],
+  middle: [[133, 4.58]],
+  low: [[133, 4.31]],
+  high: [[133, 4.79]],
+  target: 4.8,
 });
 
 /** The members of a club by month, two years of them, and the year ahead. */

@@ -999,6 +999,22 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   nobody can say yet. Today is a
   disc with its figure over the plot, so what happened stands under it (`marksAt`). A rise that will pass (`passing`) is coloured down to the
   level without it and named with what it makes today.
+  **A rise closes, it does not crash.** An estimate of the level without the rise sets off from that
+  level today; drawn from today's figure it fell straight down within a day, as if tomorrow were lost.
+  Where the rows say what is left of the rise on the days ahead (`passing.ahead`), it closes on the
+  estimate day by day, its edge dotted and its ground half as strong as over the measured days, so
+  today is still the line between known and expected; where they do not, it ends today. Not taken: the
+  same ground on both sides, which made the days ahead look measured, and the dotted edge alone, whose
+  curve belonged to nothing. An estimate that has the rise in it goes on from today's figure. Which of
+  the two it is shows in its first day: with at most a quarter of the rise left it is one without it.
+  Nearer to the level than to today's figure was not enough: a rise that closes fast is that by tomorrow,
+  and its line climbed from the level and fell again.
+  (picked overnight 2026-12-24, Justin to confirm; #707)
+  **For a place in a ranking (`reversed`) it is the same picture.** 1 stands on top, so the way to a
+  better place goes up and the measure opens upwards. What is a place is written as it is („Heute 7,5“);
+  what lies between two places is counted in them („4,5 Plätze“, „+1,6 Plätze“), since a number alone
+  would be read as a place, and its sign goes the way the line goes, not the number. A climb is good
+  news. (picked overnight 2026-12-24, Justin to confirm; #707)
   `distance` puts a dimension line at the end of the plot, a tick at the target and one where the
   line ends; shorter than 32px, where it would look like a letter, it is a plain bar (with a step on
   it, it keeps its ticks). The figure carries no sign, as its words say on which side it is. The words
@@ -1013,10 +1029,18 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   same stepped spring. Where a step can be picked (`lift`, also while it is `null`) news is green and
   red whatever `colors` says, and a line of its words is kept free, so picking moves no other (a step
   that ends past the axis does: the axis grows to hold it). A step
-  under 8px has no line, as two that close run on each other. Between today and the end its line is
+  under 8px has no line, as two that close run on each other. It is still named, and in the key over the
+  plot always with its amount („mit dem nächsten Schritt +3 €“), with the dots of the line it gets once
+  it is large enough: while a slider is pulled only the figure changes. Not taken: the square of its
+  piece, which stands on a measure that is not there, and no mark at all, which moved the words when the
+  line came. (picked overnight 2026-12-24, Justin to confirm; #707) Between today and the end its line is
   a sketch unless the caller gives each day's value, so the readout there says where it ends.
   The figure is in the colour of good news only where even the poorer end of what is possible is past
   the target (Claude, 2026-12-23).
+  **An axis can end where the values do** (`max`): 5 for ratings from 1 to 5, where the room over a
+  target had led to a line at 5.5. It takes another round step if one ends there, and else a last line of
+  its own (0, 2, 4, 5). It is a limit, not the axis' end: quiet values still fill their plot.
+  (Claude, 2026-12-24; #707)
 - **Several measures, one day.** Several measures over the same days stand as slim charts below
   each other on one time axis (`TimeSeriesChartGroup`), never on two axes in one plot. A column at
   the right is their one readout: the day at its head, each chart's name and value beside its
@@ -1486,6 +1510,10 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     part's mark, 2px in the text colour, the one strong line of it. On a phone the axis' values go and
     the plot has their room: beside both, a course of months was a scribble, and the column names the
     levels that matter. In a group a chart has no neighbour.
+  - **Around a ranking it opens upwards to a smaller number** (`reversed`, as the chart in it): the steps
+    climb from where it ends towards the goal, and what is missing and what a step brings are counted in
+    places („3,5 Plätze“), while the levels stay places („Ziel 3“, „7,3 mit dem gewählten Schritt“). Nobody
+    climbs past the first. (picked overnight 2026-12-24, Justin to confirm; #707)
   - **The goal has its name at its mark**: standing on its level, lying as „4.020 € bis zum Ziel“ under
     it, after the chips. Words are not shortened where a line is too short for them, it breaks: without
     its noun, „mit allen fehlen mindestens“ spoke of nothing. Only the measure's own line, which is as

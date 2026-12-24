@@ -40,16 +40,28 @@ export type Gap = {
   state: GapState;
   /** How far the steps stay under the goal, or how far they go over it. */
   rest: number;
+  /** The amounts are places in a ranking: the goal is the smaller number, and a step climbs. */
+  ranks: boolean;
 };
 
-export function gapOf(from: number, to: number, steps: readonly Step[]): Gap {
-  const missing = Math.max(0, to - from);
+export function gapOf(from: number, to: number, steps: readonly Step[], ranks = false): Gap {
+  const missing = Math.max(0, ranks ? from - to : to - from);
   const total = sumOf(steps);
   // Amounts with decimals do not add up exactly.
   const same = Math.abs(missing - total) <= 1e-9 * Math.max(Math.abs(to), Math.abs(from), total);
   const state = missing <= 0 ? "reached" : same ? "exact" : total > missing ? "over" : "open";
-  return { from, to, missing, total, state, rest: Math.abs(missing - total) };
+  // Over the first place there is none, however much the steps bring.
+  const most = ranks ? Math.min(total, Math.max(missing, from - 1)) : total;
+  const rest = Math.abs(missing - (state === "over" ? most : total));
+  return { from, to, missing, total, state, rest, ranks };
 }
+
+/** Where it ends with so much more: higher up, or on a better place, of which the first is the last. */
+export const endWith = ({ from, ranks }: Pick<Gap, "from" | "ranks">, amount: number): number =>
+  ranks ? Math.min(from, Math.max(1, from - amount)) : from + amount;
+
+/** Whether the goal stands on a bar that begins at the end: not one that was passed without a step. */
+export const isAhead = ({ from, to, ranks }: Gap): boolean => (ranks ? to <= from : to >= from);
 
 /**
  * The same as it is written: what is less than the smallest amount one writes is nothing, so nobody
@@ -261,7 +273,7 @@ export function standingFan(
   const pitch = PITCH[form];
   const goal = level(gap.to, plot);
   const foot = level(gap.from, plot);
-  const head = level(gap.from + gap.total, plot);
+  const head = level(endWith(gap, gap.total), plot);
   const open = gap.state === "open" && figure;
   // The middles of the highest and the lowest chip there is room for with the figure over the chips or
   // under them, and how far all of it has to move up for two of them: a step, and one for the rest.
@@ -316,8 +328,8 @@ export function standingFan(
   let last = Infinity;
   const placed = drawn.map((branch, index): Placed => {
     // On its level, or on the piece before it, where that is thicker than its amount.
-    const low = Math.min(level(gap.from + branch.from, plot), last) - (index > 0 ? CUT.up : 0);
-    const high = level(gap.from + branch.to, plot);
+    const low = Math.min(level(endWith(gap, branch.from), plot), last) - (index > 0 ? CUT.up : 0);
+    const high = level(endWith(gap, branch.to), plot);
     // Never too thin to be seen.
     const top = Math.min(low - (index === 0 ? 2 : 1), Math.max(high, nearest));
     if (branch.to > branch.from) last = top;
@@ -411,7 +423,7 @@ export function standingMeasure(
   const more = (keyLines - 1) * KEYED;
   const goal = level(gap.to, plot);
   const foot = level(gap.from, plot);
-  const head = level(gap.from + gap.total, plot);
+  const head = level(endWith(gap, gap.total), plot);
   // Both names on their levels; pushed apart where they would stand on each other.
   let upper = Math.min(goal, foot);
   let lower = Math.max(goal, foot);

@@ -24,9 +24,9 @@ import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { FanFoot, LyingFan, StandingFan } from "./fan";
-import { gapOf, settled, type Step } from "./gap";
-import { LyingMeasure, MeasureFoot, StandingMeasure } from "./measure";
+import { FanFoot, fanWidth, LyingFan, StandingFan } from "./fan";
+import { endWith, gapOf, settled, type Step } from "./gap";
+import { LyingMeasure, MeasureFoot, measureWidth, StandingMeasure } from "./measure";
 import { Readable, sayRest, type ShortfallPart, type ShortfallWords, type View } from "./view";
 
 export type { ShortfallPart, ShortfallWords };
@@ -50,6 +50,12 @@ export type ShortfallProps = Omit<ComponentProps<"div">, "children"> & {
   from: number;
   /** The goal. */
   to: number;
+  /**
+   * For places in a ranking, as around a `TimeSeriesChart` that has it too: 1 is the best, so the goal
+   * is a smaller number than `from` and stands higher up, and a step's `value` is how many places it
+   * climbs. What is missing and what the steps bring is then counted in places („4,5 Plätze“).
+   */
+  reversed?: boolean;
   /**
    * The open steps in the order they stand, the largest first as a rule. The order never changes by
    * itself, so nothing moves away from under a finger.
@@ -139,12 +145,14 @@ const wide = {
  * It lies at the foot of a card, or stands beside a chart whose line ends short of its goal: put the
  * chart inside (`orientation="vertical"`). Word a step as what is to be done, short. For parts of a
  * whole that is all there use a `SegmentedBar`, for one amount against a limit a `Meter`, for several
- * goals a `Bullet`. The goal lies above `from`; one that is reached already says so.
+ * goals a `Bullet`. The goal lies above `from`, of places in a ranking (`reversed`) under it; one that is
+ * reached already says so.
  */
 export function Shortfall({
   label,
   from,
   to,
+  reversed = false,
   steps: given,
   picked: pickedProp,
   defaultPicked,
@@ -183,18 +191,11 @@ export function Shortfall({
   const spokenIn = wordsProp ? tag : provided;
   const names = useMemo(() => new Intl.ListFormat(spokenIn, { type: "conjunction" }), [spokenIn]);
   const { value: write } = chartFormat(tag, format);
-  const gap = settled(gapOf(from, to, steps), (value) => write(value) === write(0));
+  const gap = settled(gapOf(from, to, steps, reversed), (value) => write(value) === write(0));
   const live = useLive();
   // From where it ends to the goal, or to the end of the steps where they go over it.
-  const top = Math.max(to, from + gap.total);
-  const aside = useMemo(
-    (): PlotAside => ({
-      values: [from, to, top],
-      render: (plot) => <Aside plot={plot} />,
-      foot: (className) => <Under className={className} />,
-    }),
-    [from, to, top],
-  );
+  const best = reversed ? Math.min : Math.max;
+  const top = best(to, endWith(gap, gap.total));
 
   const hidden = masked
     ? { hidden: messages.masked.hidden, unit: maskUnit(tag, axisFormat(format)) }
@@ -219,6 +220,17 @@ export function Shortfall({
     live,
   };
   const view: View = { ...base, said: sayRest(base) };
+  const width =
+    orientation === "vertical" ? { fan: fanWidth, measure: measureWidth }[variant](view) : 0;
+  const aside = useMemo(
+    (): PlotAside => ({
+      values: [from, to, top],
+      width,
+      render: (plot) => <Aside plot={plot} />,
+      foot: (className) => <Under className={className} />,
+    }),
+    [from, to, top, width],
+  );
 
   const quieter = cn("transition-opacity spring-settle", pending && "opacity-45");
   if (orientation === "horizontal") {
@@ -285,7 +297,10 @@ export function Shortfall({
         }
       >
         <Readable>
-          {column({ domain: domain ?? [Math.min(from, to), top], height })}
+          {column({
+            domain: domain ?? [reversed ? Math.max(from, to) : Math.min(from, to), top],
+            height,
+          })}
           {foot("mt-3")}
         </Readable>
       </div>

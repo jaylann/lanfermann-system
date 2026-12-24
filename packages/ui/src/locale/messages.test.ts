@@ -12,9 +12,13 @@ function leaves(table: object, prefix = ""): Entry[] {
   });
 }
 
+/** Words that are made from others: these take a text and give it back changed. */
+const changesWords = /\.onePlace$/;
+
 /** What a leaf says: the string itself, or what its function returns for sample arguments. */
-function said(value: unknown): unknown {
-  return typeof value === "function" ? Reflect.apply(value, undefined, [2, 5, 7]) : value;
+function said({ path, value }: Entry): unknown {
+  if (typeof value !== "function") return value;
+  return Reflect.apply(value, undefined, changesWords.test(path) ? ["7"] : [2, 5, 7]);
 }
 
 describe("the locale tables", () => {
@@ -32,8 +36,9 @@ describe("the locale tables", () => {
     ["de", de],
     ["en", en],
   ])("leave no word empty in %s", (_name, table) => {
-    for (const { path, value } of leaves(table)) {
-      const text = said(value);
+    for (const entry of leaves(table)) {
+      const { path } = entry;
+      const text = said(entry);
       expect(typeof text, path).toBe("string");
       expect(String(text).trim(), path).not.toBe("");
     }

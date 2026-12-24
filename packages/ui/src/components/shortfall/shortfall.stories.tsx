@@ -1,12 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 import { MaskProvider } from "@/components/masked/mask-context";
-import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
+import {
+  climbing,
+  mentioned,
+  passing,
+  type WayDay,
+  type WaySample,
+} from "@/components/time-series-chart/story-way";
+import {
+  TimeSeriesChart,
+  type TimeSeriesChartProps,
+} from "@/components/time-series-chart/time-series-chart";
 import { LocaleProvider } from "@/locale/locale";
 
 import { Shortfall, type ShortfallProps } from "./shortfall";
@@ -37,6 +47,8 @@ const studio = {
 } satisfies ShortfallProps;
 
 const wide = { width: 1080, height: 480 };
+/** With the lines of a way's key over the plot. */
+const keyed = { width: 1080, height: 580 };
 const phone = { width: 390, height: 560 };
 
 /** The chart it stands beside: the days so far, and dashed where they lead. */
@@ -406,6 +418,143 @@ export const Masked: Story = {
         <Shortfall {...studio} label="Was bis zum Ziel fehlt, als Maß" variant="measure" />
       </div>
     </MaskProvider>
+  ),
+};
+
+const climbs = [
+  { key: "p1", name: "Kursbeschreibungen kürzen", value: 0.9 },
+  { key: "p2", name: "Fotos der fertigen Stücke zeigen", value: 0.5 },
+  { key: "p3", name: "Fragen von Teilnehmern beantworten", value: 0.3 },
+  { key: "p4", name: "Neue Kurse früher eintragen", value: null },
+];
+
+/** The way to an aim, with the steps in the place of the chart's own measure. */
+function WayBeside({
+  of,
+  picked = ["p1"],
+  steps = climbs,
+  variant,
+  height = 340,
+  ...chart
+}: { of: WaySample; picked?: string[] } & Pick<ShortfallProps, "variant"> & {
+    steps?: ShortfallProps["steps"];
+  } & Partial<Omit<TimeSeriesChartProps<WayDay>, "variant">>) {
+  const end = of.days.at(-1)!.weiter!;
+  const lift = steps
+    .filter(({ key }) => picked.includes(key!))
+    .reduce((sum, { value }) => sum + (value ?? 0), 0);
+  return (
+    <Card>
+      <CardBar>
+        <Heading level={2} size="label">
+          {of.label}
+        </Heading>
+      </CardBar>
+      <div className="p-5 max-sm:p-4">
+        <Shortfall
+          label="Was bis zum Ziel fehlt"
+          from={end}
+          to={of.target}
+          reversed={chart.reversed}
+          steps={steps}
+          defaultPicked={picked}
+          format={of.format}
+          orientation="vertical"
+          variant={variant}
+        >
+          <TimeSeriesChart
+            label={of.label}
+            data={of.days}
+            x="tag"
+            series={[{ key: "summe", label: of.label }]}
+            format={of.format}
+            height={height}
+            target={{ value: of.target, label: "" }}
+            ahead={{ key: "weiter", low: "tief", high: "hoch", label: "wenn nichts dazukommt" }}
+            lift={{ label: "mit dem gewählten Schritt", value: lift }}
+            {...chart}
+          />
+        </Shortfall>
+      </div>
+    </Card>
+  );
+}
+
+const mention = { key: "ohne", ahead: "mitRest", label: "nach der Erwähnung" } as const;
+
+/** Around places in a ranking the gap opens upwards to a smaller number, counted in places. */
+export const RankBesideAChart: Story = {
+  parameters: { visual: { viewport: keyed } },
+  render: () => <WayBeside of={mentioned} reversed passing={mention} />,
+};
+
+export const RankMeasureBesideAChart: Story = {
+  parameters: { visual: { viewport: keyed, target: more } },
+  render: () => <WayBeside of={climbing} reversed variant="measure" />,
+};
+
+export const RankPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 640 } } },
+  render: () => <WayBeside of={mentioned} reversed passing={mention} height={260} />,
+};
+
+const rank = {
+  ...{ from: 8.2, to: 3, reversed: true, steps: climbs, defaultPicked: ["p1"] },
+  format: { maximumFractionDigits: 1 },
+};
+
+/** A place in a ranking, lying: how many places are missing, and how many each step climbs. */
+export const RankLying: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 360 } } },
+  render: () => (
+    <div className="flex flex-col gap-10">
+      <Shortfall {...rank} label="Was bis Platz 3 fehlt" />
+      <Shortfall {...rank} label="Was bis Platz 3 fehlt, als Maß" variant="measure" />
+    </div>
+  ),
+};
+
+/** As a test: what is picked never runs into what is missing in all, however long the key beside it is. */
+export const RankMeasureKeepsApart: Story = {
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {[472, 551, 552, 592, 640, 679, 680, 760].map((width) => (
+        <div key={width} style={{ width }}>
+          <Shortfall {...rank} label={`Was fehlt, auf ${width} px`} variant="measure" />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    /** The words themselves, also where they stick out of their box. */
+    const wordsOf = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+    for (const part of canvas.getAllByRole("group", { name: /^Was fehlt, auf/ })) {
+      const [name] = inSight(part, "name");
+      const missing = within(part)
+        .getAllByText(/bis zum Ziel$/)
+        .find((element) => element.checkVisibility())!;
+      const [one, other] = [wordsOf(name!), wordsOf(missing)];
+      const apart =
+        one.right + 8 <= other.left || other.bottom <= one.top || one.bottom <= other.top;
+      await expect(apart, part.getAttribute("aria-label")!).toBe(true);
+    }
+  },
+};
+
+/** Today stands near the end of a plot a third narrower than the part: the rise is named in the key. */
+export const RiseNearTheEnd: Story = {
+  parameters: { visual: { viewport: keyed } },
+  render: () => (
+    <WayBeside
+      of={{ ...passing, days: passing.days.slice(0, 171 + 24) }}
+      steps={usual}
+      picked={["s1"]}
+      passing={{ key: "ohne", ahead: "mitRest", label: "nach dem Fernsehbeitrag im Herbst" }}
+    />
   ),
 };
 

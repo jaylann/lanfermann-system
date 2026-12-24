@@ -13,6 +13,8 @@ import {
   BAR,
   type Block,
   byTier,
+  endWith,
+  isAhead,
   type Piece,
   pile,
   pushed,
@@ -142,6 +144,9 @@ function Rest({ view, way, from, to }: { view: View; way: Way; from: Place; to: 
 /** What the key to all steps has beside its words: square, chevron and padding. */
 const KEY = 64;
 
+/** The least room for the names between the key and what is missing in all. */
+const NAMES = 160;
+
 /** What the words in the line have beside theirs: a gap, padding, and a bit of the line on both sides. */
 const INLINE = 6 + 24 + 22;
 
@@ -226,7 +231,7 @@ function Named({ view, ends, tight = false }: { view: View; ends: boolean; tight
             <>
               {(brings || !tight) && ", "}
               <span className="whitespace-nowrap">
-                {words.then} <Amount view={view} value={gap.from + sumOf(steps)} />
+                {words.then} <Amount view={view} value={endWith(gap, sumOf(steps))} />
               </span>
             </>
           )}
@@ -235,6 +240,10 @@ function Named({ view, ends, tight = false }: { view: View; ends: boolean; tight
     </span>
   );
 }
+
+/** How wide the wide form of a standing measure is. */
+export const measureWidth = (view: View): number =>
+  Math.min(304, Math.max(256, BAR.up + 12 + textWidth(sayKey(view), TYPE.sm) + KEY));
 
 /** Standing beside a plot, on its scale. The narrow form leaves key and names to `MeasureFoot`. */
 export function StandingMeasure({
@@ -251,9 +260,7 @@ export function StandingMeasure({
   const span = Math.abs(plot.domain[1] - plot.domain[0]) || 1;
   const pieces = pile(steps, picked, (LEAST / height) * span);
   const texts = BAR.up + 12;
-  const width = narrow
-    ? Math.max(112, slimWidth(view))
-    : Math.min(304, Math.max(256, texts + textWidth(sayKey(view), TYPE.sm) + KEY));
+  const width = narrow ? Math.max(112, slimWidth(view)) : measureWidth(view);
   const { goal, foot, head, names, figure, keys, brief, tight } = standingMeasure(gap, plot, {
     narrow,
     figure: says("rest"),
@@ -375,8 +382,11 @@ export function LyingMeasure({ view }: { view: View }) {
         )
       : undefined;
     const written = inline !== undefined || !says("rest");
+    // What key and names leave to the amount, with the gaps between the three.
+    const beside = width - key - NAMES - 40;
     // The names on a line of their own, where key and amount leave them too little.
-    const narrow = width < (written ? 552 : 860);
+    const narrow =
+      width < (written ? 552 : 860) || (written && missing && missingWidth(view) > beside);
     const room = narrow ? width : width - key - 240;
     const line = written ? undefined : restLine(view, room, true);
     return {
@@ -461,7 +471,7 @@ export function LyingMeasure({ view }: { view: View }) {
             ))}
           </div>
         </div>
-        {gap.to >= gap.from && <LyingGoalMark at={gap.missing / whole} className="inset-y-0" />}
+        {isAhead(gap) && <LyingGoalMark at={gap.missing / whole} className="inset-y-0" />}
       </div>
       {texts}
     </div>

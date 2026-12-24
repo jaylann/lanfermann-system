@@ -15,6 +15,7 @@ import {
   type Branch,
   CHIP,
   CUT,
+  isAhead,
   isSized,
   lyingFan,
   middleOf,
@@ -71,6 +72,7 @@ import {
   useReadToTheEnd,
   useSpoken,
   type View,
+  writeFar,
 } from "./view";
 
 /*
@@ -90,10 +92,10 @@ const PAST = 12;
 
 /** How wide the chips are: as the longest text among them needs. */
 function chipWidth(view: View, least: number): number {
-  const { steps, words, write } = view;
+  const { steps, words } = view;
   const texts = [
     ...(steps.length > 2 ? [moreOf(view, steps.length - 1)] : []),
-    ...steps.map(({ value }) => (value === null ? words.unknown : write(value))),
+    ...steps.map(({ value }) => (value === null ? words.unknown : writeFar(view, value))),
   ];
   return Math.max(least, 20 + Math.max(...texts.map((text) => textWidth(tabular(text), TYPE.xs))));
 }
@@ -139,7 +141,7 @@ function BranchChip({ view, branch }: { view: View; branch: Branch }) {
         {only.value === null ? (
           <i className="font-normal">{words.unknown}</i>
         ) : (
-          <Amount view={view} value={only.value} />
+          <Amount view={view} value={only.value} far />
         )}
       </Toggle>
     );
@@ -548,6 +550,10 @@ const LEAST_WIDE = 288;
 /** The most steps that are named one under the other. */
 const MOST_NAMED = 3;
 
+/** How wide the wide form of a standing fan is. */
+export const fanWidth = (view: View): number =>
+  BAR.up + REACH.wide + chipWidth(view, 72) + 12 + NAMES + 5;
+
 /** Standing beside a plot, on its scale. The narrow form leaves the names to `FanFoot`. */
 export function StandingFan({
   view,
@@ -564,9 +570,7 @@ export function StandingFan({
   const reach = narrow ? REACH.narrow : REACH.wide;
   const chip = chipWidth(view, narrow ? 64 : 72);
   const chips = BAR.up + reach;
-  const width = narrow
-    ? Math.max(chips + chip + 15, slimWidth(view))
-    : chips + chip + 12 + NAMES + 5;
+  const width = narrow ? Math.max(chips + chip + 15, slimWidth(view)) : fanWidth(view);
   const lay = (words: number) => {
     const fan = standingFan(gap, steps, picked, plot, {
       narrow,
@@ -952,7 +956,7 @@ function LyingBar({
         />
       </div>
       {/* A goal that lies before the end is not on this bar. */}
-      {gap.to >= gap.from && <LyingGoalMark at={gap.missing / whole} className="-top-1 h-4" />}
+      {isAhead(gap) && <LyingGoalMark at={gap.missing / whole} className="-top-1 h-4" />}
       {goal && (
         <div
           // On the ground itself, whatever box of a band lies under it.
