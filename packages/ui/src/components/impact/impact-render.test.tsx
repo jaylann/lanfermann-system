@@ -202,6 +202,12 @@ describe("ImpactStairs", () => {
     expect(text(<ImpactStairs {...args} data={[]} events={events} />)).toContain("Neue Fotos");
   });
 
+  it("leaves room over the plot for a fall from the highest step, and only there", () => {
+    const stairs = (year: keyof typeof years) => html(<ImpactStairs {...years[year]} {...args} />);
+    expect(stairs("topped")).toMatch(/h-\(--y\)[^>]*style="--y-0:0px[^>]*--y-10:24px/);
+    expect(stairs("year")).not.toContain("h-(--y)");
+  });
+
   it("finds new places where the amounts are written longer", () => {
     const places = (format: Intl.NumberFormatOptions) =>
       [

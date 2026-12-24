@@ -45,7 +45,15 @@ import {
   WholeName,
 } from "./impact-parts";
 import { eventAt, eventsOf, type Reading, useReading } from "./impact-reading";
-import { insetOf, layTiers, PLOT, type StairPlaces, sumTop, wideHeight } from "./stairs-labels";
+import {
+  insetOf,
+  layTiers,
+  PLOT,
+  type StairPlaces,
+  type StairRoom,
+  sumTop,
+  wideHeight,
+} from "./stairs-labels";
 import { levelsOf, stairs, type Step } from "./stairs-shape";
 
 export type ImpactStairsProps = ImpactProps;
@@ -90,8 +98,11 @@ export function ImpactStairs({
   }));
   // The places by what they are made of: a list written anew on every render has the same ones.
   const written = JSON.stringify([level, items]);
-  const places = useMemo(
-    () => layTiers(items, level).map(markProps),
+  const { places, room } = useMemo(
+    () => {
+      const laid = layTiers(items, level);
+      return { places: laid.places.map(markProps), room: laid.room };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [written],
   );
@@ -152,6 +163,7 @@ export function ImpactStairs({
       {...figure}
     >
       <Summary view={view} summary={summary} className="mb-6" />
+      <Room heights={room.over} />
       <div
         className={cn(
           "grid",
@@ -314,6 +326,7 @@ export function ImpactStairs({
               dips ? "h-4" : others.length > 0 ? "h-3" : undefined,
             )}
           />
+          <Room heights={room.under} />
         </div>
         {!flat && (
           <div
@@ -398,12 +411,25 @@ type Mark = {
 };
 
 /** The places of an event for every width, as `impact.css` reads them. */
-function markProps({ ys, lost, named, before }: StairPlaces) {
+function markProps({
+  ys,
+  lost = [],
+  named = [],
+  before = [],
+}: Pick<StairPlaces, "ys"> & Partial<StairPlaces>) {
   const list = (tiers: readonly number[]) => (tiers.length > 0 ? tiers.join(" ") : undefined);
   return {
     ...{ "data-lost": list(lost), "data-named": list(named), "data-before": list(before) },
     style: Object.fromEntries(ys.map((y, tier) => [`--y-${tier}`, `${y}px`])) as CSSProperties,
   };
+}
+
+/** Room for words over the plot or under it, in the tiers where they need more than there is. */
+function Room({ heights }: { heights: StairRoom["over"] }) {
+  if (heights.every((height) => height === 0)) return null;
+  return (
+    <div aria-hidden className="h-(--y) impact-mark" style={markProps({ ys: heights }).style} />
+  );
 }
 
 /**

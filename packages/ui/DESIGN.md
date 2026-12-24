@@ -1064,6 +1064,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   Nobody measures: the places are worked out for thirteen widths and a container query picks one, so a
   server draws the final picture. Under 792px the words are a list with whole titles and the sum last.
   A stair that falls hangs from the line of the usual, and what moved nothing stands on it.
+  The words of a fall from the highest level have their place over the plot, those of a rise from the
+  lowest under it: the plot leaves that room at the widths where they would have none.
   The ground of an `ImpactFan` is the narrowest that holds every line said to be chance, growing with
   the root of its days as a random walk strays: it can't say another thing than the verdicts do.
   Nine lines carry a name, the rest share one („15 weitere, bis +272 €“; only their number where

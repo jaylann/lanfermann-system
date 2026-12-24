@@ -59,6 +59,15 @@ export const Default: Story = {
 /** A hundred more: words for what brought the most, a chip for each of the others. */
 export const Many: Story = { args: years.many };
 
+/**
+ * Right after its highest step it falls once more, beside the sum: the words of that fall stand over the
+ * stair, which has the room for them.
+ */
+export const AfterTheTop: Story = {
+  args: years.topped,
+  parameters: { visual: { viewport: { width: 1240, height: 660 } } },
+};
+
 /** What each brought on its own day alone: steps as steep as a wall, some of them low. */
 export const Days: Story = { args: years.days };
 
