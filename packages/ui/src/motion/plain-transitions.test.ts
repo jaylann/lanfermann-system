@@ -45,7 +45,7 @@ const allowed = [
   /^styles\/copy\.css: (60ms linear|220ms cubic-bezier\(0\.3, 0, 0\.2, 1\))$/,
   // A chart draws itself in once as the page loads, nobody's doing, longer than any spring
   // (DESIGN.md: the sixth keyframe animation).
-  /^styles\/chart(-cells)?\.css: \d+ms cubic-bezier\(0\.25, 0\.6, 0\.3, 1\)$/,
+  /^styles\/(?:chart(?:-cells)?|outliers)\.css: \d+ms cubic-bezier\(0\.25, 0\.6, 0\.3, 1\)$/,
 ];
 
 function fixedTimings(file: string, text: string): string[] {

@@ -1,0 +1,331 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
+
+import { OutlierList } from "./outlier-list";
+import { OutlierPlot } from "./outlier-plot";
+import {
+  alikeArgs,
+  courseArgs,
+  courses,
+  kinds,
+  longNames,
+  many,
+  manyArgs,
+  seats,
+} from "./outlier-story-data";
+import type { OutlierPart } from "./outliers";
+
+// How an `OutlierPlot` and an `OutlierList` behave, as tests: nothing here is meant to be looked at.
+
+const meta = {
+  title: "Components/OutlierPlot behaviour",
+  parameters: { layout: "padded" },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const { title: label, period: _period, ...course } = courseArgs;
+const shared = { ...course, label };
+
+const went = fn();
+/** Links that say where they were followed to, and stay on the page. */
+const linked = (parts: readonly OutlierPart[]) =>
+  parts.map((part): OutlierPart => ({
+    ...part,
+    render: (
+      <a
+        onClick={(event) => {
+          event.preventDefault();
+          went(part.name);
+        }}
+      />
+    ),
+  }));
+
+const slot = (root: HTMLElement, name: string) =>
+  root.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
+const litMarks = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>("[data-mark][data-lit]")].map(
+    ({ dataset }) => dataset.mark,
+  );
+const markOf = (root: HTMLElement, name: string) =>
+  root.querySelector<HTMLElement>(`[data-mark="${name}"]`)!;
+const middleOf = (element: HTMLElement) => {
+  const box = element.getBoundingClientRect();
+  return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+};
+
+/** The names are the stops, most worth first; each lights its disc and reads it. Escape closes that. */
+export const Keyboard: Story = {
+  render: () => (
+    <div className="w-[52rem]">
+      <OutlierPlot {...shared} data={linked(courses)} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    went.mockClear();
+    await expect(canvas.getByRole("figure", { name: shared.label })).toBeVisible();
+    const names = [
+      "Yoga am Morgen",
+      "Fotografieren mit dem Smartphone",
+      "Italienisch für die Reise",
+      "Buchhaltung am Abend",
+      "Töpfern",
+      "Schwimmen für Erwachsene",
+      "Kochen ohne Fleisch",
+    ];
+    await expect(
+      within(canvas.getByRole("list", { name: shared.label })).getAllByRole("listitem"),
+    ).toHaveLength(names.length);
+    for (const name of names) {
+      await userEvent.tab();
+      await expect(document.activeElement).toHaveTextContent(name);
+      await waitFor(() => expect(litMarks(canvasElement)).toEqual([name]));
+    }
+    await expect(slot(canvasElement, "chart-readout")).toHaveTextContent("Kochen ohne Fleisch");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(litMarks(canvasElement)).toEqual([]));
+    await expect(slot(canvasElement, "chart-readout")).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    await expect(went).toHaveBeenCalledWith("Kochen ohne Fleisch");
+
+    await userEvent.tab();
+    const key = canvas.getByRole("button", { name: "47 weitere anzeigen" });
+    await expect(key).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(canvas.getByRole("list", { name: "Im Rahmen des Zufalls" })).toBeVisible(),
+    );
+    await expect(canvas.getByRole("list", { name: "Nicht zu beurteilen" })).toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Weniger anzeigen" })).toHaveFocus();
+  },
+};
+
+/** What assistive tech hears of a name in the plot and of a row in the list: the same figures. */
+export const Spoken: Story = {
+  render: () => (
+    <div className="flex w-[52rem] flex-col gap-8">
+      <OutlierPlot {...shared} label="Als Bild" data={kinds} />
+      <OutlierList {...shared} label="Als Liste" data={kinds} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const plot = within(canvas.getByRole("list", { name: "Als Bild" })).getAllByRole("link")[0]!;
+    await expect(plot).toHaveAccessibleName(
+      /^Yoga am Morgen ?, Unterschied in Buchungen: −206 Buchungen ?, Belegt: 31,0\s% statt 48,5\s%$/,
+    );
+    const row = within(canvas.getByRole("list", { name: "Als Liste" })).getAllByRole("link")[0]!;
+    await expect(row).toHaveAccessibleName(
+      /^Yoga am Morgen ?, Belegt: 31,0\s% statt 48,5\s% ?, Unterschied in Buchungen: −206$/,
+    );
+  },
+};
+
+/** A mouse reads the mark it is nearest to, and a press there follows its link. */
+export const Mouse: Story = {
+  render: () => (
+    <div className="w-[52rem]">
+      <OutlierPlot {...shared} data={linked(courses)} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    went.mockClear();
+    const area = slot(canvasElement, "outlier-plot-area");
+    const dot = middleOf(markOf(canvasElement, "Gitarre"));
+    const near = { clientX: dot.clientX - 3, clientY: dot.clientY - 7, pointerType: "mouse" };
+    await fireEvent.pointerMove(area, near);
+    await waitFor(() => expect(litMarks(canvasElement)).toEqual(["Gitarre"]));
+    const readout = slot(canvasElement, "chart-readout");
+    await expect(readout).toHaveTextContent("Gitarre");
+    // What is within chance is worth nothing that could be told from it.
+    await expect(readout).not.toHaveTextContent("Unterschied");
+    await fireEvent.pointerDown(area, near);
+    await fireEvent.click(area, near);
+    await expect(went).toHaveBeenCalledWith("Gitarre");
+
+    const disc = middleOf(markOf(canvasElement, "Töpfern"));
+    await fireEvent.pointerMove(area, { ...disc, pointerType: "mouse" });
+    await waitFor(() => expect(litMarks(canvasElement)).toEqual(["Töpfern"]));
+    await expect(slot(canvasElement, "chart-readout")).toHaveTextContent("+39");
+
+    // Over nothing it is let go of, also while the pointer keeps moving, and a press leads nowhere.
+    went.mockClear();
+    const { left, top } = area.getBoundingClientRect();
+    const nothing = { clientX: left + 4, clientY: top + 300, pointerType: "mouse" };
+    await fireEvent.pointerMove(area, nothing);
+    await fireEvent.click(area, nothing);
+    await expect(went).not.toHaveBeenCalled();
+    for (let step = 1; step <= 8; step++) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await fireEvent.pointerMove(area, { ...nothing, clientY: nothing.clientY + step });
+    }
+    await expect(litMarks(canvasElement)).toEqual([]);
+
+    await fireEvent.pointerMove(area, { ...disc, pointerType: "mouse" });
+    await waitFor(() => expect(litMarks(canvasElement)).toEqual(["Töpfern"]));
+    // React hears of a pointer that leaves by the one that goes out to another element.
+    await fireEvent.pointerOut(area, { pointerType: "mouse", relatedTarget: document.body });
+    await waitFor(() => expect(litMarks(canvasElement)).toEqual([]));
+  },
+};
+
+/** A finger reads a mark and stays on the page; a touch elsewhere lets go of it. */
+export const Touch: Story = {
+  render: () => (
+    <div className="w-[21rem]">
+      <OutlierPlot {...shared} data={linked(courses)} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    went.mockClear();
+    const disc = markOf(canvasElement, "Töpfern");
+    const beside = middleOf(disc);
+    const at = { ...beside, clientX: beside.clientX + 24, pointerType: "touch" };
+    const area = slot(canvasElement, "outlier-plot-area");
+    await fireEvent.pointerDown(area, at);
+    await waitFor(() => expect(litMarks(canvasElement)).toEqual(["Töpfern"]));
+    await fireEvent.pointerDown(disc, { ...beside, pointerType: "touch" });
+    await fireEvent.click(disc, beside);
+    await expect(went).not.toHaveBeenCalled();
+    await expect(slot(canvasElement, "chart-readout")).toHaveTextContent("Töpfern");
+
+    const row = within(canvas.getByRole("list", { name: shared.label })).getByRole("link", {
+      name: /Yoga am Morgen/,
+    });
+    await fireEvent.pointerDown(row, { pointerType: "touch" });
+    await waitFor(() => expect(litMarks(canvasElement)).toEqual([]));
+    await fireEvent.click(row);
+    await expect(went).toHaveBeenCalledWith("Yoga am Morgen");
+  },
+};
+
+/** On a phone the figures of the longest name stay inside the figure: the name wraps. */
+export const LongReadout: Story = {
+  render: () => (
+    <div className="w-[18rem]">
+      <OutlierPlot {...shared} data={longNames} drawIn={false} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const area = slot(canvasElement, "outlier-plot-area");
+    const figure = area.getBoundingClientRect();
+    for (const { name } of longNames.slice(0, 4)) {
+      const at = middleOf(markOf(canvasElement, name));
+      await fireEvent.pointerDown(area, { ...at, pointerType: "touch" });
+      await waitFor(() => expect(litMarks(canvasElement)).toHaveLength(1));
+      const box = slot(canvasElement, "chart-readout").getBoundingClientRect();
+      await expect(box.left, name).toBeGreaterThanOrEqual(figure.left - 0.5);
+      await expect(box.right, name).toBeLessThanOrEqual(figure.right + 0.5);
+    }
+  },
+};
+
+/** Hidden amounts are said to be hidden, and no word beside one tells that it is a single one. */
+export const Hidden: Story = {
+  render: () => (
+    <div className="flex w-[52rem] flex-col gap-8">
+      <OutlierPlot
+        {...shared}
+        masked
+        label="Als Bild"
+        data={kinds.map((part, at) => ({ ...part, worth: at === 0 ? 1 : 0.4 }))}
+      />
+      <OutlierPlot {...shared} label="Niemand" data={alikeArgs.data} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const [first] = within(canvas.getByRole("list", { name: "Als Bild" })).getAllByRole("link");
+    await expect(first).toHaveAccessibleName(/Ausgeblendet Buchungen/);
+    const figure = canvas.getByRole("figure", { name: "Als Bild" });
+    await expect(within(figure).getByText(/viele Plätze, bis/)).toHaveTextContent("Ausgeblendet");
+    // Nobody stands out there, so there is no list of who does.
+    await expect(canvas.queryByRole("list", { name: "Niemand" })).toBeNull();
+    await expect(canvasElement.querySelector("ul:empty")).toBeNull();
+  },
+};
+
+/** One part of many that a page filtered down to is still held against the others it was. */
+export const OneOfMany: Story = {
+  render: () => (
+    <div className="flex w-[52rem] flex-col gap-8">
+      <OutlierPlot {...shared} label="Als Bild" data={courses.slice(0, 1)} />
+      <OutlierList {...shared} label="Als Liste" data={courses.slice(0, 1)} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText("Es gibt nichts anderes zum Vergleich.")).toBeNull();
+    for (const label of ["Als Bild", "Als Liste"]) {
+      const row = within(canvas.getByRole("list", { name: label })).getByRole("link");
+      await expect(row).toHaveTextContent("48,5");
+      await expect(row).toHaveTextContent("−206");
+    }
+  },
+};
+
+const shownBoxes = (root: HTMLElement, selector: string) =>
+  [...root.querySelectorAll<HTMLElement>(selector)].filter(
+    (element) => element.checkVisibility({ visibilityProperty: true }) && element.offsetWidth > 0,
+  );
+
+/** No name lies on another one, on a disc or outside the figure, at any width, and nothing widens it. */
+export const Room: Story = {
+  render: () => (
+    <div className="flex flex-col gap-10">
+      {[288, 318, 420, 607, 608, 700, 752, 900].flatMap((width) =>
+        [courses, longNames, many].map((data, at) => (
+          <div key={`${width}-${at}`} data-room={`${width}, ${at}`} style={{ width }}>
+            <OutlierPlot
+              {...shared}
+              label={`${width}, ${at}`}
+              unit={at === 2 ? manyArgs.unit : seats}
+              data={data}
+              drawIn={false}
+            />
+          </div>
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    for (const room of canvasElement.querySelectorAll<HTMLElement>("[data-room]")) {
+      const where = room.dataset.room!;
+      const area = slot(room, "outlier-plot-area");
+      const figure = area.getBoundingClientRect();
+      const labels = shownBoxes(area, "[data-part]").map((element) => ({
+        name: element.dataset.part!,
+        // Its wash reaches 4px past the words of one that is a link.
+        box: element.getBoundingClientRect(),
+        air: element.tagName === "A" ? 4 : 0,
+      }));
+      await expect(labels.length, where).toBeGreaterThan(3);
+      // Nothing unseen reaches past it, which would let the page scroll sideways: only the wash of
+      // the rows does, by 8px, as in every list.
+      await expect(room.scrollWidth, where).toBeLessThanOrEqual(room.clientWidth + 8);
+      const discs = shownBoxes(area, "[data-mark]")
+        .filter(({ offsetWidth }) => offsetWidth >= 8)
+        .map((element) => ({ name: element.dataset.mark!, box: element.getBoundingClientRect() }));
+      const wrong: string[] = [];
+      labels.forEach(({ name, box, air }, at) => {
+        const [left, right] = [box.left + air, box.right - air];
+        // A line of a name is 4px higher than its letters, above and below them.
+        const meets = (other: DOMRect, more = 0, leading = 0) =>
+          left < other.right - more &&
+          right > other.left + more &&
+          box.top + leading < other.bottom &&
+          box.bottom - leading > other.top;
+        for (const other of labels.slice(at + 1)) {
+          if (meets(other.box, other.air)) wrong.push(`${name} on ${other.name}`);
+        }
+        for (const disc of discs) {
+          if (disc.name !== name && meets(disc.box, 0, 4))
+            wrong.push(`${name} on the disc ${disc.name}`);
+        }
+        if (left < figure.left - 1 || right > figure.right + 1) wrong.push(`${name} outside`);
+        if (box.top < figure.top || box.bottom > figure.bottom) wrong.push(`${name} over the end`);
+      });
+      await expect(wrong, where).toEqual([]);
+    }
+  },
+};

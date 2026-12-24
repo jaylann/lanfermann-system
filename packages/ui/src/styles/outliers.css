@@ -1,0 +1,104 @@
+/*
+ * Parts held against all the others (`src/components/outliers/`): which layout of the names an
+ * `OutlierPlot` shows at which width, and how the marks of it and of an `OutlierList` come in.
+ */
+
+/*
+ * The names beside the discs are laid out for a few widths of the figure (`TIERS` in
+ * `plot-layout.ts`; a test compares the two). An element carries its places for all of them, one
+ * custom property each (`--y-a` to `--y-e`), and this takes the one for the figure's width, so the
+ * server draws the final picture. Narrower than the first there is no room for a name.
+ *
+ * `--left` and `--right` are the margins beside the plot, `--y` a label's middle, `--shown` whether
+ * a label or a tick has room, `--display` whether a set of names, or the list under the plot, is there
+ * at all.
+ */
+@utility outlier-tier {
+  --left: var(--left-a);
+  --right: var(--right-a);
+  --y: var(--y-a);
+  --shown: hidden;
+  --display: var(--display-a);
+  @container outliers (width >= 15.5rem) {
+    --shown: var(--shown-a);
+  }
+  @container outliers (width >= 18.75rem) {
+    --left: var(--left-b);
+    --right: var(--right-b);
+    --y: var(--y-b);
+    --shown: var(--shown-b);
+    --display: var(--display-b);
+  }
+  @container outliers (width >= 27.5rem) {
+    --left: var(--left-c);
+    --right: var(--right-c);
+    --y: var(--y-c);
+    --shown: var(--shown-c);
+    --display: var(--display-c);
+  }
+  @container outliers (width >= 38rem) {
+    --left: var(--left-d);
+    --right: var(--right-d);
+    --y: var(--y-d);
+    --shown: var(--shown-d);
+    --display: var(--display-d);
+  }
+  @container outliers (width >= 47rem) {
+    --left: var(--left-e);
+    --right: var(--right-e);
+    --y: var(--y-e);
+    --shown: var(--shown-e);
+    --display: var(--display-e);
+  }
+}
+
+/*
+ * Where a figure first shows, its marks come in once, as every chart draws itself in (`chart.css`).
+ * In the list each row opens from the others' line (`--nought`) to both sides, one after the other
+ * (`--at`, its number). In the plot the ground is uncovered from the top, where chance leaves little
+ * room, down to where it leaves much; each mark grows on its place as the ground reaches it
+ * (`--arrive`), and its name fades in with it (`chart-mark-fade`).
+ */
+@keyframes outlier-open {
+  from {
+    clip-path: inset(-8px calc(100% - var(--nought)) -8px var(--nought));
+  }
+  to {
+    clip-path: inset(-8px -8px -8px -8px);
+  }
+}
+@keyframes outlier-pour {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes outlier-grow {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+
+@utility outlier-open {
+  animation: outlier-open 560ms cubic-bezier(0.25, 0.6, 0.3, 1) backwards;
+  animation-delay: calc(var(--at, 0) * 40ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility outlier-pour {
+  animation: outlier-pour 700ms cubic-bezier(0.25, 0.6, 0.3, 1) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility outlier-grow {
+  animation: outlier-grow var(--transition-duration-spring-seat) var(--ease-spring-seat)
+    var(--arrive) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

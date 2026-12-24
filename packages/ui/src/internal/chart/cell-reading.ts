@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, type RefObject, useEffect, useState } from "react";
+import { type PointerEvent, type RefObject, useEffect, useEffectEvent, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -81,6 +81,24 @@ export function cellAfter(
   }
 }
 
+/** What a touch reads stays read until the next touch outside `box`, which lets go of it. */
+export function useTouchElsewhere(
+  box: RefObject<HTMLElement | null>,
+  touched: boolean,
+  letGo: () => void,
+) {
+  const release = useEffectEvent(letGo);
+  useEffect(() => {
+    if (!touched) return;
+    const away = (event: globalThis.PointerEvent) => {
+      if (event.target instanceof Node && box.current?.contains(event.target)) return;
+      release();
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [box, touched]);
+}
+
 /**
  * The cell the pointer is on. A mouse reads what it passes over and lets go when it leaves; a
  * touch reads the cell it lands on, which stays read until the next touch outside `box`.
@@ -89,16 +107,10 @@ export function usePointedCell(box: RefObject<HTMLElement | null>) {
   const [pointed, setPointed] = useState<CellPlace | null>(null);
   const [touched, setTouched] = useState(false);
 
-  useEffect(() => {
-    if (!touched) return;
-    const away = (event: globalThis.PointerEvent) => {
-      if (event.target instanceof Node && box.current?.contains(event.target)) return;
-      setPointed(null);
-      setTouched(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [touched, box]);
+  useTouchElsewhere(box, touched, () => {
+    setPointed(null);
+    setTouched(false);
+  });
 
   return {
     pointed,
