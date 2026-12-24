@@ -101,6 +101,8 @@ const german = {
     /** After it, for a time chart whose events stand in a strip. */
     hintMarkers:
       "Mit Bild auf und Bild ab von Ereignis zu Ereignis gehen, mit der Leertaste alle eines Tages öffnen.",
+    /** And for one with a chip over each day, where a day holds more than one event. */
+    hintOpen: "Mit der Leertaste alle Ereignisse eines Tages öffnen.",
     hintSteps: "Mit den Pfeiltasten durch die Schritte gehen.",
     hintRows: "Mit den Pfeiltasten durch die Zeilen gehen.",
     hintDays: "Mit den Pfeiltasten durch die Tage gehen.",
@@ -111,6 +113,8 @@ const german = {
     time: "Zeitpunkt",
     /** The column of a time chart's table, and its announcement, for what is marked on it. */
     markers: "Ereignisse",
+    /** How many there are, at the head of a day's list. */
+    markersCount: (count: number) => `${count} Ereignisse`,
     /** The column of a chart's table for the lines a caller adds to its readout. */
     details: "Weitere Angaben",
     /** In the place of a value at a moment a time chart knows and has no value for. */
@@ -1392,6 +1396,7 @@ export const en: Messages = {
     hintValues: "Use the arrow keys to move through the values.",
     hintMarkers:
       "Use Page Up and Page Down to move between events, and Space to open all of a day.",
+    hintOpen: "Use Space to open all events of a day.",
     hintSteps: "Use the arrow keys to move through the steps.",
     hintRows: "Use the arrow keys to move through the rows.",
     hintDays: "Use the arrow keys to move through the days.",
@@ -1400,6 +1405,7 @@ export const en: Messages = {
     running: "Running total",
     time: "Time",
     markers: "Events",
+    markersCount: (count) => `${count} events`,
     details: "More details",
     quiet: "No value",
     missing: "No data",

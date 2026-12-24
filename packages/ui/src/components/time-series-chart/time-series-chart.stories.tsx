@@ -40,6 +40,7 @@ import {
   visitDays,
 } from "./story-data";
 import { of, shownOf } from "./story-markers";
+import { closed, entriesOf, opened } from "./story-press";
 import {
   TimeSeriesChart,
   type TimeSeriesChartActive,
@@ -1686,8 +1687,13 @@ export const MarkerKeyboard: Story = {
 
     await step("Enter follows the link of the day's only linked marker", async () => {
       const followed = linksFollowed(canvasElement.querySelector("table")!);
+      // A day with several and no link opens them all instead.
       await userEvent.keyboard("{Enter}");
+      await expect(entriesOf(await opened())).toHaveLength(2);
       await expect(followed).toEqual([]);
+      await userEvent.keyboard("{Escape}");
+      await closed();
+      await waitFor(() => expect(plot).toHaveFocus());
       await userEvent.keyboard("{ArrowRight}{Enter}");
       await waitFor(() => expect(followed).toEqual(["#neue-website"]));
     });

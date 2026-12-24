@@ -212,8 +212,12 @@ describe("a readout with notes", () => {
     icon: Flag02Icon,
     color: "var(--lf-text-muted)",
   };
+  const notesWith = (
+    more: string | undefined,
+    ...notes: Parameters<typeof Readout>[0]["notes"] & object
+  ) => renderToStaticMarkup(<Readout notes={notes} more={more} />);
   const notesOf = (...notes: Parameters<typeof Readout>[0]["notes"] & object) =>
-    renderToStaticMarkup(<Readout notes={notes} />);
+    notesWith(undefined, ...notes);
 
   it("lists them under the values, each with its symbol and its kind after it", () => {
     const html = renderToStaticMarkup(
@@ -261,6 +265,15 @@ describe("a readout with notes", () => {
     expect(html.match(/Di\., 17\. Nov\./g)).toHaveLength(1);
     expect(html.match(/Do\., 19\. Nov\./g)).toHaveLength(1);
     expect(html).toContain("3 weitere");
+  });
+
+  it("keys a period after the count of what happened: it is none of what is left out", () => {
+    const html = notesWith("2 weitere", note, { ...note, key: "1", label: "Mai", ground: true });
+    expect(html.indexOf("Version 2.3")).toBeLessThan(html.indexOf("2 weitere"));
+    expect(html.indexOf("2 weitere")).toBeLessThan(html.indexOf("Mai"));
+    // Of a day with nothing but periods the count is of those, and so under them.
+    const periods = notesWith("2 weitere", { ...note, label: "Mai", ground: true });
+    expect(periods.indexOf("Mai")).toBeLessThan(periods.indexOf("2 weitere"));
   });
 
   it("has no notes block without notes", () => {

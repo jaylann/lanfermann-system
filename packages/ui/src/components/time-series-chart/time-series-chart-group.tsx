@@ -52,9 +52,10 @@ import {
   type MarksLook,
   marksLook,
   planStrip,
+  raisedDays,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { hasFlag, placeMarkers, spokenOf } from "@/internal/chart/markers";
+import { hasFlag, placeMarkers, sayMarked } from "@/internal/chart/markers";
 import { Readout, type ReadoutContent, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
@@ -74,6 +75,7 @@ import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { pointerCovered } from "./chart-sheet";
 import { DateRoom, laneDay } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
 import { FLAG_STRIP, followOnlyLink, listNotes, notesAt, notesByDay } from "./marker-layer";
@@ -107,7 +109,7 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   /**
    * What happened when, once for all charts: the flags stand over the first one, the rules and the
    * grounds of spans run through every one, however low it is. The forms and the rules are those of
-   * a chart's own `markers`.
+   * a chart's own `markers`: a mark of several opens them all.
    */
   markers?: readonly TimeSeriesChartMarker[];
   /**
@@ -314,9 +316,10 @@ function dayAtRest(charts: readonly ChartReading[], times: readonly number[]): n
  *
  * Keyboard: the group is one stop. The arrows walk the moments of all charts, Home and End jump,
  * Enter follows the link of a moment's only linked marker, or keeps the stretch the moment is in,
- * Escape leaves. With the marks in a strip Page Up and Page Down walk the days something happened
- * on, and Space or Enter opens the one being read. The keys and links of the list of stretches are
- * stops of their own. One hidden table holds every value.
+ * Escape leaves. Space or Enter opens all that happened on the day being read, where that is more
+ * than one thing, and with the marks in a strip Page Up and Page Down walk the days something
+ * happened on. The keys and links of the list of stretches are stops of their own. One hidden table
+ * holds every value.
  */
 export function TimeSeriesChartGroup({
   label,
@@ -475,6 +478,11 @@ export function TimeSeriesChartGroup({
 
   // --- the day being read ---------------------------------------------------------------------
 
+  // A raised chip of more than one marker opens them all, as a mark of a strip does.
+  const raised = useMemo(
+    () => (flagged && !strip ? raisedDays(places, { times, xs, clock }, language) : undefined),
+    [flagged, strip, places, times, xs, clock, language],
+  );
   const [scrub, setScrub] = useState<(Scrub & { time: GroupTime }) | null>(null);
   // It is a moment, not a place: a chart that arrives may bring earlier ones.
   const active = useMemo((): Scrub | null => {
@@ -585,7 +593,7 @@ export function TimeSeriesChartGroup({
       sayParts([
         `${moments[index]}: ${values.join(", ")}`,
         read && `${read.days}: ${read.own.label ?? words.nothingNoted}`,
-        marked.length > 0 ? `${words.markers}: ${marked.map(spokenOf).join(", ")}` : undefined,
+        ...sayMarked(marked, words.markers),
       ]),
     );
   };
@@ -593,9 +601,15 @@ export function TimeSeriesChartGroup({
     if (activeIndex !== null) onActiveChange?.(null);
     setScrub((old) => (old?.shown ? { ...old, shown: false, touch: false } : old));
   };
+  /** What the keys do with what happened, said after how they walk the moments. */
+  const opening = strip
+    ? words.hintMarkers
+    : raised?.flags.some(({ markers }) => markers.length > 1)
+      ? words.hintOpen
+      : undefined;
   // The days of an open list stay lit, wherever the pointer and the focus go, until it closes.
   const list = useMarkList({
-    ...{ strip, xs, times, plot },
+    ...{ days: strip ?? raised, raised: raised && FLAG_STRIP, xs, times, plot },
     onOpen: (index, mark) => show(index, { mark }),
     onLeave: leaveDay,
   });
@@ -674,10 +688,10 @@ export function TimeSeriesChartGroup({
     finger.current = null;
     if (!keptMark.stays(event)) hide();
   };
-  // A press on a chip or its bracket, or on the plots over the days of a stretch, keeps it; one in a
-  // strip opens what happened there.
+  // A press on a chip or its bracket, or on the plots over the days of a stretch, keeps it; one on a
+  // mark of a marker opens what happened there.
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
-    const place = strip && placeAt(event);
+    const place = flagged && placeAt(event);
     if (place) list.press(event, place);
     if (!lanes || beside(event)) return;
     const target = event.target as Element;
@@ -867,9 +881,7 @@ export function TimeSeriesChartGroup({
         role="group"
         aria-roledescription={words.chart}
         aria-label={
-          times.length > 0
-            ? `${label}. ${words.hintValues}${strip ? ` ${words.hintMarkers}` : ""}`
-            : label
+          times.length > 0 ? `${label}. ${words.hintValues}${opening ? ` ${opening}` : ""}` : label
         }
         tabIndex={times.length > 0 ? 0 : undefined}
         onPointerDown={onPointerDown}
@@ -987,7 +999,7 @@ export function TimeSeriesChartGroup({
               <div
                 key={each.entry}
                 data-shown={each.shown || undefined}
-                className={cn(lane, pointerFade)}
+                className={cn(lane, pointerFade, list.covers && pointerCovered)}
               >
                 <SheetWords
                   shown={each.shown}
@@ -1017,10 +1029,10 @@ export function TimeSeriesChartGroup({
         </div>
       </div>
 
-      {strip && (
+      {flagged && (
         <MarkList
           list={list}
-          strip={strip}
+          days={strip ?? raised}
           xs={xs}
           box={() => {
             // From the first plot's top to the last one's foot: the light runs through all of them.

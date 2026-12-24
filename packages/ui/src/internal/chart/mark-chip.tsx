@@ -44,6 +44,7 @@ export function MarkChip({
   markers,
   faces = facesOf(markers),
   lit,
+  opens = false,
   onMarkerClick,
   className,
 }: {
@@ -53,6 +54,8 @@ export function MarkChip({
   /** What it shows, where that is not what its markers say by themselves. */
   faces?: MarkFaces<KeyedMarker>;
   lit: boolean;
+  /** Pressing it opens what it stands for (`useMarkList`), and it says so. */
+  opens?: boolean;
   onMarkerClick?: OnMarkerClick;
   className?: string;
 }) {
@@ -70,6 +73,7 @@ export function MarkChip({
       data-mark={days.join(" ")}
       data-quiet={look.quiet || undefined}
       data-lit={lit || undefined}
+      data-opens={opens || undefined}
       className={cn(
         "pointer-events-auto relative flex h-6 min-w-6 items-center justify-center gap-1.5 rounded-full px-1.25 whitespace-nowrap",
         // The light starts here: a glow that follows the chip's own round.
@@ -81,7 +85,8 @@ export function MarkChip({
         look.tone !== undefined && "text-(--mark)",
         lit && "text-(--mark) spring-snap motion-safe:not-active:scale-106",
         lit && !look.quiet && "depth-raised-hover",
-        linked && "touch-target",
+        opens && "cursor-pointer",
+        (linked || opens) && "touch-target",
         forcedMark.chip,
         className,
       )}

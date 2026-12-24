@@ -43,7 +43,7 @@ import {
   planStrip,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { type ChartMarker, hasFlag, spokenOf } from "@/internal/chart/markers";
+import { type ChartMarker, hasFlag, sayMarked } from "@/internal/chart/markers";
 import type { ReadoutContent, ReadoutRow } from "@/internal/chart/readout";
 import { nearest, share as shareIn } from "@/internal/chart/scale";
 import { crossesYear, type TimeInterval } from "@/internal/chart/time";
@@ -394,12 +394,11 @@ export function RateChart({
     };
   };
   const sentence = (one: Read) => {
-    const happened = places.at(one.index).map(spokenOf);
     return sayParts([
       `${titleOf(one)}: ${rowsOf(one)
         .map(({ value, label }) => `${value} ${label}`.trim())
         .join(", ")}`,
-      happened.length > 0 ? `${words.markers}: ${happened.join(", ")}` : undefined,
+      ...sayMarked(places.at(one.index), words.markers),
     ]);
   };
   const activeAt = (index: number): RateChartActive => ({
@@ -434,7 +433,7 @@ export function RateChart({
   };
   // The stretches of an open list stay lit, wherever the pointer and the focus go, until it closes.
   const list = useMarkList({
-    ...{ strip, xs, times: course.times, plot },
+    ...{ days: strip, xs, times: course.times, plot },
     onOpen: (index, mark) => show(index, { mark }),
     onLeave: leave,
   });
@@ -713,6 +712,7 @@ export function RateChart({
                   above={above}
                   strip={0}
                   widest={undefined}
+                  covered={list.covers}
                   plot={plot}
                   onFit={fit}
                 />
@@ -729,7 +729,7 @@ export function RateChart({
           </div>
           <MarkList
             list={list}
-            strip={strip}
+            days={strip}
             xs={xs}
             side="under"
             box={() => plot.current!.getBoundingClientRect()}

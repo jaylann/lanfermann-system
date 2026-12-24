@@ -58,10 +58,11 @@ import {
   marksLook,
   type MarksSide,
   planStrip,
+  raisedDays,
   stripHeight,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { type ChartMarker, flagLook, placeMarkers, spokenOf } from "@/internal/chart/markers";
+import { type ChartMarker, flagLook, placeMarkers, sayMarked } from "@/internal/chart/markers";
 import { type Shape, useMorph } from "@/internal/chart/morph";
 import {
   areaPath,
@@ -426,6 +427,12 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * happened, also without a `readout`; the table and the keyboard's announcement name the markers
    * of each point, and Enter follows the link of a point's only linked marker (`onMarkerClick` opens
    * it in place).
+   *
+   * The readout names a few and counts the rest. Pressing a mark whose days hold two markers or more,
+   * or Space on such a day, opens a sheet with all of them, where each link can be followed; the same
+   * press again, Escape or a press elsewhere closes it. A mark of one marker opens nothing: it is
+   * that marker's link, or its readout has said it all. Where points are chosen (`onPointClick`), the
+   * press is the point's.
    */
   markers?: readonly TimeSeriesChartMarker[];
   /**
@@ -483,6 +490,10 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * Told which point a click or a tap on the plot chose: the one the pointer or the finger stood
    * on, also after the finger lifted. Enter on a point does the same, unless it follows the point's
    * only link. A click on a marker's link is that link's, not the point's.
+   *
+   * On a mark over a day it is told of that day too, with every one of its `markers`, and the sheet
+   * that lists them does not open: one press has one answer. Space opens it there. In a strip
+   * (`marks`) a press on a mark opens the sheet as ever, and only one in the plot is the point's.
    */
   onPointClick?: (active: TimeSeriesChartActive<Row>) => void;
   /**
@@ -614,9 +625,10 @@ function bridges(
  *
  * `markers` say what happened when (a release, a campaign), so a jump in the line can be read
  * against it. Word their labels for the reader, short; mark what explains the figures, not
- * every change. Over a long time keep the changes too, but tell them apart (`minor`): `marks` then
- * gives a chip and a name to what counts, and a notch to the rest. Page Up and Page Down walk the
- * days something happened on, and Space opens the one being read.
+ * every change. Pressing the mark of a day with several, or Space on it, opens them all. Over a long
+ * time keep the changes too, but tell them apart (`minor`): `marks` then gives a chip and a name to
+ * what counts, and a notch to the rest, and Page Up and Page Down walk the days something happened
+ * on.
  *
  * Several measures over the same days stand in a `TimeSeriesChartGroup`, a chart each, and are read
  * together.
@@ -963,6 +975,11 @@ export function TimeSeriesChart<Row>({
     [look, places, times, xs, clock, locale, tag],
   );
   const flagged = withFlags && !strip;
+  // A raised chip of more than one marker opens them all, as a mark of a strip does.
+  const raised = useMemo(
+    () => (flagged ? raisedDays(places, { times, xs, clock }, locale ?? tag) : undefined),
+    [flagged, places, times, xs, clock, locale, tag],
+  );
   const layouts = useMemo(
     () => (group || strip ? [] : layMarks(places.flags, xs)),
     [group, strip, places, xs],
@@ -1196,11 +1213,10 @@ export function TimeSeriesChart<Row>({
       // „Klickrate: Nichts zu messen“: words in the place of a value are set off from the name.
       .map((row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`)
       .join(", ");
-    const marked = places.at(index).map(spokenOf);
     return sayParts([
       `${momentAt(index)}: ${values}`,
       sayDetails(lines?.[index] ?? []),
-      marked.length > 0 ? `${words.markers}: ${marked.join(", ")}` : undefined,
+      ...sayMarked(places.at(index), words.markers),
     ]);
   };
   // The table's links: Enter on a point follows the one of its only linked marker.
@@ -1233,9 +1249,15 @@ export function TimeSeriesChart<Row>({
     if (activeIndex !== null) onActiveChange?.(null);
     setScrub((old) => (old?.shown ? { ...old, shown: false, touch: false } : old));
   };
+  /** What the keys do with what happened, said after how they walk the points. */
+  const opening = strip
+    ? messages.charts.hintMarkers
+    : raised?.flags.some(({ markers }) => markers.length > 1)
+      ? messages.charts.hintOpen
+      : undefined;
   // The days of an open list stay lit, wherever the pointer and the focus go, until it closes.
   const list = useMarkList({
-    ...{ strip, xs, times, plot },
+    ...{ days: strip ?? raised, raised: raised && FLAG_STRIP, xs, times, plot },
     onOpen: (index, mark) => show(index, { mark }),
     onLeave: leaveDay,
   });
@@ -1282,10 +1304,13 @@ export function TimeSeriesChart<Row>({
     show(index, { touch: event.pointerType !== "mouse", mark });
   };
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (rows.length === 0 || list.press(event, placeAt(event)) || !onPointClick) return;
+    if (rows.length === 0) return;
+    const place = placeAt(event);
+    // Where points are chosen, a press on a raised chip chooses its own: one press, one answer.
+    if (!(raised && onPointClick) && list.press(event, place)) return;
     // A marker's flag that is a link goes there; the point is not chosen with it.
     if (event.target instanceof Element && event.target.closest("a")) return;
-    onPointClick(pointAt(placeAt(event).index));
+    onPointClick?.(pointAt(place.index));
   };
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") {
@@ -1633,9 +1658,7 @@ export function TimeSeriesChart<Row>({
               "aria-roledescription": words.chart,
               // The keys are named only where there is something to walk.
               "aria-label":
-                rows.length > 0
-                  ? `${label}. ${words.hint}${strip ? ` ${messages.charts.hintMarkers}` : ""}`
-                  : label,
+                rows.length > 0 ? `${label}. ${words.hint}${opening ? ` ${opening}` : ""}` : label,
               tabIndex: rows.length > 0 ? 0 : undefined,
               onPointerDown,
               onPointerMove,
@@ -1699,6 +1722,7 @@ export function TimeSeriesChart<Row>({
                     lit={activeIndex === null ? [] : (active?.mark ?? [activeIndex])}
                     ink={ink}
                     live
+                    opens
                     onMarkerClick={group.onMarkerClick}
                     only="marks"
                   />
@@ -1743,6 +1767,7 @@ export function TimeSeriesChart<Row>({
                 ink={ink}
                 drawIn={drawIn}
                 live={live}
+                opens={onPointClick === undefined}
                 onMarkerClick={onMarkerClick}
                 className={cn("transition-opacity spring-settle", pending && "opacity-45")}
               />
@@ -2130,6 +2155,7 @@ export function TimeSeriesChart<Row>({
                 strip={flagged ? FLAG_STRIP : stripOver ? stripHeight() : 0}
                 widest={widest}
                 namesWrap={way !== undefined}
+                covered={list.covers}
                 plot={plot}
                 onFit={fit}
               />
@@ -2195,15 +2221,16 @@ export function TimeSeriesChart<Row>({
           </>
         )}
       </div>
-      {strip && (
+      {(strip ?? raised) && (
         <MarkList
           list={list}
-          strip={strip}
+          days={strip ?? raised}
           xs={xs}
           side={marksAt}
           box={() => plot.current!.getBoundingClientRect()}
           label={words.markers}
           momentAt={momentAt}
+          rowsAt={readout ? readoutRows : undefined}
           onMarkerClick={onMarkerClick}
         />
       )}

@@ -120,15 +120,30 @@ export type ReadoutContent = {
   rows?: readonly ReadoutRow[];
   details?: readonly ReadoutDetail[];
   notes?: readonly ReadoutNote[];
-  /** Under the notes, where some are left out: „3 weitere“. */
+  /** Under the notes of what happened, where some are left out: „3 weitere“. */
   more?: string;
 };
+
+/** What keys a ground without a mark: a slice of it, fainter where it is quiet. */
+export function GroundKey({ quiet, color }: { quiet?: boolean; color: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "mx-[3px] mt-[3px] h-3.5 w-2 shrink-0",
+        quiet ? "bg-current/20" : "bg-current/35",
+        forcedSpan(),
+      )}
+      style={{ color }}
+    />
+  );
+}
 
 /**
  * The words of a readout: when or what (muted, above), a row per series, the caller's own lines in
  * the same columns, then what is marked.
  */
-function Body({
+export function ReadoutBody({
   title,
   rows,
   details = [],
@@ -137,13 +152,23 @@ function Body({
   widest,
   wraps = false,
   namesWrap = false,
-}: ReadoutContent & { widest?: ReadoutWidest; wraps?: boolean; namesWrap?: boolean }) {
+  className,
+}: ReadoutContent & {
+  widest?: ReadoutWidest;
+  wraps?: boolean;
+  namesWrap?: boolean;
+  /** For its insets, on a sheet that has some of its own. */
+  className?: string;
+}) {
   // With lines of the caller's the readout has a widest size, so its words wrap.
   const words = widest || namesWrap ? "wrap-anywhere" : "whitespace-nowrap";
   const keyed = rows?.some((row) => row.mark !== "none") ?? false;
   const alone = !rows && details.length === 0 && notes.length === 0;
+  // The count is of what happened, so it stands before the periods that are only keyed.
+  const counted = notes.findLastIndex(({ ground }) => !ground);
+  const rest = more !== undefined && <li className="text-xs text-fg-muted">{more}</li>;
   return (
-    <div className="px-2.5 pt-1.5 pb-2">
+    <div className={cn("px-2.5 pt-1.5 pb-2", className)}>
       {title !== undefined && (
         <p
           className={cn(
@@ -226,15 +251,7 @@ function Body({
               )}
               <li data-note="" className="flex max-w-64 items-start gap-2">
                 {note.ground ? (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "mx-[3px] mt-[3px] h-3.5 w-2 shrink-0",
-                      note.quiet ? "bg-current/20" : "bg-current/35",
-                      forcedSpan(),
-                    )}
-                    style={{ color: note.color }}
-                  />
+                  <GroundKey quiet={note.quiet} color={note.color} />
                 ) : (
                   <Icon
                     icon={note.icon}
@@ -256,9 +273,10 @@ function Body({
                 {/* At the sheet's edge: in the words a figure would read as part of them. */}
                 <MarkValue of={note} className="ml-auto pl-1" />
               </li>
+              {index === counted && rest}
             </Fragment>
           ))}
-          {more !== undefined && <li className="text-xs text-fg-muted">{more}</li>}
+          {counted < 0 && rest}
         </ul>
       )}
     </div>
@@ -279,7 +297,7 @@ export function untitledSize(readout: Element): { width: number; height: number 
     const words = line.lastElementChild as HTMLElement;
     return words.offsetLeft + words.offsetWidth - line.offsetLeft;
   });
-  // The insets are those of `Body`.
+  // The insets are those of `ReadoutBody`.
   return {
     width: Math.max(...widths) + 20,
     height: last.offsetTop + last.offsetHeight - lines[0]!.offsetTop + 14,
@@ -434,7 +452,7 @@ export function Readout({
               className="absolute inset-x-0 top-0 translate-x-[calc(var(--way)*-0.75rem)] opacity-0 transition-[translate,opacity] spring-leave motion-reduce:translate-x-0 starting:translate-x-0 starting:opacity-100"
               style={{ "--way": leaving.way } as CSSProperties}
             >
-              <Body
+              <ReadoutBody
                 title={leaving.title}
                 rows={leaving.rows}
                 details={leaving.details}
@@ -456,7 +474,7 @@ export function Readout({
             )}
             style={{ "--way": shown.way } as CSSProperties}
           >
-            <Body
+            <ReadoutBody
               title={title}
               rows={rows}
               details={details}
