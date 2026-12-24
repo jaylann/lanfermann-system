@@ -52,10 +52,6 @@ describe("the answer over a rate", () => {
       "1 zu wenige gezählt",
       "2 nicht bekannt",
     ]);
-    expect(answer(draw({ data: sparse, incomplete: true }))).toEqual([
-      "6,0 % üblich",
-      "6 zu wenige gezählt",
-    ]);
   });
 
   it("gives a stretch still being counted no verdict, but the colour it is drawn in", () => {
@@ -153,6 +149,35 @@ describe("a rate with little to say", () => {
       "1 klar höher",
       "5,0 % üblich",
     ]);
+  });
+
+  it("says that there is too little to judge in place of a course of empty rings", () => {
+    const html = draw({ data: sparse, incomplete: true, markers: events });
+    expect(
+      plain(/data-slot="rate-chart-few".*?<\/div>/.exec(html)![0].replace(/^[^>]*>/, "")),
+    ).toBe("Zu wenige für eine Aussage5 von 84 Besuchen");
+    for (const slot of ["mark", "usual", "chance", "answer"]) expect(count(html, slot)).toBe(0);
+    expect(html).toContain("--chart-height:96px");
+    expect(draw({ data: sparse, height: 80 })).toContain("--chart-height:80px");
+    // What was counted in each is in the table, and still running is said there.
+    expect(rows(html)).toHaveLength(7);
+    expect(rows(html)[1]!.slice(1, 4)).toEqual(["7,1 %", "zu wenige gezählt", "1 von 14 Besuchen"]);
+    // One that says something is a course again, with the others as rings in it.
+    const course = draw({ data: [...sparse, { from: "2026-11-23", part: 30, whole: 310 }] });
+    expect(count(course, "few")).toBe(0);
+    expect(count(course, "usual")).toBe(1);
+  });
+
+  it("names a usual that was counted on too few beside them, and hides what is masked", () => {
+    const few = { usual: { part: 2, whole: 19 }, words: { usual: "im Vorjahr" } };
+    expect(plain(draw(few))).toContain(
+      "Zu wenige für eine Aussage674 von 8.603 Besuchen2 von 19 im Vorjahr",
+    );
+    const masked = plain(draw({ ...few, masked: true }));
+    expect(masked).toContain("Zu wenige für eine Aussage");
+    expect(masked).not.toMatch(/\d von/);
+    const words = { tooFew: "Noch zu wenige Besuche" };
+    expect(plain(draw({ data: sparse, words }))).toContain("Noch zu wenige Besuche");
   });
 
   it("says so where nothing was counted", () => {

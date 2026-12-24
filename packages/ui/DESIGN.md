@@ -1600,6 +1600,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     cases, unless far more came than chance can bring about) it is a hollow ring on the usual line; nobody counted, a gap in the ground and the line;
     still being counted, a dotted line into a dashed ring, and the colour of the last clear one ends
     with what is measured. One stretch alone has nothing to be held against, and says so.
+  - **Where no stretch holds enough, there is no course** (#678): a row of empty rings at the full
+    height looked like one and said nothing. „Zu wenige für eine Aussage“ stands in the plot, which is
+    96px high at the most, over what was counted in all of them, and over what the usual was counted on
+    where that is named by its counts. The dates, what happened and the reading of each stretch stay;
+    the sentence makes room while one is read. There is no legend, as nothing is drawn.
   - What happened stands in the strip under the plot (`marks`), never over it, where its lines would
     run through the shares written there. Its list names the share of its stretch, as the light in the
     plot runs over it.

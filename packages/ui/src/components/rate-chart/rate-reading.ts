@@ -99,6 +99,8 @@ export type Course = {
   end: number;
   /** The usual share; null where there is nothing to hold a stretch against. */
   usual: number | null;
+  /** What the usual was counted on, where it was named by its counts. */
+  usualCounts: Exclude<RateUsual, number> | null;
   /** Whether the counts are a share: each of `part` one of `whole`. */
   share: boolean;
   /** The shares at the foot and at the head of the plot. */
@@ -304,6 +306,7 @@ export function courseOf(
     start,
     end,
     usual,
+    usualCounts: typeof given === "object" && on < Infinity ? given : null,
     share: isShare,
     // Nothing but the usual: it stands half way up.
     domain: high > low ? [low, high] : [(usual ?? 0) - 1, (usual ?? 0) + 1],
@@ -359,6 +362,18 @@ export function placesOf<M extends ChartMarker>(
 
 /** Whether a stretch has a share that says something. */
 export const says = ({ share, verdict }: Read) => share !== null && verdict !== "few";
+
+/**
+ * What was counted in all stretches together, where none of them holds enough to say anything; null
+ * where one does, or where there is nothing they could be held against.
+ */
+export function tooFewIn({ stretches, usual }: Course): { part: number; whole: number } | null {
+  if (usual === null || stretches.some(says)) return null;
+  const counted = stretches.filter(({ whole }) => whole !== null);
+  if (counted.length === 0) return null;
+  const sum = (of: "part" | "whole") => counted.reduce((all, one) => all + one[of]!, 0);
+  return { part: sum("part"), whole: sum("whole") };
+}
 
 /** The side of the usual a stretch clearly stands on; null for any other. */
 export const directionOf = ({ verdict }: Pick<Read, "verdict">): Direction | null =>

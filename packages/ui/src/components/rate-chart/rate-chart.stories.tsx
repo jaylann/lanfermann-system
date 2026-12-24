@@ -103,7 +103,14 @@ export const Unsure: Story = {
 /** Hardly any visits: no stretch says anything, and the chart says so instead of drawing a course. */
 export const TooFew: Story = {
   name: "Too few",
-  render: () => <Rate title="Bestellquote, je zwei Wochen" data={sparse} />,
+  parameters: { visual: { viewport: { width: 832, height: 300 } } },
+  render: () => (
+    <Rate
+      title="Bestellquote, je zwei Wochen"
+      data={sparse}
+      markers={[{ ...events[0]!, at: "2026-10-01", label: "Anzeige im Gemeindeblatt" }]}
+    />
+  ),
 };
 
 /** Two years of weeks: the ground is evened out, and what is clear are dots. */
@@ -262,6 +269,29 @@ export const Keyboard: Story = {
       await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
       await expect(onActiveChange).toHaveBeenLastCalledWith(null);
     });
+  },
+};
+
+/** Without a course there is still something to read: the sentence makes room for each stretch. */
+export const TooFewRead: Story = {
+  name: "Too few, read",
+  render: () => <Rate title={orderRate} data={sparse} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const plot = canvas.getByRole("group", { name: /Bestellquote/ });
+    const sentence = canvas.getByText("Zu wenige für eine Aussage");
+    const readout = () => canvasElement.querySelector('[data-shown] [data-slot="chart-readout"]');
+    await expect(plot).toHaveTextContent("5 von 84 Besuchen");
+    await expect(plot.offsetHeight).toBe(96);
+    await userEvent.tab();
+    await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}");
+    await waitFor(() => expect(readout()).toHaveTextContent("2 von 21 Besuchen"));
+    await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+      "28. Sept. – 11. Okt.: zu wenige gezählt, 2 von 21 Besuchen",
+    );
+    await waitFor(() => expect(getComputedStyle(sentence.parentElement!).opacity).toBe("0"));
+    await expect(canvasElement.querySelector('[data-slot="rate-chart-mark"]')).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(getComputedStyle(sentence.parentElement!).opacity).toBe("1"));
   },
 };
 
