@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { textWidth } from "@/internal/text-width";
 
-import { besideUsual, clearMarks, fanOf, marksOf, placed, rowsOf, spread } from "./fan-shape";
+import {
+  besideUsual,
+  clearMarks,
+  fanOf,
+  linesOf,
+  marksOf,
+  placed,
+  rowsOf,
+  shortened,
+  spread,
+} from "./fan-shape";
 import type { PlacedEvent } from "./impact";
 
 const run = (...sums: number[]) => ({ sums: [0, ...sums] });
@@ -158,5 +168,29 @@ describe("clearMarks", () => {
     const at = new Map(clearMarks(56, "Beginn", write).map(({ day, from }) => [day, from]));
     expect(at.get(56)).toBe(0);
     expect(at.get(28)!).toBeLessThan(at.get(14)!);
+  });
+});
+
+describe("shortened", () => {
+  const cut = (name: string, room = 280) => shortened(name, "4. Mai", 14, room);
+  const press = "Verbrauchermagazin: Testsieger unter zwölf Hofröstereien, und was danach kam";
+
+  it("leaves a name alone that has the room with its day", () => {
+    expect(cut("Testsieger im Magazin")).toBe("Testsieger im Magazin");
+    expect(linesOf("Testsieger im Magazin", "4. Mai", 14, 280)).toBe(1);
+  });
+
+  it("ends at a whole word, without its comma, so that the day still stands on the second line", () => {
+    for (let room = 168; room <= 280; room += 8) {
+      const name = cut(press, room);
+      expect(linesOf(name, "4. Mai", 14, room), `${room}px`).toBeLessThanOrEqual(2);
+      if (name !== press) expect(press).toMatch(new RegExp(`^${name.slice(0, -1)}[ ,]`));
+    }
+  });
+
+  it("cuts a word at a letter only where not even the first one has the room", () => {
+    const name = cut("Kaffeeröstereibesichtigungsterminvereinbarung".repeat(3));
+    expect(name).toMatch(/^Kaffeeröstereibesichtigung.+…$/);
+    expect(linesOf(name, "4. Mai", 14, 280)).toBe(2);
   });
 });

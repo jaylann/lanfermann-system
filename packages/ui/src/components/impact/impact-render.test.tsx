@@ -225,6 +225,29 @@ describe("ImpactStairs", () => {
   });
 });
 
+describe("ImpactStairs", () => {
+  it("writes a sum smaller that its column has no room for", () => {
+    const sum = (value: number, incomplete = false) =>
+      /data-slot="impact-total"[^>]*><div[^>]*>.*?data-slot="impact-amount" class="([^"]*)"/.exec(
+        html(
+          <ImpactStairs
+            data={["2026-01-01", "2026-01-02"].map((at) => ({ at, value: value / 2, usual: 0 }))}
+            events={[
+              { at: "2026-01-01", label: "Eins", result: "moved" },
+              { at: "2026-01-02", label: "Zwei", result: "moved", incomplete },
+            ]}
+            {...args}
+            format={{ style: "currency", currency: "EUR" }}
+          />,
+        ),
+      )![1];
+    expect(sum(4300)).toContain("text-lg");
+    expect(sum(4300, true)).toContain("text-lg");
+    expect(sum(799990, true)).not.toContain("text-lg");
+    expect(sum(88888888.89)).not.toContain("text-lg");
+  });
+});
+
 describe("ImpactFan", () => {
   const day = (at: number) => new Date(Date.UTC(2026, 0, 1 + at)).toISOString().slice(0, 10);
   /** Days that are as usual, and events that brought their amounts on the days after each other. */
@@ -264,6 +287,21 @@ describe("ImpactFan", () => {
     const [mute] = markup.split("<ul");
     expect(mute).toContain('aria-hidden="true" class="touch-row relative');
     expect(mute!.match(/<button[^>]*>/g)!.every((tag) => tag.includes('tabindex="-1"'))).toBe(true);
+  });
+
+  it("leads from the end of the lit line to its count, not from the middle of all of them", () => {
+    const [up, days] = [Array.from({ length: 12 }, (_, at) => 900 - at * 50), 2];
+    const starts = (active?: string) =>
+      [
+        ...html(<ImpactFan {...yearOf(up, days)} {...args} active={active} />).matchAll(
+          /<path d="M[\d.]+,([\d.]+)H1000"/g,
+        ),
+      ].map(([, y]) => Number(y));
+    const [plain, lit] = [starts(), starts("11")];
+    const moved = plain.flatMap((y, at) => (y === lit[at] ? [] : [lit[at]! - y]));
+    // The last of the three brought 350, and all of them 400 in the middle.
+    expect(moved).toHaveLength(1);
+    expect(moved[0]).toBeCloseTo((50 / 900) * 1000, 0);
   });
 
   it("draws the days of hundreds of events", () => {

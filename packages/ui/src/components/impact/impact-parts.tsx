@@ -26,7 +26,7 @@ import { daysText } from "@/internal/chart/stretches";
 import { type TimeInterval, unitStart } from "@/internal/chart/time";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
 import { plainPress } from "@/internal/link-click";
-import { textWidth } from "@/internal/text-width";
+import { tabular, textWidth } from "@/internal/text-width";
 import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -225,11 +225,21 @@ export const SoFar = ({ view, event }: { view: View; event: PlacedEvent }) =>
 /** The font size of the words, in px: `text-sm`. */
 export const TEXT = 13.5;
 
-/** About how wide an `Amount` is, in px. Of one that is hidden it says nothing. */
-export function amountWidth({ masked, unit, write }: View, amount: number): number {
+/** That of a sum, in px: `text-lg`. */
+const LARGE = 20;
+
+/**
+ * About how wide an `Amount` is, in px, on its own or in a column of them (`tabular-nums`). Of one that
+ * is hidden it says nothing.
+ */
+export function amountWidth(
+  { masked, unit, write }: View,
+  amount: number,
+  { size = TEXT, column = false } = {},
+): number {
   // A glyph is as wide as an N.
   const text = masked ? `+${unit.before}${"N".repeat(MASK_LENGTH)}${unit.after}` : write(amount);
-  return textWidth(text, TEXT);
+  return textWidth(column ? tabular(text) : text, size);
 }
 
 /** What a click on a link of an event does besides following it. */
@@ -251,27 +261,30 @@ export const drawing = {
 export function Name({
   view,
   event,
-  short = false,
+  as = view.nameOf(event),
   current = false,
   tabIndex,
   className,
 }: {
   view: View;
   event: PlacedEvent;
-  short?: boolean;
+  /** What it is written as, where the whole name has no room: a short one, or the beginning of it. */
+  as?: string;
   current?: boolean;
   tabIndex?: number;
   className?: string;
 }) {
-  const [own, whole] = [short ? view.shortOf(event) : view.nameOf(event), view.nameOf(event)];
+  const whole = view.nameOf(event);
   // Whoever hears it has no way to point at it: the whole name follows a short one, where it isn't in it.
   const words =
-    own === whole ? (
+    as === whole ? (
       whole
     ) : (
       <>
-        <span aria-hidden>{own}</span>
-        <span className="sr-only">{whole.includes(own) ? whole : `${own}: ${whole}`}</span>
+        <span aria-hidden>{as}</span>
+        <span className="sr-only">
+          {whole.includes(as.replace(/…$/, "")) ? whole : `${as}: ${whole}`}
+        </span>
       </>
     );
   const { href } = event.own;
@@ -285,7 +298,7 @@ export function Name({
       className={cn(
         "text-fg decoration-line hover:decoration-current",
         className,
-        current && "text-accent",
+        current && "text-accent decoration-current",
       )}
     >
       {words}
@@ -415,16 +428,20 @@ export function Total({
 }: {
   view: View;
   value: number;
-  /** How wide it may be, in px: a sum that is wider is written smaller. */
+  /** How wide it may be, in px: a sum that is wider is written smaller, then under „bisher“. */
   room?: number;
   className?: string;
   /** For its place. */
   style?: CSSProperties;
 }) {
   const { name, open } = sumOf(view, value);
-  const wide = textWidth(open) + (amountWidth(view, value) * 18) / 14 > room;
+  const wide = textWidth(open, TEXT) + amountWidth(view, value, { size: LARGE }) > room;
   return (
-    <div data-slot="impact-total" className={cn("whitespace-nowrap", className)} style={style}>
+    <div
+      data-slot="impact-total"
+      className={cn(!wide && "whitespace-nowrap", className)}
+      style={style}
+    >
       <div className="text-sm leading-6 text-fg-muted">
         {open}
         <Amount

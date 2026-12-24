@@ -253,7 +253,7 @@ export function ImpactStairs({
                     >
                       <Name
                         {...{ view, event }}
-                        short
+                        as={view.shortOf(event)}
                         tabIndex={-1}
                         current={active === event.key}
                       />

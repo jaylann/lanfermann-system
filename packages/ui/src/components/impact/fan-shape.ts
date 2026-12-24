@@ -32,6 +32,8 @@ export type Fan = {
   ground: string;
   /** The line of an event, from the start they all share. */
   lineOf: (event: Line) => string;
+  /** Where it ends, as shares of the drawing. */
+  endOf: (event: Line) => { x: number; y: number };
 };
 
 const daysOf = ({ sums }: Line) => sums.length - 1;
@@ -56,6 +58,7 @@ export function fanOf(moved: readonly Line[], chance: readonly Line[]): Fan {
     ...{ days, at },
     ground: wide > 0 ? betweenPath(edge(1), edge(-1), "linear") : "",
     lineOf: ({ sums }) => linePath(sums.map((sum, day) => ({ x: day / days, y: at(sum) }))),
+    endOf: (event) => ({ x: daysOf(event) / days, y: at(event.sums.at(-1)!) }),
   };
 }
 
@@ -80,21 +83,60 @@ export type Row = {
 export function rowsOf(
   moved: readonly PlacedEvent[],
   chance: readonly PlacedEvent[],
-  { days, at }: Fan,
+  { days, at, endOf }: Fan,
 ): Row[] {
   const rest = moved.slice(NAMED);
   const mean = rest.reduce((sum, { amount }) => sum + amount, 0) / rest.length;
   const longest = rest.reduce((most, event) => Math.max(most, daysOf(event)), 0);
-  const rows = moved.slice(0, NAMED).map((event): Row => {
-    const place = { x: daysOf(event) / days, y: at(event.amount) };
-    return { id: event.id, kind: "event", events: [event], ...place };
-  });
+  const rows = moved
+    .slice(0, NAMED)
+    .map((event): Row => ({ id: event.id, kind: "event", events: [event], ...endOf(event) }));
   if (rest.length > 0)
     rows.push({ id: "more", kind: "more", events: rest, x: longest / days, y: at(mean) });
   if (chance.length > 0)
     rows.push({ id: "chance", kind: "chance", events: chance, x: 1, y: at(0) });
   else if (moved.length > 0) rows.push({ id: "usual", kind: "usual", events: [], x: 0, y: at(0) });
   return rows.toSorted((a, b) => a.y - b.y);
+}
+
+/** How much of a line the day after a name takes beyond its letters, in px. */
+const GAP = 4;
+
+/** On how many lines a name stands with its day behind it, `room` px wide and `size` px large. */
+export function linesOf(name: string, day: string, size: number, room: number): number {
+  let [lines, used] = [1, 0];
+  const add = (own: number) => {
+    const next = used === 0 ? own : used + textWidth(" ", size) + own;
+    if (next <= room) {
+      used = next;
+      return;
+    }
+    // A word wider than the room begins a line of its own, and goes on in the next.
+    lines += Math.ceil(own / room) - (used === 0 ? 1 : 0);
+    used = own % room;
+  };
+  for (const word of name.split(" ")) add(textWidth(word, size));
+  // The day is never broken.
+  const last = GAP + textWidth(day, size);
+  add(last);
+  return lines;
+}
+
+/** As much of a name as two lines hold with its day: up to a whole word where one has the room. */
+export function shortened(name: string, day: string, size: number, room: number): string {
+  const fits = (own: string) => linesOf(own, day, size, room) <= 2;
+  if (fits(name)) return name;
+  const upTo = (parts: readonly string[], by: string) => {
+    const cut = (count: number) =>
+      `${parts
+        .slice(0, count)
+        .join(by)
+        .replace(/[\s,;:.–-]+$/, "")}…`;
+    let count = 0;
+    while (count < parts.length && fits(cut(count + 1))) count += 1;
+    return count === 0 ? undefined : cut(count);
+  };
+  return upTo(name.split(" "), " ") ?? upTo([...name], "") ?? "…";
 }
 
 /** How high the drawing is, in px, beside rows with words: a few lines need no hall. */

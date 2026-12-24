@@ -282,6 +282,16 @@ export const Touch: Story = {
       send(document.body, "pointerdown", {});
       await waitFor(() => expect(sheetOf(canvasElement)).toBe(""));
     });
+
+    await step(
+      "What a count opened gives the focus to the drawing, not to a mark in it",
+      async () => {
+        await press(plot.querySelector('[data-slot="impact-count"]')!);
+        await opened();
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(plot).toHaveFocus());
+      },
+    );
   },
 };
 
@@ -333,6 +343,7 @@ export const LongNames: Story = {
     })),
   },
   play: async ({ canvasElement }) => {
+    await document.fonts.ready;
     const rows = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="impact-row"]')].map(
       (row) => row.getBoundingClientRect(),
     );
@@ -343,8 +354,12 @@ export const LongNames: Story = {
       if (at > 0) await expect(row.top).toBeGreaterThanOrEqual(rows[at - 1]!.bottom + 3);
       await expect(row.right).toBeLessThanOrEqual(right + 0.5);
     }
-    for (const name of canvasElement.querySelectorAll('[data-slot="impact-row"] .line-clamp-2'))
-      await expect(name.getBoundingClientRect().height).toBeLessThanOrEqual(36.5);
+    for (const name of canvasElement.querySelectorAll('[data-slot="impact-row"] .line-clamp-2')) {
+      // Nothing of it is clipped: it is as long as its two lines, with its day.
+      await expect(name.scrollHeight).toBeLessThanOrEqual(name.clientHeight + 1);
+      await expect(name.clientHeight).toBeLessThanOrEqual(37);
+      await expect(name.lastElementChild).toHaveTextContent(/^\d+\. \p{L}+\.?$/u);
+    }
   },
 };
 

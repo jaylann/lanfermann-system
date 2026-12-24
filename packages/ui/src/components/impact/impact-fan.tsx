@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, memo, useMemo, useRef } from "react";
+import { type CSSProperties, memo, type ReactNode, useMemo, useRef } from "react";
 
 import {
   Popover,
@@ -13,12 +13,11 @@ import { fixed } from "@/internal/chart/fixed";
 import { forcedBetween, forcedPicked, forcedStroke } from "@/internal/chart/forced-colors";
 import { pointerFade } from "@/internal/chart/group";
 import { arrival } from "@/internal/chart/mark-chip";
-import { textWidth } from "@/internal/chart/mark-names";
 import { fixed as placeOf } from "@/internal/chart/path";
 import { pct } from "@/internal/chart/row-axis";
 import { usualPaint } from "@/internal/chart/usual";
 import { dotted, line, usualInk } from "@/internal/chart/usual-marks";
-import { wrapped } from "@/internal/text-width";
+import { textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 
 import {
@@ -26,10 +25,12 @@ import {
   clearMarks,
   fanHeight,
   fanOf,
+  linesOf,
   placed,
   type Places,
   type Row,
   rowsOf,
+  shortened,
   STILL,
 } from "./fan-shape";
 import { directionOf, type PlacedEvent } from "./impact";
@@ -48,6 +49,7 @@ import {
   Sheet,
   SoFar,
   Summary,
+  TEXT,
   Total,
   useImpact,
   type View,
@@ -98,13 +100,25 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
   }, [impact]);
   const still = moved.length === 0;
   const narrow = placed(rows, still ? STILL : NARROW.high, NARROW.row);
-  const named = rows.flatMap(({ kind, events }) => (kind === "event" ? events : []));
-  const columns = columnsOf(view, named);
-  // Two names of two lines each, one under the other, are told apart by the room between them.
-  const long = rows.map(
-    ({ kind, events }) => kind === "event" && linesOf(view, events[0]!, columns.name) > 1,
-  );
-  const roomy = long.some((own, at) => own && long[at + 1]);
+  const { named, columns, names, roomy } = useMemo(() => {
+    const own = rows.flatMap(({ kind, events }) => (kind === "event" ? events : []));
+    const widths = columnsOf(view, own);
+    const written = rows.map(({ kind, events: [event] }) =>
+      kind === "event"
+        ? shortened(view.shortOf(event!), view.dayOf(event!), TEXT, widths.name)
+        : undefined,
+    );
+    const long = written.map(
+      (name, at) =>
+        name !== undefined &&
+        linesOf(name, view.dayOf(rows[at]!.events[0]!), TEXT, widths.name) > 1,
+    );
+    return {
+      ...{ named: own, columns: widths, names: written },
+      // Two names of two lines each, one under the other, are told apart by the room between them.
+      roomy: long.some((two, at) => two && long[at + 1]),
+    };
+  }, [view, rows]);
   const wide = placed(rows, fanHeight(moved.length), roomy ? WIDE.roomy : WIDE.row);
   // On a phone the usual has its name in the drawing, where a line leaves it the room.
   const word = !still && chance.length === 0 ? besideUsual(fan, moved, NARROW.high) : null;
@@ -119,6 +133,10 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
   const alone = [...chance, ...moved].find(
     (event) => event.key === active && !named.includes(event),
   );
+  // The way to its count begins where it ends itself, not in the middle of all that are counted.
+  const ways = alone
+    ? rows.map((row) => (row.events.includes(alone) ? { ...row, ...fan.endOf(alone) } : row))
+    : rows;
 
   const quiet = useMemo(
     () =>
@@ -196,7 +214,7 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
               <svg {...drawing} data-slot="impact-drawing">
                 {/* From where the days of a line end to its row; it passes behind the ground. That of
                     the usual begins at the start. */}
-                {rows.map((row) => (
+                {ways.map((row) => (
                   <path
                     key={row.id}
                     d={`M${placeOf(row.x)},${placeOf(row.y)}H${placeOf(1)}`}
@@ -269,8 +287,8 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
               </span>
             )}
           </div>
-          <Ties {...{ rows, drawIn, reads, active }} places={narrow} width={NARROW.tie} />
-          <Ties {...{ rows, drawIn, reads, active }} places={wide} width={WIDE.tie} wide />
+          <Ties {...{ ways, drawIn, reads, active }} places={narrow} width={NARROW.tie} />
+          <Ties {...{ ways, drawIn, reads, active }} places={wide} width={WIDE.tie} wide />
           {/* Without words the chips are for the eye and the pointer: the list has all of them. A row
               is moved by its margin: a `translate` would be a layer, and hold the targets in it. */}
           <div aria-hidden className="touch-row relative impact-wide:hidden">
@@ -286,7 +304,13 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
                     <>
                       <Chip view={view} event={row.events[0]!} {...light(row.events[0]!.key)} />
                       {reads === row.events[0]!.key && (
-                        <Shown view={view} event={row.events[0]!} whole />
+                        <Shown>
+                          <Sheet
+                            view={view}
+                            events={row.events}
+                            title={view.daysOf(row.events[0]!)}
+                          />
+                        </Shown>
                       )}
                     </>
                   ) : (
@@ -313,8 +337,10 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
               >
                 {row.kind === "event" ? (
                   <EventRow
-                    {...{ view, room: columns.name, shown: reads === row.events[0]!.key }}
+                    view={view}
                     event={row.events[0]!}
+                    name={names[at]!}
+                    shown={reads === row.events[0]!.key}
                     {...light(row.events[0]!.key)}
                   />
                 ) : row.kind === "usual" ? (
@@ -396,16 +422,20 @@ const placeIn = ({ high, tops }: Places, { y }: Row, at: number) =>
 /** The columns of a row: the chip, the amount, over how long it came, and its name with its day. */
 function columnsOf(view: View, named: readonly PlacedEvent[]) {
   const most = (of: (event: PlacedEvent) => number) =>
-    Math.ceil(named.reduce((least, event) => Math.max(least, of(event)), 0));
-  const amount = most((event) => amountWidth(view, event.amount) + textWidth(view.openOf(event)));
-  const within = most((event) => textWidth(withinOf(view, event)) + 2);
+    named.reduce((least, event) => Math.max(least, of(event)), 0);
+  const amount = most(
+    (event) =>
+      textWidth(view.openOf(event), TEXT) + amountWidth(view, event.amount, { column: true }),
+  );
+  // What it was stands a little apart from its figures.
+  const within = most((event) => textWidth(withinOf(view, event), TEXT)) + 6;
   const name = Math.min(
     NAME.most,
     Math.max(
       NAME.least,
-      most((event) => textWidth(nameAndDay(view, event)) + 12),
+      most((event) => textWidth(`${view.shortOf(event)} ${view.dayOf(event)}`, TEXT) + 12),
       // A count's words run over all of them.
-      textWidth(view.messages.timeline.chance) - amount - within,
+      textWidth(view.messages.timeline.chance, TEXT) - amount - within,
     ),
   );
   return {
@@ -415,13 +445,6 @@ function columnsOf(view: View, named: readonly PlacedEvent[]) {
   };
 }
 
-const nameAndDay = (view: View, event: PlacedEvent) =>
-  `${view.shortOf(event)} ${view.dayOf(event)}`;
-
-/** How many lines its name and its day would take in a room, in px. */
-const linesOf = (view: View, event: PlacedEvent, room: number) =>
-  wrapped(nameAndDay(view, event), 14, room)?.length ?? Infinity;
-
 const withinOf = ({ words, impact }: View, { sums }: PlacedEvent) =>
   words.within[impact.clock.interval](sums.length - 1);
 
@@ -429,24 +452,24 @@ const withinOf = ({ words, impact }: View, { sums }: PlacedEvent) =>
 function EventRow({
   view,
   event,
-  room,
+  name,
   shown,
   ...light
 }: {
   view: View;
   event: PlacedEvent;
-  /** How wide its name may be, in px. */
-  room: number;
-  /** It is read: what its row leaves out is said over it. */
+  /** Its name as it has the room for it. */
+  name: string;
+  /** It is read: its whole name is said, where another one stands here. */
   shown: boolean;
 } & ReturnType<ReturnType<typeof lightOf>>) {
-  // It has two lines at most.
-  const cut = linesOf(view, event, room) > 2;
   return (
     <>
       <Chip view={view} event={event} {...light} />
-      {shown && (cut || view.shortOf(event) !== view.nameOf(event)) && (
-        <Shown view={view} event={event} whole={cut} />
+      {shown && name !== view.nameOf(event) && (
+        <Shown>
+          <WholeName view={view} event={event} />
+        </Shown>
       )}
       <span className="text-end">
         <SoFar view={view} event={event} />
@@ -454,7 +477,7 @@ function EventRow({
       </span>
       <span className="text-fg-muted">{withinOf(view, event)}</span>
       <span className="line-clamp-2 text-pretty wrap-anywhere whitespace-normal">
-        <Name view={view} event={event} short tabIndex={-1} current={light.current} />{" "}
+        <Name view={view} event={event} as={name} tabIndex={-1} current={light.current} />{" "}
         <span className="ms-1 whitespace-nowrap text-fg-muted">{view.dayOf(event)}</span>
       </span>
     </>
@@ -462,33 +485,18 @@ function EventRow({
 }
 
 /** What is said of the one that is read: beside its chip, over the end of its line. */
-function Shown({
-  view,
-  event,
-  whole,
-}: {
-  view: View;
-  event: PlacedEvent;
-  /** All of it, where its row says nothing or not all; else only its whole name. */
-  whole: boolean;
-}) {
-  return (
-    <span
-      aria-hidden
-      data-shown
-      className={cn(
-        "pointer-events-none absolute end-full bottom-1/2 z-10 me-3 mb-(--lift) w-max",
-        pointerFade,
-      )}
-    >
-      {whole ? (
-        <Sheet view={view} events={[event]} title={view.daysOf(event)} />
-      ) : (
-        <WholeName view={view} event={event} />
-      )}
-    </span>
-  );
-}
+const Shown = ({ children }: { children: ReactNode }) => (
+  <span
+    aria-hidden
+    data-shown
+    className={cn(
+      "pointer-events-none absolute end-full bottom-1/2 z-10 me-3 mb-(--lift) w-max",
+      pointerFade,
+    )}
+  >
+    {children}
+  </span>
+);
 
 /** A count of those that share the end of a line: it opens each of them. */
 const CountRow = memo(function CountRow({
@@ -505,6 +513,7 @@ const CountRow = memo(function CountRow({
 }) {
   const { words, messages, masked, write } = view;
   const sheet = useRef<HTMLDivElement>(null);
+  const count = useRef<HTMLButtonElement>(null);
   // The first is the largest. Of rises and falls together it would say nothing.
   const alike = events.every(({ amount }) => amount < 0 === events[0]!.amount < 0);
   const said =
@@ -516,6 +525,7 @@ const CountRow = memo(function CountRow({
     <>
       <Popover>
         <PopoverTrigger
+          ref={count}
           aria-label={label}
           tabIndex={mute ? -1 : undefined}
           data-slot="impact-count"
@@ -524,7 +534,16 @@ const CountRow = memo(function CountRow({
           <Count count={events.length} lit={active !== null} />
         </PopoverTrigger>
         {/* Not the box that scrolls in it, whose outline would fade with its content. */}
-        <PopoverContent ref={sheet} initialFocus={sheet} align="start" className="w-88 gap-0 p-0">
+        <PopoverContent
+          ref={sheet}
+          initialFocus={sheet}
+          // One that is not there for assistive tech must not get the focus: its drawing does.
+          finalFocus={
+            mute ? () => count.current!.closest<HTMLElement>('[role="group"]')! : undefined
+          }
+          align="start"
+          className="w-88 gap-0 p-0"
+        >
           <ScrollFade
             focusable
             className="flex max-h-[min(26rem,var(--available-height))] flex-col gap-2 rounded-[inherit] px-4 py-3.5"
@@ -554,7 +573,7 @@ const CountRow = memo(function CountRow({
 
 /** From the edge of the drawing to the rows, bent where a row had to give way. */
 function Ties({
-  rows,
+  ways,
   places: { high, tops },
   width,
   wide = false,
@@ -562,7 +581,8 @@ function Ties({
   reads,
   active,
 }: {
-  rows: readonly Row[];
+  /** The rows, each with where the way to it begins. */
+  ways: readonly Row[];
   places: Places;
   width: number;
   wide?: boolean;
@@ -583,7 +603,7 @@ function Ties({
       // Once the lines have come to them.
       style={{ "--arrive": `${arrival(1)}ms` } as CSSProperties}
     >
-      {rows.map((row, at) => {
+      {ways.map((row, at) => {
         // The line of the usual ends with the drawing, and its name stands after it.
         if (row.kind === "usual") return null;
         const [from, to] = [fixed(row.y * high), fixed(tops[at]!)];
