@@ -17,6 +17,7 @@ import type { Direction } from "@/internal/chart/usual";
 import { linesIn, roomFor, textWidthAtMost } from "@/internal/text-width";
 
 import { isOutside, type Judged, type Outside } from "./outliers";
+import { isMisread, linesDown, type NamePlace, type NameThread, onThread } from "./plot-threads";
 
 /**
  * The widths of the figure it is laid out for, in px: from which one on, and how wide the plot between
@@ -59,6 +60,8 @@ const SPAN = 4;
 export type Heights = {
   down: (of: number) => number;
   sizeAt: (y: number) => number;
+  /** How much the logarithm of the size falls with every px down. */
+  fall: number;
 };
 
 /** How much more the sizes would have to span to reach from end to end, as a logarithm. */
@@ -80,6 +83,7 @@ export function heightsOf(sizes: readonly number[], height: number): Heights {
   return {
     down: (of) => INSET.top + ((high - Math.log(of)) / (high - low)) * inner,
     sizeAt: (y) => Math.exp(high - ((y - INSET.top) / inner) * (high - low)),
+    fall: (high - low) / inner,
   };
 }
 
@@ -91,6 +95,13 @@ const NEAR = 40;
 const CROWD = 50;
 /** The curve is worked out at every so many px, and is straight in between. */
 const STEP = 4;
+/**
+ * How far a width may lean from what chance does as the sizes shrink, which is to grow with their
+ * root: from not growing at all to growing as fast as they shrink (a half to either side), and a
+ * little more where the curve rounds a corner between the two. Two parts of nearly one size may lean
+ * any way at all, and carried on to sizes nobody has that would leave the plot.
+ */
+const LEAN = 0.55;
 
 /**
  * One value for every step from the first point to the last: the mean of those that stand there, and
@@ -117,9 +128,12 @@ function evenly(points: readonly (readonly [y: number, value: number])[]) {
 
 /**
  * A smooth curve through points that lie a little off each other: at each height the straight line
- * nearest to those around it, and level where there is only one.
+ * nearest to those around it, no steeper than `steepest` a px, and level where there is only one.
  */
-function smooth(points: readonly (readonly [y: number, value: number])[]): (y: number) => number {
+function smooth(
+  points: readonly (readonly [y: number, value: number])[],
+  steepest: number,
+): (y: number) => number {
   const near = NEAR * Math.max(1, CROWD / points.length);
   const even = evenly(points);
   const at = (from: number) => {
@@ -136,7 +150,8 @@ function smooth(points: readonly (readonly [y: number, value: number])[]): (y: n
     const [off, value] = [offs / weights, values / weights];
     const spread = squares / weights - off * off;
     // Points on nearly one height don't say which way the curve leans.
-    return value - ((products / weights - off * value) / (spread + STEP * STEP)) * off;
+    const slope = (products / weights - off * value) / (spread + STEP * STEP);
+    return value - Math.min(steepest, Math.max(-steepest, slope)) * off;
   };
   const known = new Map<number, number>();
   const knownAt = (step: number) => {
@@ -175,7 +190,7 @@ const NONE = 1e-9;
  * something else: who asks for a least distance as well has a ground that goes straight up where
  * chance would be narrower than that.
  */
-export function groundOf(parts: readonly Judged[], { down, sizeAt }: Heights): Ground {
+export function groundOf(parts: readonly Judged[], { down, sizeAt, fall }: Heights): Ground {
   const sorted = [...parts].sort((a, b) => b.part.of - a.part.of);
   // A rate that can't be below nought has no ground there either: where the caller's ranges stop at
   // nought, so does it.
@@ -196,7 +211,10 @@ export function groundOf(parts: readonly Judged[], { down, sizeAt }: Heights): G
       widths.filter(({ width }) => width > 0),
       widths,
     ].find((some) => some.length > 0)!;
-    return smooth(told.map(({ of, width }) => [down(of), scaled(width, of)]));
+    return smooth(
+      told.map(({ of, width }) => [down(of), scaled(width, of)]),
+      LEAN * fall,
+    );
   };
   const [highs, lows] = [curve(1), curve(-1)];
 
@@ -269,10 +287,22 @@ export type PlotDisc = Spot & {
 /**
  * What a name's label says, for its room; an amount left out is empty. On the first one the amount
  * stands over the name: large, with its unit and over the rate where there is room, else by itself.
+ * A wide plot that has no place for so much writes the first one like the others: without its rate,
+ * which the list under the plot then has.
  */
 export type LabelWords = { amount: string; unit: string; name: string; rate: string };
-/** The middle of a label, in px down the plot, and whether its name may need more lines than it gets. */
-export type Label = { y: number; cut: boolean };
+/**
+ * Where a label stands: its middle, in px down the plot, or on a thread the edge that hangs on it, and
+ * how high it is at the most. `cut`: its name may need more lines than it gets. `first`: it is written
+ * as the first one's, large and over its rate.
+ */
+export type Label = {
+  y: number;
+  cut: boolean;
+  high: number;
+  first: boolean;
+  thread?: NameThread;
+};
 export type TierLayout = {
   /** The two margins beside the plot. */
   left: number;
@@ -314,6 +344,8 @@ const BESIDE = 8;
 /** The most lines a name takes before it is cut; the readout and the list have it whole. */
 export const MOST_LINES = 3;
 
+type Measured = ReturnType<typeof measure>;
+
 /** How much room a label needs: on one line, at the least, and how high it is in a given room. */
 function measure({ amount, unit, name, rate }: LabelWords, first: boolean, large: boolean) {
   const type = large ? TYPE.large : TYPE.small;
@@ -325,6 +357,7 @@ function measure({ amount, unit, name, rate }: LabelWords, first: boolean, large
     const top = textWidthAtMost(large && unit ? `${amount} ${unit}` : amount, type.amount[0]);
     const fixed = Math.max(top, textWidthAtMost(rate, type.rate[0]));
     return {
+      first,
       whole: Math.max(fixed, textWidthAtMost(name, size)),
       least: Math.max(LEAST, fixed),
       wanted: (most: number) => Math.max(LEAST, fixed, Math.min(most, wanted)),
@@ -335,6 +368,7 @@ function measure({ amount, unit, name, rate }: LabelWords, first: boolean, large
   // Where there is room the amount stands before the name; else the list says it.
   const before = large && amount ? textWidthAtMost(amount, size) + BESIDE : 0;
   return {
+    first,
     whole: before + textWidthAtMost(name, size),
     least: before + LEAST,
     wanted: (most: number) => before + Math.max(LEAST, Math.min(most - before, wanted)),
@@ -370,7 +404,12 @@ export function plotLayout(
     low * 1.12,
     high * 1.12,
   ]);
-  const axis = rowAxis([...parts.map(({ gap }) => gap), ...ends], 0.04);
+  // Where every rate is the others' and none has a range (nobody complained anywhere) there is
+  // nothing to measure: the others' line stands in the middle, without a scale of billionths.
+  const isFlat = parts.every((held) =>
+    [held.gap, held.low, held.high].every((value) => Math.abs(value) <= NONE),
+  );
+  const axis = rowAxis(isFlat ? [-1, 1] : [...parts.map(({ gap }) => gap), ...ends], 0.04);
 
   const rows = [
     ...Array.from({ length: Math.ceil(height / 8) + 1 }, (_, at) => Math.min(height, at * 8)),
@@ -411,7 +450,7 @@ export function plotLayout(
     .map((held) => ({ ...place(held), size: parts.length > 100 ? 5 : 6 }));
 
   const step = niceStep(axis.domain[1] - axis.domain[0], 4);
-  const ticks = Array.from({ length: 21 }, (_, at) => (at - 10) / 2)
+  const ticks = (isFlat ? [0] : Array.from({ length: 21 }, (_, at) => (at - 10) / 2))
     .map((steps) => ({ steps, value: steps * step, x: share(steps * step, axis.domain) }))
     .map(({ steps, value, x }) => ({
       value,
@@ -420,10 +459,13 @@ export function plotLayout(
       spare: !Number.isInteger(steps) || x < 0 || x > 1,
       width: textWidthAtMost(value === 0 ? middle : tick(value), SCALE),
     }));
-  const words = outside.map((held, at) => wordsOf(held, at === 0));
-  const measured = (large: boolean) => words.map((own, at) => measure(own, at === 0, large));
-  const labelsOf = { large: measured(true), small: measured(false) };
-  const edge = (y: number) => ({ low: axis.at(groundAt(y).low), high: axis.at(groundAt(y).high) });
+  const labelsFor = (large: boolean) =>
+    outside.map((held, at) => measure(wordsOf(held, at === 0), at === 0, large));
+  const labelsOf = { large: labelsFor(true), small: labelsFor(false) };
+  const edge = (y: number) => {
+    const { low, high } = groundAt(y);
+    return { low: axis.at(low), high: axis.at(high) };
+  };
   const tiers = TIERS.map((tier, at): TierLayout => {
     const labels = labelsOf[tier.large ? "large" : "small"];
     /** How wide a margin has to be beside a plot this wide, and at the most is. */
@@ -451,27 +493,86 @@ export function plotLayout(
     const plot = tier.from - left - right;
     const widest = (TIERS[at + 1]?.from ?? WIDEST) - left - right;
 
-    const standing: Standing[] = [];
     const found = new Map<string, Label>();
-    discs.forEach((disc, at) => {
-      const label = labels[at]!;
-      const more = disc.held.stand === "more";
-      const beyond = (more ? 1 - disc.x : disc.x) * plot;
-      const room = beyond + (more ? right : left) - disc.size / 2 - GAP;
-      if (room < label.least) return;
-      const own: Standing = {
-        side: disc.held.stand,
-        start: (more ? disc.x : 1 - disc.x) * plot + disc.size / 2 + GAP,
-        whole: label.whole,
-        half: Math.ceil(label.height(room) / 2),
-        line: (tier.large ? TYPE.large : TYPE.small).name[1],
-        y: disc.y,
-      };
-      const y = standFor(own, disc, { height, discs, standing, plot, widest, edge });
-      if (y === null) return;
-      standing.push({ ...own, y });
-      found.set(disc.key, { y, cut: label.isCut(room) });
-    });
+    /** The names that stand already, by side, and in what form. */
+    const names: Record<Direction, (NamePlace & { label: Measured })[]> = { more: [], less: [] };
+    /** How much room there is from `begins` px beside a disc's middle to the figure's edge. */
+    const roomFrom = ({ x, held: { stand } }: PlotDisc, begins: number) =>
+      stand === "more" ? (1 - x) * plot + right - begins : x * plot + left - begins;
+    const standsBeside = (disc: PlotDisc, label: Measured) => {
+      const begins = disc.size / 2 + GAP;
+      const room = roomFrom(disc, begins);
+      if (room < label.least) return false;
+      const { whole, first } = label;
+      const high = label.height(room);
+      const half = Math.ceil(high / 2);
+      const [, line] = (tier.large ? TYPE.large : TYPE.small).name;
+      const side = names[disc.held.stand];
+      const y = standFor({ begins, whole, half, line }, disc, {
+        height,
+        discs,
+        names: side,
+        plot,
+        widest,
+        edge,
+      });
+      if (y === null) return false;
+      side.push({ disc, label, begins, whole, top: y - half, bottom: y + half });
+      found.set(disc.key, { y, high, first, cut: label.isCut(room) });
+      return true;
+    };
+    const hangs = (disc: PlotDisc, label: Measured) => {
+      const { stand } = disc.held;
+      const outwards = outwardsOn(stand);
+      const place = onThread(
+        { ...label, disc },
+        {
+          discs,
+          names: names[stand],
+          outwards,
+          ground: (y) => outwards(edge(y)[stand === "more" ? "high" : "low"]),
+          margin: stand === "more" ? right : left,
+          plot,
+          widest,
+          height,
+        },
+      );
+      if (!place) return false;
+      names[stand].push({ ...place, label });
+      const { begins, top, bottom, thread } = place;
+      found.set(disc.key, {
+        y: thread.up ? bottom : top,
+        high: bottom - top,
+        first: label.first,
+        cut: label.isCut(roomFrom(disc, begins)),
+        thread,
+      });
+      return true;
+    };
+    const nameless = discs
+      .map((disc, at) => ({ disc, label: labels[at]! }))
+      .filter(({ disc, label }) => !standsBeside(disc, label));
+    // Only in a wide plot, whose names say all of it: under a narrow one the list stands anyway.
+    for (const { disc, label } of tier.large ? nameless : []) {
+      if (hangs(disc, label) || !label.first) continue;
+      // The first one, too large for any place, is written like the others.
+      const plain = measure(wordsOf(disc.held, false), false, true);
+      if (!standsBeside(disc, plain)) hangs(disc, plain);
+    }
+    // One that would now read as another disc's hangs on a thread as well, where it can. Then the next
+    // one may read as its disc's.
+    const rehang = (disc: PlotDisc) => {
+      const { stand } = disc.held;
+      const side = names[stand];
+      const own = side.find((name) => name.disc === disc && !name.thread);
+      if (!own || !isMisread(own, { names: side, outwards: outwardsOn(stand), plot, widest }))
+        return false;
+      names[stand] = side.filter((name) => name !== own);
+      if (hangs(disc, own.label)) return true;
+      names[stand] = side;
+      return false;
+    };
+    while (discs.some(rehang));
     return {
       left,
       right,
@@ -534,22 +635,15 @@ function apart<S extends Spot>(discs: readonly S[], isClear: (disc: S, y: number
   return placed;
 }
 
-/** A label where it stands: from `start` px outwards, `half` px to either side of its middle. */
-type Standing = {
-  side: Direction;
-  /** From the plot's far side, outwards, so both sides count alike. */
-  start: number;
-  /** As wide as it can get, on one line. */
-  whole: number;
-  half: number;
-  /** How high one of its lines is. */
-  line: number;
-  y: number;
-};
+/** A place of the plot as a share of its width, from the far end of a side outwards. */
+const outwardsOn = (side: Direction) => (x: number) => (side === "more" ? x : 1 - x);
 
-/** What two names keep between them, down the plot. */
-const between = (...names: readonly Standing[]) =>
-  names.some(({ half, line }) => half > line / 2) ? APART : CLEAR;
+/** A label to stand beside its disc: where it begins, as wide as it can get, and half as high as it is. */
+type Beside = Pick<NamePlace, "begins" | "whole"> & {
+  half: number;
+  /** How high one of its lines is, and of every other name. */
+  line: number;
+};
 
 /** Discs as near to each other as this, across, could each be the one a name stands beside. */
 const COLUMN = 24;
@@ -560,41 +654,41 @@ const COLUMN = 24;
  * the ground of chance.
  */
 function standFor(
-  own: Standing,
+  { begins, whole, half, line }: Beside,
   disc: PlotDisc,
   {
     height,
     discs,
-    standing,
+    names,
     plot,
     widest,
     edge,
   }: {
     height: number;
     discs: readonly PlotDisc[];
-    standing: readonly Standing[];
+    /** The names that stand on its side already. */
+    names: readonly NamePlace[];
     plot: number;
     widest: number;
     edge: (y: number) => { low: number; high: number };
   },
 ): number | null {
-  const more = own.side === "more";
-  const outwards = (x: number) => (more ? x : 1 - x);
+  const more = disc.held.stand === "more";
+  const outwards = outwardsOn(disc.held.stand);
+  const start = outwards(disc.x) * plot + begins;
   const inTheWay = discs.filter((other) => {
     if (other === disc) return false;
     const [middle, half] = [outwards(other.x) * plot, other.size / 2 + CLEAR];
     // One further out moves away from its start as the plot grows, one further in from its words.
     return (
-      middle - half < own.start + own.whole &&
-      (outwards(other.x) > outwards(disc.x) || middle + half > own.start)
+      middle - half < start + whole &&
+      (outwards(other.x) > outwards(disc.x) || middle + half > start)
     );
   });
-  const beside = standing.filter(
-    (other) =>
-      other.side === own.side &&
-      other.start < own.start + own.whole + GAP &&
-      own.start < other.start + other.whole + GAP,
-  );
+  const beside = names.filter((other) => {
+    const from = outwards(other.disc.x) * plot + other.begins;
+    return from < start + whole + GAP && start < from + other.whole + GAP;
+  });
   // Every line of a name is nearer to its own disc than to another one in the same column; two that
   // meet are one place, where the name can only stand beside both.
   const column = discs.filter(
@@ -603,22 +697,30 @@ function standFor(
       Math.abs(other.y - disc.y) >= (other.size + disc.size) / 2,
   );
   const isOwn = (y: number) => {
-    const reach = own.half - own.line / 2;
-    return [y - reach, y + reach].every((line) =>
-      column.every((other) => Math.abs(line - disc.y) < Math.abs(line - other.y)),
+    const reach = half - line / 2;
+    return [y - reach, y + reach].every((at) =>
+      column.every((other) => Math.abs(at - disc.y) < Math.abs(at - other.y)),
     );
   };
   const isFree = (y: number) => {
-    if (y - own.half < CLEAR || y + own.half > height - CLEAR || !isOwn(y)) return false;
-    const letters = own.half - LEADING;
+    if (y - half < CLEAR || y + half > height - CLEAR || !isOwn(y)) return false;
+    const letters = half - LEADING;
     if (inTheWay.some((other) => Math.abs(other.y - y) < letters + other.size / 2 + CLEAR))
       return false;
-    if (beside.some((other) => Math.abs(other.y - y) < own.half + other.half + between(own, other)))
-      return false;
-    // Widest at the label's foot. The ground grows with the plot, what parts a label from its disc
-    // does not: so it is judged at the widest plot.
-    const { low, high } = edge(Math.min(height, y + letters));
-    const over = (more ? high - disc.x : disc.x - low) * widest;
+    const isTight = beside.some(({ top, bottom }) => {
+      // Two names of one line each may stand closer than one that has several lines.
+      const apart = Math.max(2 * half, bottom - top) > line ? APART : CLEAR;
+      return top < y + half + apart && y - half < bottom + apart;
+    });
+    if (isTight) return false;
+    // The ground grows with the plot, what parts a label from its disc does not: so it is judged at the
+    // widest plot.
+    const over = Math.max(
+      ...linesDown(y - letters, Math.min(height, y + letters)).map((at) => {
+        const { low, high } = edge(at);
+        return (more ? high - disc.x : disc.x - low) * widest;
+      }),
+    );
     return over <= disc.size / 2 + GAP - CLEAR;
   };
   const most = disc.size / 2 + ASIDE;

@@ -84,6 +84,17 @@ const bookings = { one: "Buchung", other: "Buchungen" };
 const courseWords = { rate: "Belegt", worth: "Unterschied in Buchungen" };
 
 export const courses = against([...loud, ...open, ...quiet]);
+/**
+ * Three right on the edge of their ranges. The page's own rule counts the edge as differing, and it says
+ * so for two of them; the third is left to its range, within which it is.
+ */
+export const onTheEdge: OutlierPart[] = courses.flatMap((part) => {
+  const [low, high] = part.chance ?? [];
+  if (part.name === "Gitarre") return [{ ...part, rate: high!, unusual: true }];
+  if (part.name === "Englisch") return [{ ...part, rate: low!, unusual: true }];
+  if (part.name === "Aquarell") return [{ ...part, rate: high! }];
+  return ["Yoga am Morgen", "Töpfern", "Nähen"].includes(part.name) ? [part] : [];
+});
 /** One of each kind, and one that is still being counted. */
 export const kinds: OutlierPart[] = courses
   .filter(({ name }) =>
@@ -124,13 +135,15 @@ export const many: OutlierPart[] = against(
   }),
 );
 
-/** Its range as wide as a quarter of the others' rate at the least. */
-export function atLeastAQuarter(part: OutlierPart): OutlierPart {
+/** Its range as wide as a share of the others' rate at the least. */
+function atLeast(share: number, part: OutlierPart): OutlierPart {
   const { chance, others } = part;
   if (chance === null || others === null) return part;
   const [low, high] = chance;
-  return { ...part, chance: [Math.min(low, others * 0.75), Math.max(high, others * 1.25)] };
+  const [least, most] = [others * (1 - share), others * (1 + share)];
+  return { ...part, chance: [Math.min(low, least), Math.max(high, most)] };
 }
+export const atLeastAQuarter = (part: OutlierPart) => atLeast(1 / 4, part);
 
 /** Long names, two parts on nearly the same spot, and one worth far more than the rest. */
 export const longNames = against([
@@ -146,6 +159,37 @@ export const longNames = against([
   ["Polnisch", 210, 99],
   ["Holzwerken", 120, 53],
   ["Klavier", 96, 45],
+]);
+
+/**
+ * Two parts of nearly one size, off by a third of the others' rate at the least: their ranges are of
+ * different widths at nearly one height of the plot, and say nothing of how chance goes on from there.
+ */
+const landings = against([
+  ["Seebrücke", 640, 198],
+  ["Alter Hafen", 610, 73],
+]).map((part) => atLeast(1 / 3, part));
+
+/**
+ * Seeds that came up, by variety. Most were sown in trays of 400, so those that differ stand beside each
+ * other at one height of the plot, where only the outermost has room for its name.
+ */
+const seeds = against([
+  ["Moneymaker", 1200, 861],
+  ["Rheinlands Ruhm", 810, 590],
+  ["Goldene Königin", 640, 452],
+  ["Ochsenherz", 400, 366],
+  ["Gelbe Birne", 400, 349],
+  ["Schwarze Krim, zweite Aussaat", 390, 331],
+  ["Berner Rose", 400, 214],
+  ["Harzfeuer", 380, 233],
+  ["Tigerella", 400, 296],
+  ["Matina", 400, 281],
+  ["Ruthje", 360, 263],
+  ["Zuckertraube", 300, 209],
+  ["Sibirisches Birnchen", 240, 178],
+  ["Weißer Pfirsich", 120, 88],
+  ["Andenhorn", 90, 63],
 ]);
 
 /** Parcels that came back: here less is the good news. */
@@ -206,6 +250,26 @@ export const branchArgs = {
   unit: parcels,
   worthUnit: parcels,
   words: { rate: "Zurück", worth: "Unterschied in Paketen" },
+  better: "less",
+} satisfies Subject;
+
+export const seedArgs = {
+  title: "Gekeimte Samen nach Sorte",
+  period: "Frühjahr 2026",
+  data: seeds,
+  unit: { one: "Samen", other: "Samen" },
+  worthUnit: { one: "Keimling", other: "Keimlinge" },
+  words: { rate: "Gekeimt", worth: "Unterschied in Keimlingen" },
+} satisfies Subject;
+
+const departures = { one: "Abfahrt", other: "Abfahrten" };
+export const landingArgs = {
+  title: "Verspätete Abfahrten nach Anleger",
+  period: "Sommer 2026",
+  data: landings,
+  unit: departures,
+  worthUnit: departures,
+  words: { rate: "Verspätet", worth: "Unterschied in Abfahrten" },
   better: "less",
 } satisfies Subject;
 

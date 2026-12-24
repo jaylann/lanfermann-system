@@ -30,10 +30,19 @@ export type OutlierPart = {
   others: number | null;
   /**
    * The lowest and the highest rate chance allows a part of this size. Outside of it the part really
-   * differs. Whoever asks for a least distance as well makes the range that wide. Null where there is
-   * too little to judge: a rate is then written, and nothing is drawn.
+   * differs; **right on one of the two it is still within**. Whoever counts that as differing says so
+   * with `unusual`. Whoever asks for a least distance as well makes the range that wide. Null where
+   * there is too little to judge: a rate is then written, and nothing is drawn.
    */
   chance: readonly [low: number, high: number] | null;
+  /**
+   * Whether it really differs, where the page judges that by a rule of its own and says it in its words
+   * too: the figure then names the same parts, also one right on the edge of its range. Left out,
+   * `chance` tells it. The range that is drawn gives way to the verdict, so give both, and one that
+   * comes from the same rule. Without effect where there is no range (`chance: null`), and where the
+   * rate is the others' own, which differs to neither side.
+   */
+  unusual?: boolean;
   /**
    * What the distance to the others is worth, with its sign, in whatever counts for the reader
    * (`format`): seats, euros, hours. Left out, it is the distance times `of`; null where nobody
@@ -87,6 +96,16 @@ export const isOutside = (held: Held): held is Outside =>
   held.stand === "more" || held.stand === "less";
 export const isJudged = (held: Held): held is Judged => isOutside(held) || held.stand === "within";
 
+/**
+ * What chance allows as a row draws it: it gives way to the caller's verdict, so it ends at a rate that
+ * is called unusual, and reaches to one that is not.
+ */
+export function drawnChance({ stand, gap, low, high }: Judged): [low: number, high: number] {
+  if (stand === "more") return [Math.min(low, gap), Math.min(high, gap)];
+  if (stand === "less") return [Math.max(low, gap), Math.max(high, gap)];
+  return [Math.min(low, gap), Math.max(high, gap)];
+}
+
 /** Whether a part leads somewhere. */
 export const leads = ({ href, render }: OutlierPart) => href !== undefined || render !== undefined;
 
@@ -99,8 +118,10 @@ function hold(part: OutlierPart): Held {
   if (rate === null) return { ...held, stand: "unknown" };
   if (others === null || !chance || !known(chance[0]) || !known(chance[1]) || !(of > 0))
     return { ...held, stand: "few" };
-  const stand = rate > chance[1] ? "more" : rate < chance[0] ? "less" : "within";
   const gap = rate - others;
+  let stand: Judged["stand"] = rate > chance[1] ? "more" : rate < chance[0] ? "less" : "within";
+  if (part.unusual !== undefined)
+    stand = !part.unusual || gap === 0 ? "within" : gap > 0 ? "more" : "less";
   const worth = part.worth === undefined ? gap * of : part.worth;
   return {
     ...held,

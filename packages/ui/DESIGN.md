@@ -1639,6 +1639,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     others). Neither part works it out: that takes a model of how the figures came about. The range has
     to reach far where many are compared: at 95 of 100, one part in twenty stands out by luck alone.
     Among some dozens it is 99 of 100, and the wider the more there are.
+    A rate right on the edge of its range is within it. A page that counts the edge, or judges by a rule
+    of its own, gives its verdict with the part (`unusual`, as a series of a `TimeSeriesChart` has it):
+    its words and the drawing then name the same parts, since the range that is drawn gives way to it.
   - **What is only chance is quiet**: the ground (`bg-chance`, `fill-chance`), and a grey dot or no bar
     at all. Colour begins where chance ends, in the plot as a disc outside the ground, in the list as a
     bar from the ground's edge to the part's rate. The disc's area and the bar's thickness are what the
@@ -1647,15 +1650,32 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - In the plot the ground is one smooth curve to each side, fitted to the callers' ranges, which are
     each a little off the next one's. It leaves that curve only where a part would stand on the wrong
     side of it. For a caller who asks for a least distance beside chance it goes straight up where
-    chance would be narrower. Upwards a plot has the sizes as a logarithm; the ends say the counts, but not where all
-    parts are nearly as large, as none of them stands near an end there.
+    chance would be narrower. At sizes nobody has it goes on in between: no narrower for a smaller
+    part, and no faster wider than the sizes shrink. So the scale ends where what is counted does, also
+    where two parts of nearly one size have ranges far off each other (#678: carried on in a straight
+    line those two took it to hundreds of points). The plot is meant for about ten parts and more: a
+    handful has no crowd to stand out from, and the list says it better. Upwards a plot has the sizes
+    as a logarithm; the ends say the counts, but not where all parts are nearly as large, as none of
+    them stands near an end there.
   - **The names in the plot are laid out on the server**, for five widths of the figure: how much room
     letters take is an upper bound told from the letters (`internal/text-width.ts`), and a
     container query takes the right layout. A name stands beside its disc, no further than 6px above or
     below it, nearer to it than to any other one, and on nothing: no line, no ground, no other name.
-    One that has no such place is left out, and the list under the plot has it. That list stands under
-    every narrow plot, whose names have no figures, and under a wide one as soon as a single name is
-    missing. A disc that lies on another one's spot gives way by up to 6px in height.
+    In a wide plot one that has no such place stands over or under its disc, up to 64px off, on the
+    thread the marks of a `Slider` have (`internal/thread.ts`), which ends under the amount. It is as
+    short as it can be, leans only where it has to, and crosses no disc, no name and no ground. The
+    first one, large and over its rate, is written like the others where there is no place for so much:
+    the disc that is worth the most is the last that should have no name (#678).
+    One that has no place at all is left out, and the list under the plot has it. That list stands
+    wherever the names say less than all of it: under every narrow plot, whose names have no figures,
+    and under a wide one as soon as a single name is missing or the first one is written like the
+    others, without its rates. A disc that lies on another one's spot gives way by up to 6px in height.
+  - On a phone a plot and the list under it say the same names twice. A page that wants one of them
+    there says from what width on the plot is drawn (`plotFrom="@md"`, the names a table's columns go
+    by): narrower, the figure is an `OutlierList`, with the plot's fold. It is the whole list, not the
+    plain one under the plot, which says neither what its figures are nor what chance allows. A
+    container query picks the form, so the server's page is right and what is not seen is not read out
+    (#678). Left out, nothing changes.
   - The list shares one scale and one line (`internal/chart/row-axis.ts`), also with the rows that are
     folded away, so nothing moves when they open. A phone gives each row two lines, the drawing under
     its words.

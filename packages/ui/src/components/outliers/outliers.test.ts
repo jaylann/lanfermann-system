@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { foldOf, isJudged, isOutside, type OutlierPart, ranked, rateDigits } from "./outliers";
+import {
+  drawnChance,
+  foldOf,
+  isJudged,
+  isOutside,
+  type OutlierPart,
+  ranked,
+  rateDigits,
+} from "./outliers";
 
 const part = (name: string, more: Partial<OutlierPart> = {}): OutlierPart => ({
   name,
@@ -18,6 +26,32 @@ describe("how a part stands to the others", () => {
     expect(stands(part("a", { rate: 0.39 }))).toEqual(["less"]);
     expect(stands(part("a", { rate: 0.6 }))).toEqual(["within"]);
     expect(stands(part("a", { rate: 0.4 }))).toEqual(["within"]);
+  });
+
+  it("is what the caller says it is, on the side its rate is on", () => {
+    expect(stands(part("a", { rate: 0.6, unusual: true }))).toEqual(["more"]);
+    expect(stands(part("a", { rate: 0.4, unusual: true }))).toEqual(["less"]);
+    expect(stands(part("a", { rate: 0.61, unusual: false }))).toEqual(["within"]);
+    // One that is just like the others is on no side, and one without a range can't be judged.
+    expect(stands(part("a", { unusual: true }))).toEqual(["within"]);
+    expect(stands(part("a", { rate: 0.7, chance: null, unusual: true }))).toEqual(["few"]);
+    expect(stands(part("a", { rate: null, unusual: true }))).toEqual(["unknown"]);
+  });
+
+  it("draws a range that agrees with what the caller says", () => {
+    const range = (more: Partial<OutlierPart>) =>
+      drawnChance(ranked([part("a", more)]).find(isJudged)!).map((value) =>
+        Number(value.toFixed(6)),
+      );
+    expect(range({ rate: 0.6, unusual: true })).toEqual([-0.1, 0.1]);
+    expect(range({ rate: 0.58, unusual: true })).toEqual([-0.1, 0.08]);
+    expect(range({ rate: 0.42, unusual: true })).toEqual([-0.08, 0.1]);
+    expect(range({ rate: 0.65, unusual: false })).toEqual([-0.1, 0.15]);
+    expect(range({ rate: 0.55, unusual: false })).toEqual([-0.1, 0.1]);
+    // A range beside the others' rate is still one, not turned inside out.
+    expect(range({ rate: 0.51, chance: [0.52, 0.6], unusual: true })).toEqual([0.01, 0.01]);
+    expect(ranked([part("a", { rate: 0.6, unusual: true })])[0]!.worth).toBeCloseTo(10);
+    expect(ranked([part("a", { rate: 0.65, unusual: false })])[0]!.worth).toBeNull();
   });
 
   it("keeps nought, too few and not known apart", () => {

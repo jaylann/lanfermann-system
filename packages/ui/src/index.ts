@@ -772,6 +772,7 @@ export { OtpField, type OtpFieldProps } from "./components/otp-field/otp-field";
 export { OutlierList, type OutlierListProps } from "./components/outliers/outlier-list";
 export { OutlierPlot, type OutlierPlotProps } from "./components/outliers/outlier-plot";
 export type { OutlierPart } from "./components/outliers/outliers";
+export type { OutlierPlotFrom } from "./components/outliers/plot-from";
 export type { OutlierWords } from "./components/outliers/use-outliers";
 export {
   PageHeader,

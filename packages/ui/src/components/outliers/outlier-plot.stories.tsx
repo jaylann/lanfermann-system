@@ -8,11 +8,13 @@ import {
   branchArgs,
   courseArgs,
   kinds,
+  landingArgs,
   longNames,
   machineArgs,
   many,
   manyArgs,
   pair,
+  seedArgs,
   single,
   tooEarly,
 } from "./outlier-story-data";
@@ -78,6 +80,12 @@ export const LongNames: Story = {
   parameters: { visual: { viewport: { width: 900, height: 1080 } } },
 };
 
+/**
+ * Discs beside each other at one height: the outermost has its name beside it, the others' names stand
+ * over or under theirs, on a thread.
+ */
+export const NamesOnThreads: Story = { name: "Names on threads", args: seedArgs };
+
 /** Nothing stands out: a sentence says so, over a smaller plot. */
 export const NothingDiffers: Story = {
   name: "Nothing differs",
@@ -94,6 +102,12 @@ export const TooEarly: Story = {
 
 /** Two parts, each held against the other. */
 export const TwoParts: Story = { name: "Two parts", args: { data: pair } };
+
+/**
+ * Two parts of nearly one size whose ranges are of different widths: the ground goes on from them as
+ * chance does, and the scale ends where what is counted does.
+ */
+export const NearlyOneSize: Story = { name: "Nearly one size", args: landingArgs };
 
 /** One part has nothing to be held against, and none at all is the caller's to word. */
 export const OneAndNone: Story = {
@@ -133,4 +147,11 @@ export const Masked: Story = { args: { masked: true } };
 /** On a phone the names are small, and the list under the plot has all of it. */
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 1200 } } },
+};
+
+/** The same phone where the page asks for the plot only from 28rem on: the figure is its list. */
+export const PhoneList: Story = {
+  name: "Phone list",
+  args: { plotFrom: "@md" },
+  parameters: { visual: { viewport: { width: 390, height: 960 } } },
 };
