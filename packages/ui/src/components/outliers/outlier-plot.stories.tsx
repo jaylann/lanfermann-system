@@ -148,3 +148,10 @@ export const Masked: Story = { args: { masked: true } };
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 1200 } } },
 };
+
+/** The same phone where the page asks for the plot only from 28rem on: the figure is its list. */
+export const PhoneList: Story = {
+  name: "Phone list",
+  args: { plotFrom: "@md" },
+  parameters: { visual: { viewport: { width: 390, height: 960 } } },
+};

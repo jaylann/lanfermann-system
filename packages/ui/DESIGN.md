@@ -1669,6 +1669,12 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     wherever the names say less than all of it: under every narrow plot, whose names have no figures,
     and under a wide one as soon as a single name is missing or the first one is written like the
     others, without its rates. A disc that lies on another one's spot gives way by up to 6px in height.
+  - On a phone a plot and the list under it say the same names twice. A page that wants one of them
+    there says from what width on the plot is drawn (`plotFrom="@md"`, the names a table's columns go
+    by): narrower, the figure is an `OutlierList`, with the plot's fold. It is the whole list, not the
+    plain one under the plot, which says neither what its figures are nor what chance allows. A
+    container query picks the form, so the server's page is right and what is not seen is not read out
+    (#678). Left out, nothing changes.
   - The list shares one scale and one line (`internal/chart/row-axis.ts`), also with the rows that are
     folded away, so nothing moves when they open. A phone gives each row two lines, the drawing under
     its words.

@@ -29,6 +29,7 @@ import { renderAs } from "@/internal/render-as";
 import { placeOf, threadInk, threadPath } from "@/internal/thread";
 import { cn } from "@/lib/cn";
 
+import { OutlierRows } from "./outlier-list";
 import {
   foldOf,
   isJudged,
@@ -51,6 +52,7 @@ import {
   Said,
   Worth,
 } from "./parts";
+import { type OutlierPlotFrom, plotFromClasses } from "./plot-from";
 import {
   GAP,
   isLoose,
@@ -71,6 +73,15 @@ export type OutlierPlotProps = OutlierProps & {
    * Where no part differs there is nothing to name, and it is two thirds as high.
    */
   height?: number;
+  /**
+   * From what width of its own on the plot is drawn (`OutlierPlotFrom`): narrower, the figure is an
+   * `OutlierList`, with the rows that differ and the rest folded away as under the plot. Left out, the
+   * plot is there at every width, and a narrow one has its list under it, which says the same names
+   * again. `"@md"` (28rem) leaves a phone the list alone; from `"@2xl"` (42rem) on the names in the
+   * plot have room for their figures, so mostly there is no list under it. It is right in the server's
+   * page, and only what is seen is read out or reached by Tab.
+   */
+  plotFrom?: OutlierPlotFrom;
 };
 
 /** How far from a mark a pointer still means it, in px: a finger covers what it presses. */
@@ -106,7 +117,8 @@ type Lit = { key: string; by: "mouse" | "touch" | "keys" | "row"; entry: number 
  * the parts' links and the keyboard's stops. In a wide plot one that has no room beside its disc stands
  * over or under it, on a thread. A list under the plot has them all wherever the names say less than
  * that: on a phone, where one of them has no room at all, and where the part that is worth the most has
- * none for its rates. Those that don't differ are folded away under a key.
+ * none for its rates. It may also stand in the plot's place, on a phone (`plotFrom`). Those that don't
+ * differ are folded away under a key.
  */
 export function OutlierPlot({
   data,
@@ -122,6 +134,7 @@ export function OutlierPlot({
   drawIn = true,
   defaultOpen = false,
   height = 440,
+  plotFrom,
   empty,
   words: wordsProp,
   className,
@@ -154,7 +167,8 @@ export function OutlierPlot({
           }),
     [judged, height, figures],
   );
-  const { shown, folded, hidden } = foldOf(rows, layout ? 0 : MIN_ROWS);
+  const minRows = layout ? 0 : MIN_ROWS;
+  const { shown, folded, hidden } = foldOf(rows, minRows);
   const ink = ({ stand }: Outside) => usualPaint(stand, better, colors).ink;
 
   // Made here and not where they stand, so that pointing at a mark draws none of the rows again.
@@ -196,7 +210,15 @@ export function OutlierPlot({
       className={className}
       {...props}
     >
-      <Lighting layout={layout}>
+      {plotFrom && (
+        <div className={plotFromClasses[plotFrom].list}>
+          <OutlierRows
+            {...{ label, figures, colors, better, drawIn, minRows, open }}
+            onOpenChange={setOpen}
+          />
+        </div>
+      )}
+      <Lighting layout={layout} className={plotFrom && plotFromClasses[plotFrom].plot}>
         {(lighting) => (
           <>
             {layout && (
@@ -270,9 +292,11 @@ const AREA = "outlier-plot-area";
  */
 function Lighting({
   layout,
+  className,
   children,
 }: {
   layout: PlotLayout | null;
+  className?: string;
   children: (lighting: Lighting) => ReactNode;
 }) {
   const area = useRef<HTMLDivElement>(null);
@@ -360,6 +384,7 @@ function Lighting({
 
   return (
     <div
+      className={className}
       onPointerOver={(event) => {
         const row = partOn(event.target);
         if (event.pointerType !== "mouse" || (row && isInArea(row))) return;

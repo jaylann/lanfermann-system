@@ -113,6 +113,43 @@ export function OutlierList({
     masked,
     words: wordsProp,
   });
+  return (
+    <OutlierFrame
+      data-slot="outlier-list"
+      label={label}
+      figures={figures}
+      empty={empty}
+      className={className}
+      {...props}
+    >
+      <OutlierRows
+        {...{ label, figures, colors, better, drawIn, minRows, open }}
+        onOpenChange={setOpen}
+      />
+    </OutlierFrame>
+  );
+}
+
+/**
+ * All of the list inside its figure. An `OutlierPlot` that is a list on a narrow page (`plotFrom`) is
+ * this one, with the plot's own fold.
+ */
+export function OutlierRows({
+  label,
+  figures,
+  colors,
+  better,
+  drawIn,
+  minRows,
+  open,
+  onOpenChange,
+}: Pick<OutlierListProps, "label" | "colors" | "better"> & {
+  figures: OutlierFigures;
+  drawIn: boolean;
+  minRows: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { rows, words } = figures;
 
   const judged = rows.filter(isJudged);
@@ -133,7 +170,9 @@ export function OutlierList({
   const marks: Marks = { axis, thick, ink };
   const { shown, folded, hidden } = foldOf(rows, minRows);
   const valued = outside.length > 0 || rows.some(({ stand }) => stand === "few");
-  const dots = [...shown, ...(open ? folded : [])].some(({ kind }) => kind === "within");
+  /** No row stands from the start (`minRows={0}`): then what explains the rows unfolds with them. */
+  const none = shown.length === 0;
+  const dots = [...shown, ...(open || none ? folded : [])].some(({ kind }) => kind === "within");
   // A part within chance is on a side as well, and its dot shows it.
   const [lower, higher] = [judged.some(({ gap }) => gap < 0), judged.some(({ gap }) => gap > 0)];
   const [start] = shown;
@@ -166,81 +205,81 @@ export function OutlierList({
       />
     ));
 
-  return (
-    <OutlierFrame
-      data-slot="outlier-list"
-      label={label}
-      figures={figures}
-      empty={empty}
-      className={className}
-      {...props}
+  // On a phone two long heads wrap beside each other.
+  const heads = (
+    <div
+      aria-hidden
+      className={cn(
+        SHARED,
+        "grid-cols-[minmax(min-content,1fr)_auto] px-2 pb-2 text-xs text-fg-muted",
+      )}
     >
-      <Collapsible.Root open={open} onOpenChange={setOpen}>
-        {/* The rows reach a little past the figure, so that their words stand on its edge. */}
-        <div className={cn("-mx-2", valued ? COLUMNS.all : COLUMNS.worthless)}>
-          {/* On a phone two long heads wrap beside each other. */}
-          <div
-            aria-hidden
-            className={cn(
-              SHARED,
-              "grid-cols-[minmax(min-content,1fr)_auto] px-2 pb-2 text-xs text-fg-muted",
-            )}
+      <span className="@min-[44rem]/outliers:hidden">{words.rate}</span>
+      {/* The head of the first rows shares the line, where they have one. */}
+      <span className="hidden @min-[44rem]/outliers:block">
+        {start?.head && start.kind !== "outside" && words[start.kind]}
+      </span>
+      <span className="relative hidden h-4 @min-[44rem]/outliers:block">
+        {judged.length > 0 && (
+          <span
+            className="absolute -translate-x-1/2 whitespace-nowrap text-fg-body"
+            style={{ left: pct(axis.at(0)) }}
           >
-            <span className="@min-[44rem]/outliers:hidden">{words.rate}</span>
-            {/* The head of the first rows shares the line, where they have one. */}
-            <span className="hidden @min-[44rem]/outliers:block">
-              {start?.head && start.kind !== "outside" && words[start.kind]}
-            </span>
-            <span className="relative hidden h-4 @min-[44rem]/outliers:block">
-              {judged.length > 0 && (
-                <span
-                  className="absolute -translate-x-1/2 whitespace-nowrap text-fg-body"
-                  style={{ left: pct(axis.at(0)) }}
-                >
-                  {lower && (
-                    <span className="absolute right-full mr-4 text-fg-muted">{words.lower}</span>
-                  )}
-                  {words.others}
-                  {higher && (
-                    <span className="absolute left-full ml-4 text-fg-muted">{words.higher}</span>
-                  )}
-                </span>
-              )}
-            </span>
-            <span className="hidden text-right @min-[44rem]/outliers:block">
-              {words.rate}
-              {longRate && (
-                <Sizer>
-                  <Rates held={longRate} figures={figures} />
-                </Sizer>
-              )}
-            </span>
-            {valued && (
-              <span className="text-right">
-                {outside.length > 0 && words.worth}
-                {longWorth && (
-                  <Sizer>
-                    <Worth held={longWorth} figures={figures} />
-                  </Sizer>
-                )}
-              </span>
+            {lower && <span className="absolute right-full mr-4 text-fg-muted">{words.lower}</span>}
+            {words.others}
+            {higher && (
+              <span className="absolute left-full ml-4 text-fg-muted">{words.higher}</span>
             )}
-          </div>
-          {sections(shown, true)}
-          {hidden > 0 && (
-            <FoldPanel className={SHARED}>
-              <div className={cn(SHARED, "content-start")}>{sections(folded, false)}</div>
-            </FoldPanel>
-          )}
-        </div>
-        {judged.length > 0 && <Key outside={outside} dots={dots} marks={marks} figures={figures} />}
-        {hidden > 0 && (
-          <FoldKey open={open} hidden={hidden} none={shown.length === 0} figures={figures}>
-            {foldedWords(shown, folded, words)}
-          </FoldKey>
+          </span>
         )}
-      </Collapsible.Root>
-    </OutlierFrame>
+      </span>
+      <span className="hidden text-right @min-[44rem]/outliers:block">
+        {words.rate}
+        {longRate && (
+          <Sizer>
+            <Rates held={longRate} figures={figures} />
+          </Sizer>
+        )}
+      </span>
+      {valued && (
+        <span className="text-right">
+          {outside.length > 0 && words.worth}
+          {longWorth && (
+            <Sizer>
+              <Worth held={longWorth} figures={figures} />
+            </Sizer>
+          )}
+        </span>
+      )}
+    </div>
+  );
+  const key = judged.length > 0 && (
+    <Key outside={outside} dots={dots} marks={marks} figures={figures} />
+  );
+
+  return (
+    <Collapsible.Root open={open} onOpenChange={onOpenChange}>
+      {/* The rows reach a little past the figure, so that their words stand on its edge. */}
+      <div className={cn("-mx-2", valued ? COLUMNS.all : COLUMNS.worthless)}>
+        {!none && heads}
+        {sections(shown, true)}
+        {hidden > 0 && (
+          <FoldPanel className={SHARED}>
+            <div className={cn(SHARED, "content-start")}>
+              {none && heads}
+              {sections(folded, false)}
+              {none && key && <div className="col-span-full px-2">{key}</div>}
+            </div>
+          </FoldPanel>
+        )}
+      </div>
+      {!none && key}
+      {hidden > 0 && (
+        <FoldKey open={open} hidden={hidden} none={none} figures={figures}>
+          {foldedWords(shown, folded, words)}
+        </FoldKey>
+      )}
+    </Collapsible.Root>
   );
 }
 

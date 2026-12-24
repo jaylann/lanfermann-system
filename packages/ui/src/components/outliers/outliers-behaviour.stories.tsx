@@ -284,6 +284,76 @@ export const FirstLikeTheOthers: Story = {
 };
 
 /**
+ * Narrower than `plotFrom` the figure is its list and nothing else: for the eye, the Tab key and
+ * assistive tech. It is the `OutlierList` with the plot's own fold, and a page that grows wider keeps
+ * what was unfolded.
+ */
+export const NarrowIsAList: Story = {
+  render: () => (
+    <div className="flex flex-col gap-8">
+      <div data-room="plot" style={{ width: 447 }}>
+        <OutlierPlot {...shared} data={linked(courses)} plotFrom="@md" drawIn={false} />
+      </div>
+      <div data-room="list" style={{ width: 447 }}>
+        <OutlierList {...shared} data={courses} minRows={0} drawIn={false} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const [room, twin] = ["plot", "list"].map((name) =>
+      canvasElement.querySelector<HTMLElement>(`[data-room="${name}"]`)!,
+    ) as [HTMLElement, HTMLElement];
+    const figure = within(room);
+    const hasPlot = () => shownBoxes(room, '[data-slot="outlier-plot-area"]').length > 0;
+    const spoken = (root: HTMLElement) =>
+      within(root)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent);
+
+    await expect(hasPlot()).toBe(false);
+    await expect(figure.getAllByRole("list")).toHaveLength(1);
+    await expect(spoken(room)).toEqual(spoken(twin));
+    await expect(spoken(room)).toHaveLength(7);
+    await expect(room.getBoundingClientRect().height).toBe(twin.getBoundingClientRect().height);
+    for (const link of within(figure.getByRole("list")).getAllByRole("link")) {
+      await userEvent.tab();
+      await expect(link).toHaveFocus();
+    }
+    await userEvent.tab();
+    await expect(figure.getByRole("button", { name: "47 weitere anzeigen" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(figure.getByRole("list", { name: "Im Rahmen des Zufalls" })).toBeVisible(),
+    );
+    await expect(figure.getAllByRole("listitem")).toHaveLength(54);
+
+    // A px wider it is the plot, with the same rows unfolded under it, and no list of its own twice.
+    room.style.width = "448px";
+    await waitFor(() => expect(hasPlot()).toBe(true));
+    await expect(figure.getAllByRole("listitem")).toHaveLength(54);
+    const quiet = figure.getByRole("list", { name: "Im Rahmen des Zufalls" });
+    await waitFor(() =>
+      expect(
+        slot(room, "outlier-plot-list").checkVisibility() && quiet.offsetHeight,
+      ).toBeGreaterThan(300),
+    );
+    const [last] = within(quiet).getAllByRole("listitem").slice(-1);
+    // Nothing of it is cut off by a panel that measured its height while it was not there.
+    await waitFor(() => {
+      const panel = quiet.closest<HTMLElement>('[data-slot="outliers-rest"]')!;
+      return expect(panel.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+        last!.getBoundingClientRect().bottom - 1,
+      );
+    });
+    await userEvent.click(figure.getByRole("button", { name: "Weniger anzeigen" }));
+    room.style.width = "447px";
+    await waitFor(() => expect(hasPlot()).toBe(false));
+    await waitFor(() => expect(figure.getAllByRole("listitem")).toHaveLength(7));
+  },
+};
+
+/**
  * What the page calls unusual is so in both forms, also right on the edge of its range: a disc in the
  * plot, and in the list a bar of which something is seen past the ground.
  */
