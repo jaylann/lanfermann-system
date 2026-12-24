@@ -17,9 +17,9 @@ export type RiverStep = {
   /** What it counts; `null` where nobody knows, `false` where it counts nobody. */
   value: RiverValue;
   /** Its width apart from its count, as a share of what is usual. */
-  width?: number;
+  width?: number | undefined;
   /** How deep its water is, where that is not worked out from its place. */
-  deep?: number;
+  deep?: number | undefined;
 };
 
 export type RiverValue = number | null | false;
@@ -159,14 +159,15 @@ function mergeLines(keys: readonly (readonly string[])[]): string[] {
 }
 
 /** What a step counts on the scale: nothing where its width is no count. */
-const countOf = (step: RiverStep) =>
+export const countOf = (step: Pick<RiverStep, "value" | "width">) =>
   courseOf(step) === "count" && typeof step.value === "number" ? amountOf(step.value) : 0;
 
 /** The depth a step says itself, if that is a number. */
-const deepOf = ({ deep }: RiverStep) =>
+export const deepOf = ({ deep }: Pick<RiverStep, "deep">) =>
   deep === undefined || Number.isNaN(deep) ? undefined : Math.min(1, Math.max(0, deep));
 
-const isWater = (course: RiverCourse | undefined) => course === "count" || course === "share";
+export const isWater = (course: RiverCourse | undefined) =>
+  course === "count" || course === "share";
 
 /** The first steps of a flow that are out of proportion, by those whose width is a count. */
 function openOf(steps: readonly RiverStep[]): ReadonlySet<number> {

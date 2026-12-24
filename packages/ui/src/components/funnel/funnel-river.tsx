@@ -1,30 +1,32 @@
 "use client";
 
 import { ArrowDown02Icon } from "@hugeicons/core-free-icons";
-import {
-  type CSSProperties,
-  type FocusEvent,
-  type PointerEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, type ReactNode, useId } from "react";
 
 import { Icon } from "@/components/icon/icon";
-import { linkVariants } from "@/components/link/link-variants";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { drawn } from "@/internal/drawn";
-import { renderAs } from "@/internal/render-as";
 import { cn } from "@/lib/cn";
 import { numberFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
+import type { FunnelRiverAcrossProps, FunnelRiverLoss } from "./across/across-types";
+import { RiverAcross } from "./across/river-across";
 import { flowShares, rateText } from "./flow";
 import type { FunnelDoor, FunnelDoorsProps, FunnelDoorsWords } from "./funnel-doors";
-import { type FunnelMark, type FunnelStep, markTones, stepKey } from "./funnel-steps";
+import { type FunnelMark, type FunnelStep, stepKey } from "./funnel-steps";
 import { courseOf, type RiverLine, riverLines, type RiverStream, unnamedPart } from "./river";
+import {
+  countType,
+  figureOf,
+  noShareOf,
+  pourOf,
+  rateWordsOf,
+  toneOf,
+  unknownType,
+  useLit,
+} from "./river-lit";
+import { RiverName } from "./river-name";
 import { stepId, Water } from "./river-water";
 
 /** A step of a `FunnelRiver`: a funnel's step, and one whose width is not its count. */
@@ -78,10 +80,24 @@ export type FunnelRiverStep = Omit<FunnelStep, "value"> & {
    * edge alone, as if nothing came.
    */
   deep?: number;
+  /**
+   * Who came as far as the step before and not to this one: each reason a stream of its own, which
+   * falls out of the river and lands on its number and its words. What they do not add up to falls as
+   * one more, „nicht weiter“ (`words.gone`), so the losses of a river always add up; a step that starts a new
+   * count (`rate: false`) has none of those. Read only with `direction="across"`.
+   */
+  left?: readonly FunnelRiverLoss[];
 };
 
 /** A door of a `FunnelRiver`: a `FunnelDoors`' door, its steps with all a river's can say. */
-export type FunnelRiverDoor = Omit<FunnelDoor, "data"> & { data: readonly FunnelRiverStep[] };
+export type FunnelRiverDoor = Omit<FunnelDoor, "data"> & {
+  data: readonly FunnelRiverStep[];
+  /**
+   * How many of those who came through this door reached the second step of the joined flow: said as
+   * a share beside its count („→ 18 %“), under that step's name. Read only with `direction="across"`.
+   */
+  kept?: number;
+};
 
 export type FunnelRiverWords = FunnelDoorsWords & {
   /** In the place of a count nobody knows: „nicht bekannt“. */
@@ -104,31 +120,58 @@ export type FunnelRiverWords = FunnelDoorsWords & {
    * of it (over which days the steps are held against the usual), rather than leaving it empty.
    */
   width?: string;
+  /** The names of the lists of a river that runs across, for assistive tech: „Eingänge“. */
+  doors?: string;
+  /** „Am Ende“, where `ends` has no name of its own. */
+  ends?: string;
+  /** Before those who left at a step: „Nach „Bestellt“ nicht weiter“. It is given the step's name. */
+  left?: (step: string) => string;
+  /** In the place of a reason, for those who left without one: „nicht weiter“. Empty for none. */
+  gone?: string;
+  /** After the share of a door or a step that went on, for assistive tech: „bis „Gepflanzt““. */
+  until?: (step: string) => string;
+  /** After a share where the river runs down on a narrow screen: „weiter“. */
+  goOn?: string;
 };
 
 export type FunnelRiverProps = Omit<
   FunnelDoorsProps,
   "doors" | "data" | "layout" | "tone" | "words"
-> & {
-  /** The doors, each a stream of its own. Left out, the river is the one flow of `data`. */
-  doors?: readonly FunnelRiverDoor[];
-  /**
-   * The flow the doors join, or the only one. Its first step counts all of them; what it counts
-   * beyond them widens the river, and `words.rest` names it.
-   */
-  data: readonly FunnelRiverStep[];
-  /**
-   * Keeps every count on the one scale, also a first step more than five times everything after it,
-   * which is otherwise as wide as there is room, with two waves across it. For a flow whose steps all
-   * count the same thing (devices in stock, checked, sold): how little is left of them all is what it
-   * says. The small ones may then be no more than threads.
-   */
-  oneScale?: boolean;
-  /** Its own words in place of the locale's. */
-  words?: FunnelRiverWords;
-  /** `accent` (the default) is Indigo; `neutral` is the text colour, for a flow among others. */
-  tone?: "neutral" | "accent";
-};
+> &
+  FunnelRiverAcrossProps & {
+    /**
+     * Which way it runs. Use `down` (the default) in a column of a page, beside other cards; `across`
+     * where the river has the page's width to itself, where it matters why people left (`left`), or
+     * what the last step falls into (`ends`).
+     *
+     * `across` it is one stream from left to right, the steps over it. Each door is one stream there,
+     * as wide as its last step; every count is on one scale (as with `oneScale`), `level` has nothing
+     * to head, and a `mark` is one on a step of `data`. Where its box is too narrow for that, it runs
+     * down by itself.
+     */
+    direction?: "down" | "across";
+    /** The doors, each a stream of its own. Left out, the river is the one flow of `data`. */
+    doors?: readonly FunnelRiverDoor[];
+    /**
+     * The flow the doors join, or the only one. Its first step counts all of them; what it counts
+     * beyond them widens the river, and `words.rest` names it.
+     */
+    data: readonly FunnelRiverStep[];
+    /**
+     * Keeps every count on the one scale, also a first step more than five times everything after it,
+     * which is otherwise as wide as there is room, with two waves across it. For a flow whose steps all
+     * count the same thing (devices in stock, checked, sold): how little is left of them all is what it
+     * says. The small ones may then be no more than threads.
+     */
+    oneScale?: boolean;
+    /** Its own words in place of the locale's. */
+    words?: FunnelRiverWords;
+    /**
+     * `accent` is Indigo; `neutral` is the text colour, for a flow among others. Running down it is
+     * `accent` when left out, across `neutral`: there `accent` also colours the water of a fault.
+     */
+    tone?: "neutral" | "accent";
+  };
 
 /** One flow of the figure: a door, or the flow the doors join. */
 type Flow = {
@@ -143,46 +186,6 @@ type Flow = {
 
 /** What is said about a step besides its figures; `mark` for the one to look at. */
 type Note = { key: string; about: string; words: ReactNode; mark?: FunnelMark };
-
-/** How a count is written, and the word in the place of one nobody knows (as in a `DatabaseView`). */
-const countType = "text-lg leading-7 font-medium text-fg tabular-nums";
-const unknownType = "py-1 text-base leading-5 text-fg-muted italic";
-
-/** The look of a mark. */
-const toneOf = (mark: FunnelMark) => markTones[mark.tone ?? "warning"];
-
-/** How long a step stays lit while the pointer crosses the ground to the next one (ms). */
-const GRACE = 140;
-/** How long the river pours in (ms), and how far into it the water reaches a share of its way. */
-const POUR = 1100;
-const pouredTo = (share: number) => Math.round(POUR * (1 - Math.sqrt(1 - share)));
-
-/** The step the pointer or the keyboard's focus is on, in the figures or in the water. */
-function useLit() {
-  const [lit, setLit] = useState<string | null>(null);
-  const letGo = useRef(0);
-  useEffect(() => () => window.clearTimeout(letGo.current), []);
-  const point = (target: EventTarget | null) => {
-    const step =
-      target instanceof Element
-        ? (target.closest("[data-step]")?.getAttribute("data-step") ?? null)
-        : null;
-    window.clearTimeout(letGo.current);
-    if (step !== null) setLit(step);
-    else letGo.current = window.setTimeout(() => setLit(null), GRACE);
-  };
-  return {
-    lit,
-    pointing: {
-      onPointerOver: (event: PointerEvent) => {
-        if (event.pointerType === "mouse") point(event.target);
-      },
-      onPointerLeave: () => point(null),
-      onFocus: (event: FocusEvent) => point(event.target),
-      onBlur: () => point(null),
-    },
-  };
-}
 
 const JOINED = "joined";
 
@@ -208,10 +211,30 @@ const JOINED = "joined";
  * known (`value: null`): see `FunnelRiverStep`. Leave such a step out of the flow only where it says
  * nothing: a source that is away is no 0.
  *
+ * With `direction="across"` it runs from left to right, the steps over it. Who leaves falls out of it
+ * and lands on their number and the reason (a step's `left`), and the last step may fall into parts
+ * (`ends`). Those who still wait, and what nobody can judge, have a dashed edge and no water.
+ *
  * Pointing at a step, in the figures or in the water, lights it. Name the river with an
  * `aria-label`: it is a group of ordered lists, a door's each and the joined flow's.
  */
 export function FunnelRiver({
+  direction = "down",
+  ends,
+  height,
+  selected,
+  defaultSelected,
+  onSelectedChange,
+  ...props
+}: FunnelRiverProps) {
+  return direction === "across" ? (
+    <RiverAcross {...{ ends, height, selected, defaultSelected, onSelectedChange }} {...props} />
+  ) : (
+    <RiverDown {...props} />
+  );
+}
+
+function RiverDown({
   doors = [],
   data,
   format,
@@ -226,7 +249,7 @@ export function FunnelRiver({
   words,
   className,
   ...props
-}: FunnelRiverProps) {
+}: Omit<FunnelRiverProps, "direction" | keyof FunnelRiverAcrossProps>) {
   const id = useId();
   const { messages, tag } = useLocale();
   const { lit, pointing } = useLit();
@@ -400,34 +423,24 @@ export function FunnelRiver({
             const marked = flow.mark?.step === stepKey(step) ? flow.mark : undefined;
             const tones = marked && toneOf(marked);
             const ident = stepId(joined ? JOINED : side, index);
-            /** Whether nobody knows what stands here: the count, or a figure in its place. */
-            const isUnknown =
-              step.value === null || (step.value === false && step.unknown === true);
             const ownFigure = drawn(step.figure);
-            const figure = ownFigure
-              ? step.figure
-              : isUnknown && (words?.unknown ?? charts.countUnknown);
+            /** Whether nobody knows what stands here: the count, or a figure in its place. */
+            const { isUnknown, figure } = figureOf(
+              step,
+              ownFigure,
+              words?.unknown ?? charts.countUnknown,
+            );
             const course = courseOf(step);
             /** What a width that is no count is a share of: „23 % des Üblichen“. */
             const usual = step.usual ?? words?.usual ?? charts.usual;
             const previous = flow.steps[index - 1];
-            /** It counts nobody, or comes after such a step: no share leads into it. */
-            const startsAnew = step.value === false || previous?.value === false;
             const isBetween =
               course === "share" && previous !== undefined && courseOf(previous) === "share";
-            // The words say which step a rate is of where a reader would take another one for it:
-            // under a figure it is no share of, or where the first one listed counts nobody.
-            const isApart =
-              share !== null &&
-              (typeof previous?.value !== "number" ||
-                (rate === "first" &&
-                  flow.steps.slice(0, of ?? 0).some(({ value }) => value === false)));
-            const rateWords =
-              isApart && of !== null && (rate === "previous" || of > 0)
-                ? (words?.rateOf ?? charts.rateOf)(flow.steps[of]!.name)
-                : (rateLabels?.[rate] ??
-                  (rate === "first" ? charts.rateFirst : charts.ratePrevious));
-            const linked = step.href !== undefined || step.render !== undefined;
+            const { isApart, rateWords } = rateWordsOf(flow.steps, index, { share, of }, rate, {
+              words,
+              rateLabels,
+              charts,
+            });
             const isJoint = joined && heads && index === 0;
             const about = heads && !joined ? `${step.name} (${flow.name})` : step.name;
 
@@ -450,16 +463,7 @@ export function FunnelRiver({
             if (drawn(step.remark)) remarks.push({ key: "remark", about, words: step.remark });
             if (beside) notes.push(...remarks.map((n) => ({ ...n, key: `${ident} ${n.key}` })));
 
-            const name = linked
-              ? renderAs("a", step.render, {
-                  href: step.href,
-                  className: cn(
-                    linkVariants({ variant: "row" }),
-                    "overflow-visible whitespace-normal text-inherit hover:text-fg",
-                  ),
-                  children: step.name,
-                })
-              : step.name;
+            const name = <RiverName of={step} />;
             /** The joined flow's names stand on the other side of the river. */
             const across = beside && joined;
             return (
@@ -583,11 +587,7 @@ export function FunnelRiver({
                   )}
                   {/* That a count is not known says it of its share as well. */}
                   {index > 0 && share === null && step.value !== null && (
-                    <span className="sr-only">
-                      {step.rate === false || (step.rate === undefined && startsAnew)
-                        ? (words?.noRate ?? charts.rateNone)
-                        : (words?.unknownRate ?? charts.rateUnknown)}
-                    </span>
+                    <span className="sr-only">{noShareOf(flow.steps, index, words, charts)}</span>
                   )}
                   {remarks.map((note) => (
                     // A remark may hold a list: what stands around it takes blocks.
@@ -714,12 +714,7 @@ export function FunnelRiver({
               >
                 <div
                   data-slot="funnel-river-water"
-                  style={
-                    {
-                      "--pour-from": `${pouredTo(at / lines.length)}ms`,
-                      "--pour-for": `${pouredTo((at + 1) / lines.length) - pouredTo(at / lines.length)}ms`,
-                    } as CSSProperties
-                  }
+                  style={pourOf(at, lines.length) as CSSProperties}
                 >
                   <Water line={line} lit={lit} />
                 </div>

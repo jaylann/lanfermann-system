@@ -162,6 +162,19 @@ const german = {
     notJoined: (joined = "Gemeinsam") => `nicht in ${joined} gezählt`,
     /** Before the doors' parts of the joined flow's first step: „davon 390 Website“. */
     origin: "davon",
+    /** A `FunnelRiver` that runs across: its lists, for assistive tech, and what goes on. */
+    doors: "Eingänge",
+    ends: "Am Ende",
+    left: (step: string) => `Nach „${step}“ nicht weiter`,
+    asFarAs: (step: string) => `bis „${step}“`,
+    goOn: "weiter",
+    /** Those who left without a reason, and a door whose stream does not join. */
+    gone: "nicht weiter",
+    notCounted: "nicht mitgezählt",
+    /** `widthApart` and `widthsApart` for a stream that lies on its side, or may. */
+    streamApart: "Die Stärke des Stroms zeigt den Anteil am Üblichen, nicht die Anzahl.",
+    streamsApart:
+      "Steht ein Anteil am Üblichen dabei, zeigt die Stärke des Stroms ihn und nicht die Anzahl.",
     /** A Sankey: its keys, the heads of its table, its readout and what it says when pinned. */
     hintFlows: "Mit den Pfeiltasten dem Fluss folgen, mit der Eingabetaste festhalten.",
     from: "Von",
@@ -1249,6 +1262,16 @@ export const en: Messages = {
     joined: "Combined",
     notJoined: (joined = "Combined") => `not counted in ${joined}`,
     origin: "of which",
+    doors: "Entries",
+    ends: "In the end",
+    left: (step) => `Did not go on after “${step}”`,
+    asFarAs: (step) => `as far as “${step}”`,
+    goOn: "went on",
+    gone: "did not go on",
+    notCounted: "not counted in",
+    streamApart: "The thickness of the stream shows the share of the usual, not the count.",
+    streamsApart:
+      "Where a share of the usual is given, the thickness of the stream shows that share, not the count.",
     hintFlows: "Use the arrow keys to follow the flow, Enter to pin it.",
     from: "From",
     to: "To",
