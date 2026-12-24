@@ -1,21 +1,13 @@
 "use client";
 
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, memo, type PointerEvent, useMemo } from "react";
 
 import { TimeLabels } from "@/components/time-series-chart/time-labels";
-import { useTouchElsewhere } from "@/internal/chart/cell-reading";
 import {
   forcedBetween,
   forcedBox,
   forcedHairline,
+  forcedPicked,
   forcedRule,
   forcedStroke,
 } from "@/internal/chart/forced-colors";
@@ -23,14 +15,11 @@ import { pointerFade } from "@/internal/chart/group";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { arrival } from "@/internal/chart/mark-chip";
 import { layNotches, type Notch } from "@/internal/chart/mark-notches";
-import { SIZE } from "@/internal/chart/path";
 import { pct } from "@/internal/chart/row-axis";
 import { tickLabel, timeTicks } from "@/internal/chart/time";
-import { useSaid } from "@/internal/chart/use-details";
 import { useLeaving } from "@/internal/chart/use-leaving";
 import { usualPaint } from "@/internal/chart/usual";
 import { dotted } from "@/internal/chart/usual-marks";
-import { clickWithKeys } from "@/internal/link-click";
 import { textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 
@@ -41,7 +30,9 @@ import {
   Amount,
   amountWidth,
   Chip,
+  drawing,
   type ImpactProps,
+  lightOf,
   MovedList,
   Name,
   Sheet,
@@ -53,27 +44,11 @@ import {
   type View,
   WholeName,
 } from "./impact-parts";
-import { insetOf, layTiers, type StairPlaces, sumTop, wideHeight } from "./stairs-labels";
+import { eventAt, eventsOf, type Reading, useReading } from "./impact-reading";
+import { insetOf, layTiers, PLOT, type StairPlaces, sumTop, wideHeight } from "./stairs-labels";
 import { levelsOf, stairs, type Step } from "./stairs-shape";
 
 export type ImpactStairsProps = ImpactProps;
-
-/** What is read: an event that moved the figure, or the days of a notch. */
-type Reading = {
-  /** One of the mark that is read, and the events it stands for: the only one that moved it, or those of a notch. */
-  key: string;
-  event?: number;
-  keys: readonly number[];
-  by: "mouse" | "touch" | "keys";
-  /** Which events stood at those keys: in a list that grew at its front there are others now. */
-  of: string;
-};
-
-const eventsAt = ({ impact }: View, keys: readonly number[]) =>
-  [...impact.moved, ...impact.others]
-    .filter(({ key }) => keys.includes(key))
-    .map(({ time, own }) => `${time} ${own.label}`)
-    .join("|");
 
 const percentOf = (share: number) => Math.round(share * 1e5) / 1e3;
 /** Where a line 1px wide begins that stands on a place of the plot: on a pixel of the screen. */
@@ -85,32 +60,21 @@ const pixel = (x: number, off = 0.5) => `round(${percentOf(x)}cqw - ${off}px, va
  * how many moved nothing, which is mostly the longer list. They have a notch each on the line of the
  * usual, and open under it.
  *
- * Use it for a year or a quarter of what was done against one figure. For the figure day by day there
- * is a `TimeSeriesChart` with `markers`.
+ * Use it for a year or a quarter of what was done against one figure. For the same events held against
+ * each other from one start, and against chance, there is the `ImpactFan`; for the figure day by day a
+ * `TimeSeriesChart` with `markers`.
  *
  * It judges nothing: `result` says which event moved the figure, by the rule the page has for that
  * everywhere. What an event brought it works out itself, so steps, amounts and their sum agree.
  */
 export function ImpactStairs({
-  data,
-  events,
   label,
-  interval,
-  format,
-  better,
-  colors,
   summary,
-  onEventClick,
-  masked,
   drawIn = true,
-  locale,
-  timeZone,
   className,
   ...props
 }: ImpactStairsProps) {
-  const view = useImpact({
-    ...{ data, events, interval, format, better, colors, onEventClick, masked, locale, timeZone },
-  });
+  const { view, active, figure } = useImpact(props);
   const { impact, words, language } = view;
   const { moved, others, sums, total, frame, clock } = impact;
   const flat = moved.length === 0;
@@ -160,14 +124,23 @@ export function ImpactStairs({
     [frame, clock, language],
   );
 
-  const { read, onRead, readingOf, said, plot } = useReading(view);
-  const lit = read?.event;
-  const paint = (event: PlacedEvent) => usualPaint(directionOf(event.amount), better, colors);
+  const within = others.some(({ key }) => key === active) ? active : null;
   const rest = useMemo(
-    () => <Others view={view} events={others} alone={flat} className="mt-4" />,
-    [view, others, flat],
+    () => <Others view={view} active={within} alone={flat} className="mt-4" />,
+    [view, within, flat],
   );
 
+  const { read, onRead, said, plot } = useReading(view, {
+    order: moved,
+    keys: "across",
+    markAt: marksAt,
+  });
+  const [first] = read ? eventsOf(view, read) : [];
+  const light = lightOf(first?.key, active);
+  // One that moved it: the other steps go back. A notch is read beside all of them.
+  const lit = first?.result === "moved" ? first.key : undefined;
+  const paint = (event: PlacedEvent) =>
+    usualPaint(directionOf(event.amount), view.better, view.colors);
   return (
     <figure
       data-slot="impact-stairs"
@@ -176,15 +149,15 @@ export function ImpactStairs({
         "@container/impact min-w-0 [--ink:var(--lf-text)] [--mark:var(--lf-text)]",
         className,
       )}
-      {...props}
+      {...figure}
     >
       <Summary view={view} summary={summary} className="mb-6" />
       <div
         className={cn(
           "grid",
-          !flat && "@min-[792px]/impact:grid-cols-[minmax(0,1fr)_10.75rem]",
+          !flat && "impact-wide:grid-cols-[minmax(0,1fr)_10.75rem]",
           // Or a chip at the very end would reach out over it, and a phone's page with it.
-          insetOf(items) > 0 && "pr-3 @min-[792px]/impact:pr-0",
+          insetOf(items) > 0 && "pr-3 impact-wide:pr-0",
         )}
       >
         <div
@@ -197,14 +170,14 @@ export function ImpactStairs({
           className="@container relative min-w-0 touch-pan-y rounded-xs select-none focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-accent"
         >
           <div
-            className={cn("relative", flat ? "h-0" : "h-47.5 @min-[792px]/impact:h-(--wide)")}
+            className={cn("relative", flat ? "h-0" : "h-47.5 impact-wide:h-(--wide)")}
             style={{ "--wide": `${wide}px` } as CSSProperties}
           >
             <div className={cn("absolute inset-0", drawIn && "chart-draw")}>
               <svg {...drawing}>
                 {marks.map(({ event, step }) => (
                   <path
-                    key={event.key}
+                    key={event.id}
                     d={step.body}
                     data-event={event.key}
                     className={forcedBetween.text}
@@ -227,7 +200,7 @@ export function ImpactStairs({
                 />
                 {marks.map(({ event, step }) => (
                   <path
-                    key={event.key}
+                    key={event.id}
                     d={step.line}
                     {...line}
                     strokeWidth={2}
@@ -249,7 +222,7 @@ export function ImpactStairs({
             </div>
             {marks.map(({ event, step, arrive, props: places }) => (
               <div
-                key={event.key}
+                key={event.id}
                 aria-hidden
                 {...places}
                 className={cn("impact-mark", arrive && "chart-mark-fade")}
@@ -267,9 +240,9 @@ export function ImpactStairs({
               </div>
             ))}
             {!flat && (
-              <ol className="hidden @min-[792px]/impact:contents">
+              <ol className="hidden impact-wide:contents">
                 {marks.map(({ event, step, arrive, props: places }) => (
-                  <li key={event.key} data-event={event.key} {...places} className="impact-mark">
+                  <li key={event.id} data-event={event.key} {...places} className="impact-mark">
                     <span
                       data-slot="impact-words"
                       className={cn(
@@ -278,7 +251,12 @@ export function ImpactStairs({
                       )}
                       style={{ left: pixel(step.x, 0), ...arrive }}
                     >
-                      <Name view={view} event={event} short tabIndex={-1} />
+                      <Name
+                        {...{ view, event }}
+                        as={view.shortOf(event)}
+                        tabIndex={-1}
+                        current={active === event.key}
+                      />
                       <span className="flex gap-2">
                         <span>
                           <SoFar view={view} event={event} />
@@ -292,13 +270,13 @@ export function ImpactStairs({
               </ol>
             )}
             {marks.map(({ event, step, arrive, props: places }) => (
-              <div key={event.key} data-event={event.key} {...places} className="impact-mark">
+              <div key={event.id} data-event={event.key} {...places} className="impact-mark">
                 <span
                   className="absolute top-(--y) [display:var(--chip,flex)] -translate-x-1/2 -translate-y-1/2"
                   style={{ left: pixel(step.x, 0) }}
                 >
                   <span className={cn("flex", arrive && "chart-mark-drop")} style={arrive}>
-                    <Chip view={view} event={event} lit={lit === event.key} />
+                    <Chip view={view} event={event} {...light(event.key)} />
                   </span>
                 </span>
               </div>
@@ -317,7 +295,11 @@ export function ImpactStairs({
                   {own.map((notch) => (
                     <NotchMark
                       key={notch.days.join(" ")}
-                      {...{ notch, hangs, lit: read?.key === keyOf(notch) }}
+                      {...{ notch, hangs }}
+                      lit={lit === undefined && first?.on != null && notch.days.includes(first.on)}
+                      current={others.some(
+                        ({ key, on }) => key === active && on !== null && notch.days.includes(on),
+                      )}
                     />
                   ))}
                 </div>
@@ -336,13 +318,14 @@ export function ImpactStairs({
         {!flat && (
           <div
             data-slot="impact-side"
-            className="relative hidden @min-[792px]/impact:block"
+            className="relative hidden impact-wide:block"
             style={{ height: wide }}
           >
             {moved.length > 1 && (
               <Total
                 view={view}
                 value={total}
+                room={PLOT.side - 16}
                 className="absolute left-4"
                 style={{ top: sumTop(steps.at(-1)!.foot * wide, level * wide) }}
               />
@@ -371,10 +354,9 @@ export function ImpactStairs({
         <MovedList
           view={view}
           events={moved}
-          read={lit}
-          onRead={(key) => onRead(key === null ? null : readingOf(key, "mouse"))}
+          {...{ light, onRead }}
           total={total}
-          className="mt-5 @min-[792px]/impact:hidden"
+          className="mt-5 impact-wide:hidden"
         />
       )}
       {rest}
@@ -384,13 +366,6 @@ export function ImpactStairs({
     </figure>
   );
 }
-
-const drawing = {
-  "aria-hidden": true,
-  viewBox: `0 0 ${SIZE} ${SIZE}`,
-  preserveAspectRatio: "none",
-  className: "absolute inset-0 size-full overflow-visible",
-} as const;
 
 // A step leaves its tread level and meets the next one so: their ends are cut and never lie on another,
 // which would show as a dot where one of them is paler.
@@ -431,24 +406,38 @@ function markProps({ ys, lost, named, before }: StairPlaces) {
   };
 }
 
-const keyOf = ({ days }: Pick<Notch, "days">) => `n${days.join(" ")}`;
-
-/** Something happened that day, and nothing came of it. It stands on the line, or hangs from it. */
-function NotchMark({ notch, hangs, lit }: { notch: Notch; hangs: boolean; lit: boolean }) {
+/**
+ * Something happened that day, and nothing came of it. It stands on the line, or hangs from it. Kept
+ * while another is read: they are drawn for every width.
+ */
+const NotchMark = memo(function NotchMark({
+  notch,
+  hangs,
+  lit,
+  current,
+}: {
+  notch: Notch;
+  hangs: boolean;
+  lit: boolean;
+  /** Lit from outside, in Indigo: a thin one would only differ by its hue. */
+  current: boolean;
+}) {
   return (
     <span
       data-slot="impact-notch"
       data-notch={notch.days.join(" ")}
       className={cn(
-        "absolute h-2 w-px transition-[scale,background-color] spring-settle",
-        forcedBox.text,
-        hangs ? "bottom-1.5 origin-bottom" : "top-1 origin-top",
-        lit ? "bg-fg spring-snap motion-safe:scale-y-150" : "bg-fg-muted",
+        "absolute transition-[scale,background-color] spring-settle",
+        current ? "h-3.5 w-0.5 bg-accent" : "h-2 w-px bg-fg-muted",
+        current ? forcedPicked.box : forcedBox.text,
+        hangs ? "origin-bottom" : "origin-top",
+        hangs ? (current ? "bottom-0" : "bottom-1.5") : current ? "top-0" : "top-1",
+        lit && !current && "bg-fg spring-snap motion-safe:scale-y-150",
       )}
-      style={{ left: pixel(notch.x, 0.5 - notch.shift) }}
+      style={{ left: pixel(notch.x, (current ? 1 : 0.5) - notch.shift) }}
     />
   );
-}
+});
 
 /** What is read, on Ink: over its step, or under the notch on the line. */
 function Sheets({
@@ -466,12 +455,10 @@ function Sheets({
 }) {
   const gone = useLeaving(read);
   return [gone, read].map((shown) => {
-    if (!shown || shown.of !== eventsAt(view, shown.keys)) return null;
-    const mark = marks.find(({ event }) => event.key === shown.event);
+    if (!shown) return null;
     // The days may have moved on since it was read: what is outside them now has no place.
-    const own = mark
-      ? [mark.event]
-      : view.impact.others.filter(({ key, on }) => shown.keys.includes(key) && on !== null);
+    const own = eventsOf(view, shown).filter(({ on, result }) => result === "moved" || on !== null);
+    const mark = marks.find(({ event }) => event === own[0]);
     const [first, last] = [own[0], own.at(-1)];
     if (!first || !last) return null;
     const x = mark?.step.x ?? view.impact.frame.xs[first.on!]!;
@@ -521,109 +508,28 @@ function Sheets({
 /** How near a mark has to be to be read, in px: less than the next chip, more than its own line. */
 const REACH = 16;
 
-/** What the pointer, a finger or the keys are on. */
-function useReading(view: View) {
-  const { impact, masked } = view;
-  const { moved, others } = impact;
-  const box = useRef<HTMLDivElement>(null);
-  const [held, setRead] = useState<Reading | null>(null);
-  const read = held && held.of === eventsAt(view, held.keys) ? held : null;
-  const [said, say] = useSaid(masked);
-  /** What a finger had read before it came down: only the second press on a chip follows its link. */
-  const before = useRef<string>(undefined);
-
-  const onRead = (next: Reading | null) => {
-    if (next?.key !== read?.key || next?.by !== read?.by) setRead(next);
-  };
-  const readingOf = (event: number, by: Reading["by"]): Reading => ({
-    ...{ key: `e${event}`, event, keys: [event], by },
-    of: eventsAt(view, [event]),
-  });
-
-  /** What lies under the pointer: a chip, its words, a step, else the nearest notch. */
-  const at = (event: PointerEvent<HTMLDivElement>): Reading | null => {
-    const by = event.pointerType === "mouse" ? "mouse" : "touch";
-    const own = (event.target as Element).closest<HTMLElement>("[data-event]");
-    // Its chip or its words, which nothing else lies on.
-    const reads = own && readingOf(Number(own.dataset.event), by);
-    if (reads && !(own instanceof SVGElement)) return reads;
-    let best: { far: number; days: string } | undefined;
-    // They are drawn for every width, and one of them is shown.
-    const layer = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-tiers]")].find(
-      (tiers) => tiers.checkVisibility({ visibilityProperty: true }),
-    );
-    for (const notch of layer?.querySelectorAll<HTMLElement>("[data-notch]") ?? []) {
-      const { left, top, bottom } = notch.getBoundingClientRect();
-      const far = Math.abs(event.clientX - left);
-      const off = Math.max(top - event.clientY, event.clientY - bottom);
-      if (far > REACH / 2 || off > REACH || (best && best.far <= far)) continue;
-      best = { far, days: notch.dataset.notch! };
-    }
-    // A step's shape reaches down to the line its neighbours' notches hang from: they come first.
-    if (!best) return reads ?? null;
-    const days = best.days.split(" ").map(Number);
-    const keys = others.filter(({ on }) => on !== null && days.includes(on)).map(({ key }) => key);
-    return { key: keyOf({ days }), keys, by, of: eventsAt(view, keys) };
-  };
-
-  // What a finger reads stays until it presses somewhere else.
-  useTouchElsewhere(box, read?.by === "touch", () => setRead(null));
-
-  const plot = {
-    ref: box,
-    onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === "mouse") return;
-      before.current = read?.key;
-      onRead(at(event));
-    },
-    onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === "mouse") onRead(at(event));
-    },
-    onPointerLeave: (event: PointerEvent<HTMLDivElement>) => {
-      if (event.pointerType === "mouse") onRead(null);
-    },
-    onClickCapture: (event: MouseEvent<HTMLDivElement>) => {
-      if (read?.by !== "touch" || before.current === read.key) return;
-      before.current = read.key;
-      event.preventDefault();
-      event.stopPropagation();
-    },
-    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.target !== event.currentTarget || moved.length === 0) return;
-      const last = moved.length - 1;
-      const now = moved.findIndex(({ key }) => read?.event === key);
-      const stops: Record<string, number | undefined> = {
-        ArrowRight: now === -1 ? 0 : Math.min(last, now + 1),
-        ArrowLeft: now === -1 ? last : Math.max(0, now - 1),
-        Home: 0,
-        End: last,
-      };
-      const to = stops[event.key];
-      if (to !== undefined) {
-        event.preventDefault();
-        const next = moved[to]!;
-        onRead(readingOf(next.key, "keys"));
-        say(sentenceOf(view, next));
-      } else if (event.key === "Escape" && read) {
-        event.preventDefault();
-        onRead(null);
-      } else if (event.key === "Enter" && now !== -1) {
-        const link = event.currentTarget.querySelector<HTMLAnchorElement>(
-          `[data-event="${moved[now]!.key}"] a[href]`,
-        );
-        if (!link) return;
-        event.preventDefault();
-        clickWithKeys(link, event);
-      }
-    },
-    onBlur: () => {
-      if (read?.by === "keys") onRead(null);
-    },
-  };
-  return { read, onRead, readingOf, said, plot };
-}
-
-/** An event as the keys say it: what it was, when, and what it brought. */
-function sentenceOf(view: View, event: PlacedEvent): string {
-  return `${view.nameOf(event)}, ${view.daysOf(event)}: ${view.openOf(event)}${view.said(event.amount)}`;
+/** What lies under the pointer: a chip, its words, a step, else the nearest notch. */
+function marksAt(
+  event: PointerEvent<HTMLElement>,
+  { impact: { others } }: View,
+): readonly number[] {
+  const own = eventAt(event);
+  // A chip or its words, which nothing else lies on.
+  if (own.length > 0 && !(event.target as Element).matches("path[data-event]")) return own;
+  let best: { far: number; days: string } | undefined;
+  // They are drawn for every width, and one of them is shown.
+  const layer = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-tiers]")].find(
+    (tiers) => tiers.checkVisibility({ visibilityProperty: true }),
+  );
+  for (const notch of layer?.querySelectorAll<HTMLElement>("[data-notch]") ?? []) {
+    const { left, top, bottom } = notch.getBoundingClientRect();
+    const far = Math.abs(event.clientX - left);
+    const off = Math.max(top - event.clientY, event.clientY - bottom);
+    if (far > REACH / 2 || off > REACH || (best && best.far <= far)) continue;
+    best = { far, days: notch.dataset.notch! };
+  }
+  // A step's shape reaches down to the line its neighbours' notches hang from: they come first.
+  if (!best) return own;
+  const days = best.days.split(" ").map(Number);
+  return others.filter(({ on }) => on !== null && days.includes(on)).map(({ key }) => key);
 }

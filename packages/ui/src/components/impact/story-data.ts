@@ -46,7 +46,7 @@ type Thing = {
 type Day = { at: string; value: number; usual: number };
 type Things = { days: readonly Day[]; things: readonly Thing[] };
 
-/** A year as an `ImpactStairs` takes it. */
+/** A year as an `ImpactStairs` and an `ImpactFan` take it. */
 export type Year = { data: readonly ImpactDay[]; events: readonly ImpactEvent[] };
 
 const START = Date.UTC(2026, 0, 1);

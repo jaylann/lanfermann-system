@@ -1,4 +1,14 @@
 /*
+ * Where the figure is wide enough for words beside its marks: under it they are a list. `NAMED` in
+ * `stairs-labels.ts` is the tier it begins with.
+ */
+@custom-variant impact-wide {
+  @container impact (width >= 792px) {
+    @slot;
+  }
+}
+
+/*
  * What moved a figure, as a stair (`ImpactStairs`). Nobody measures it: the places of its chips and of
  * their words are worked out for a few widths of the whole figure (`STAIR_TIERS` in
  * `src/components/impact/stairs-labels.ts`; a test compares the two), and each mark takes the one of

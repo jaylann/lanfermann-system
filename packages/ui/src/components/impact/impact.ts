@@ -1,6 +1,6 @@
 /**
  * What moved a figure, and what did not: the days of a figure against their usual level, and what
- * happened on them, read once for every drawing of it (`ImpactStairs`).
+ * happened on them, read once for every drawing of it (`ImpactStairs`, `ImpactFan`).
  *
  * What an event brought is worked out from the days themselves, their values less what is usual, and
  * a day belongs to one event only. So the steps of a stair, the figures beside them and their sum are
@@ -41,11 +41,17 @@ export type ImpactResult = "moved" | "chance" | "shared" | "measuring" | "unknow
 
 /** Something that was done or happened, and what came of it. */
 export type ImpactEvent = {
+  /**
+   * What the page calls it, one of its own: what `active` names. Without one it is called by its place
+   * in the list, `"0"` for the first.
+   */
+  key?: string;
   /** The day it happened. */
   at: TimeValue;
   /**
    * The first and the last day its effect is counted over, both included; each is its own day where
-   * it is left out. What these days brought beyond their usual is what it brought.
+   * it is left out. What these days brought beyond their usual is what it brought, but for those that
+   * belong to another one that moved the figure: a day counts for one event only.
    */
   from?: TimeValue;
   to?: TimeValue;
@@ -73,6 +79,8 @@ export type ImpactEvent = {
 export type PlacedEvent = {
   /** Its place in the caller's list. */
   key: number;
+  /** What stays the same while others join the list before it: its own `key`, else what it was and when. */
+  id: string;
   own: ImpactEvent;
   /** What came of it, as it can be drawn: a `moved` one without a day of its own is `shared`. */
   result: ImpactResult;
@@ -136,20 +144,31 @@ export function readImpact(
     const { value, usual } = data[index]!;
     return known(value) && known(usual) ? value - usual : null;
   });
+  const met = new Map<string, number>();
   const placed = events.flatMap((own, key): PlacedEvent[] => {
     const time = clock.read(own.at);
     if (!Number.isFinite(time)) return [];
+    const called = own.key ?? `${time} ${own.label ?? ""}`;
+    const before = met.get(called) ?? 0;
+    met.set(called, before + 1);
+    const id = before === 0 ? called : `${called} ${before}`;
     const begin = clock.read(own.from ?? own.at);
     const end = own.to === undefined ? Math.max(begin, time) : clock.read(own.to);
     const days = pointsIn(frame, Math.min(begin, end), Math.max(begin, end));
     const [from, to] = days ?? [0, -1];
-    return [{ ...added(from, to), key, own, time, on: pointAt(frame, time), result: own.result }];
+    const on = pointAt(frame, time);
+    return [{ ...added(from, to), key, id, own, time, on, result: own.result }];
   });
 
-  /** The sums over a run of days. */
-  function added(from: number, to: number): Pick<PlacedEvent, "from" | "to" | "sums" | "amount"> {
+  /** The sums over a run of days; those that are `taken` bring nothing. */
+  function added(
+    from: number,
+    to: number,
+    taken?: ReadonlySet<number>,
+  ): Pick<PlacedEvent, "from" | "to" | "sums" | "amount"> {
     const sums = [0];
-    for (let day = from; day <= to; day++) sums.push(sums.at(-1)! + (beyond[day] ?? 0));
+    for (let day = from; day <= to; day++)
+      sums.push(sums.at(-1)! + (taken?.has(day) ? 0 : (beyond[day] ?? 0)));
     return { from, to, sums, amount: sums.at(-1)! };
   }
 
@@ -181,7 +200,10 @@ export function readImpact(
   const told = moved.filter(({ own }) => own.label !== undefined).length;
   return {
     ...{ clock, frame, moved, sums, total, told },
-    others: noted.toSorted((a, b) => a.time - b.time || a.key - b.key),
+    // What a day of theirs brought that belongs to another is not their doing.
+    others: noted
+      .map((event) => ({ ...event, ...added(event.from, event.to, own) }))
+      .toSorted((a, b) => a.time - b.time || a.key - b.key),
     events: told + noted.length,
     unnoted: moved.length - told,
   };
