@@ -200,7 +200,7 @@ export function EntryFace({
               !warns && narrow?.head,
             )}
           >
-            <span className={cn("flex shrink-0 empty:hidden", !warns && narrow?.first)}>
+            <span className={cn("flex shrink-0", !warns && narrow?.first)}>
               <EntryMark item={item} option={option} />
             </span>
             <span

@@ -115,10 +115,10 @@ export type DatabaseViewCalendarProps = {
    */
   keeps?: (item: DatabaseItem) => boolean;
   /**
-   * For a phone's month only: whether a record's mark warns (`renderMark`), as that of a slot
-   * that nobody confirmed. The month keeps it in sight on a full day, in its place by its time.
-   * Such a day shows two marks and „+n“, picked by the entries' options, which do not tell this
-   * record from the others of its option.
+   * Whether a record's mark warns (`renderMark`), as that of a slot that nobody confirmed. A
+   * phone's month keeps it in sight on a full day, in its place by its time. Such a day shows two
+   * marks and „+n“, picked by the entries' options, which do not tell this record from the others
+   * of its option.
    *
    * One that warns stands beside one that `keeps` names, or else beside a red one; a second one
    * that warns is chosen as any other is. Where „+n“ has two digits a single mark is left: the
