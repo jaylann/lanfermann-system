@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { Masked } from "@/components/masked/masked";
 import { SkeletonGroup } from "@/components/skeleton/skeleton";
 import { LocaleProvider } from "@/locale/locale";
 
@@ -187,6 +188,7 @@ describe("words in a figure's place", () => {
     expect(isWords("Noch nichts gezählt")).toBe(true);
     expect(isWords(["Noch ", <b key="b">nichts</b>, " gezählt"])).toBe(true);
     expect(isWords(<>keine Messwerte</>)).toBe(true);
+    expect(isWords(<Masked>Elektro Wagner</Masked>)).toBe(true);
   });
 
   it("are no figure, no sign and nothing that cannot be read", () => {

@@ -1,13 +1,13 @@
 /*
  * The figures of a `StatGroup`: how many stand side by side, and how far in from the edge.
  *
- * A row goes by the group's own width, not by the window's. The group is no size container for it
- * (it has to keep taking its figures' width beside something else), but for a compact one with a
- * `max`, which is new and as wide as its place. `auto-fit` alone puts as
- * many into a row as fit and leaves what is over in the last one, so eight figures stand six and
- * two. Here a row takes no more than an even division needs. The rows are as many as `auto-fit`
- * would make, so the group never grows taller for it: eight where six would fit stand four and
- * four, five where four would fit stand three and two.
+ * A row goes by the group's own width, not by the window's. The group is no size container for it,
+ * as it has to keep taking its figures' width beside something else; only a compact one with a
+ * `max` is, and as wide as its place. `auto-fit` alone puts as many into a row as fit and leaves
+ * what is over in the last one, so eight figures stand six and two. Here a row takes no more than
+ * an even division needs. The rows are as many as `auto-fit` would make, so the group never grows
+ * taller for it: eight where six would fit stand four and four, five where four would fit stand
+ * three and two.
  *
  * It is all said through the least width of a column, the one thing `auto-fit` goes by. A column a
  * little wider than 1/(n + 1) of the row lets no more than n stand in it. So the least width is
@@ -141,9 +141,17 @@
       }
     }
 
-    /* On a phone two stand side by side, however narrow; one alone has the row for itself. */
+    /* On a phone two stand side by side, however narrow, and one alone has the row for itself. The
+       number is said outright: in a box that sizes to its content, `auto-fit` asks for the width
+       of one figure, and the two would be squeezed into it. */
     @media (width < 40rem) {
-      --stat-least: calc((100% + var(--stat-gap)) / 3 - var(--stat-gap) + 0.1px);
+      :not([data-variant="compact"]) > & {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      :not([data-variant="compact"]) > &:has(> :only-child),
+      :not([data-variant="compact"])[data-max="1"] > & {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
 
     /* A pane's small tiles: never fewer than two, unless `max` is one. */

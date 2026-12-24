@@ -399,3 +399,38 @@ export const ReadAsAList: Story = {
     ]);
   },
 };
+
+/**
+ * As a test: on a phone two stand abreast, one alone and the last of an odd number take the row,
+ * and in a box that sizes to its content the group asks for the width of two figures.
+ */
+export const TwoAbreastOnAPhone: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => (
+    <div className="flex flex-col items-start gap-4">
+      {[1, 2, 5].map((count) => (
+        <Figures key={count} count={count} className="w-full" data-testid={`of-${count}`} />
+      ))}
+      <Figures count={2} data-testid="boxed" />
+      <Figures count={2} max={1} className="w-full" data-testid="single" />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const rows = (name: string) => rowsOf(canvas.getByTestId(name)).map((row) => row.length);
+    const width = (name: string) => canvas.getByTestId(name).getBoundingClientRect().width;
+    await expect(window.innerWidth).toBeLessThan(640);
+    await expect(rows("of-1")).toEqual([1]);
+    await expect(rows("of-2")).toEqual([2]);
+    await expect(rows("of-5")).toEqual([2, 2, 1]);
+    await expect(rows("single")).toEqual([1, 1]);
+    for (const name of ["of-1", "of-5"]) {
+      const last = canvas.getByTestId(name).querySelector('[data-slot="stat"]:last-child')!;
+      // It starts under the group's edge, where its own hairline is cut off.
+      await expect(last.getBoundingClientRect().width).toBeCloseTo(width(name) + 1, 0);
+    }
+    // Both figures and their padding, on one line each.
+    await expect(rows("boxed")).toEqual([2]);
+    await expect(width("boxed")).toBeGreaterThan(300);
+    await expect(cutIn(canvas.getByTestId("boxed"))).toEqual([]);
+  },
+};

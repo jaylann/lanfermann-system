@@ -1,5 +1,7 @@
 import { Fragment, isValidElement, type ReactNode } from "react";
 
+import { Masked } from "@/components/masked/masked";
+
 /**
  * Whether words stand in a figure's place: „Noch nichts gezählt“, „keine Messwerte“. A text that
  * holds a digit is a figure, which must not break over two lines („1.284 €“ would read as two),
@@ -8,10 +10,13 @@ import { Fragment, isValidElement, type ReactNode } from "react";
  */
 export function isWords(node: ReactNode): boolean {
   const text = textIn(node);
-  return text !== undefined && /\p{L}/u.test(text) && !/\p{Nd}/u.test(text);
+  return text !== undefined && /\p{Letter}/u.test(text) && !/\p{Decimal_Number}/u.test(text);
 }
 
-/** The text of a node made of text and plain elements, and `undefined` with anything else in it. */
+/**
+ * The text of a node made of text and plain elements, also behind a `Masked` („Elektro Wagner“, a
+ * name that can be hidden), and `undefined` with anything else in it.
+ */
 function textIn(node: ReactNode): string | undefined {
   if (node === null || node === undefined || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number" || typeof node === "bigint") {
@@ -27,6 +32,8 @@ function textIn(node: ReactNode): string | undefined {
     return text;
   }
   if (!isValidElement<{ children?: ReactNode }>(node)) return undefined;
-  if (typeof node.type !== "string" && node.type !== Fragment) return undefined;
+  if (typeof node.type !== "string" && node.type !== Fragment && node.type !== Masked) {
+    return undefined;
+  }
   return textIn(node.props.children);
 }
