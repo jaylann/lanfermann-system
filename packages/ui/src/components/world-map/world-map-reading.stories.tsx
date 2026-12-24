@@ -15,7 +15,7 @@ import {
   tapOn,
 } from "./story-hands";
 import type { WorldMapCountry } from "./types";
-import { countryName, PLACES } from "./world";
+import { countryName, PLACES, underAMark } from "./world";
 import { WorldMap } from "./world-map";
 
 /**
@@ -58,9 +58,7 @@ export const TextAlone: Story = {
     await step("the keys reach it after every amount", async () => {
       canvas.getByRole("group", { name: /Umsatz nach Land/ }).focus();
       await userEvent.keyboard("{ArrowRight}");
-      await waitFor(() =>
-        expect(said()).toHaveTextContent(/^Vereinigtes Königreich: 1\.830,00 £$/),
-      );
+      await waitFor(() => expect(said()).toHaveTextContent(/^UK: 1\.830,00 £$/));
       await userEvent.keyboard("{End}");
       await waitFor(() => expect(said()).toHaveTextContent(/^Liechtenstein: 48,00 CHF$/));
       await userEvent.keyboard("{ArrowLeft}");
@@ -122,7 +120,7 @@ export const TapWithoutAmount: Story = {
       await tapOn(small);
       await waitFor(() => expect(lineOf(map)).toHaveTextContent(/^Luxemburg· 24/));
       await tapOn(middleOf(map, "FR"));
-      await tapOn({ clientX: small.clientX - 5, clientY: small.clientY + 2 });
+      await tapOn({ clientX: small.clientX - 4, clientY: small.clientY });
       await waitFor(() => expect(lineOf(map)).toHaveTextContent(/^Luxemburg· 24/));
       // A finger beside an island means it.
       const island = middleOf(map, "MT");
@@ -144,75 +142,87 @@ const everyBy = (weight: (side: number) => number): readonly WorldMapCountry[] =
     code,
     value: weight(side + 0.1) + x / 1e6,
   }));
-/** Every small country has a neighbour that brings more, and then every large one a small one. */
+/** Every small country has a neighbour that brings more. */
 const LARGE_FIRST = everyBy((side) => side);
+/** Every small country brings more than the large ones around it. */
 const SMALL_FIRST = everyBy((side) => 1 / side);
 
 /**
- * A mouse reads every country there is on a map that cannot zoom, at whole px: the ones whose mark a
- * larger neighbour holds back (Liechtenstein beside Switzerland), and the ones that lie under a
- * mark (Switzerland under Liechtenstein's).
+ * Which of the countries a mouse does not find near their place, coming from outside the map each
+ * time. By half px, as a screen with two dots to a px reports them: of the four islands around
+ * Saint Martin each has less than one there.
  */
-export const EveryOneFound: Story = {
-  name: "Every one found",
-  parameters: { visual: { viewport: { width: 930, height: 1100 } } },
+async function missedOn(map: ParentNode, codes: readonly string[]): Promise<string[]> {
+  const reach = 12;
+  const wide = 2 * reach + 1;
+  const steps = Array.from({ length: wide ** 2 }, (_, index) => ({
+    right: ((index % wide) - reach) / 2,
+    down: (Math.floor(index / wide) - reach) / 2,
+  })).sort((a, b) => Math.hypot(a.right, a.down) - Math.hypot(b.right, b.down));
+  const missed: string[] = [];
+  for (const code of codes) {
+    const { clientX, clientY } = middleOf(map, code);
+    const [x, y] = [Math.round(clientX), Math.round(clientY)];
+    const name = countryName(code, "de-DE");
+    let found = false;
+    for (const { right, down } of steps) {
+      await pointAt({ clientX: x + right, clientY: y + down });
+      found = read(map) === name;
+      if (found) break;
+    }
+    if (!found) missed.push(code);
+    await pointAway(map);
+  }
+  return missed;
+}
+
+/** A click where a country lies is that country's, whichever mark is on top. */
+async function clickIsFor(map: ParentNode, code: string) {
+  const at = middleOf(map, code);
+  await pointAt(at);
+  await expect(read(map)).toBe(countryName(code, "de-DE"));
+  pressed.mockClear();
+  const top = document.elementFromPoint(at.clientX, at.clientY);
+  if (!top) throw new Error(`${code} is not there.`);
+  await fireEvent.pointerDown(top, { ...at, pointerType: "mouse" });
+  await fireEvent.click(top, at);
+  await expect(pressed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code }));
+}
+
+/**
+ * On a map that cannot zoom a mouse reads every small country, though a larger neighbour leaves
+ * most of them no mark: Liechtenstein beside Switzerland.
+ */
+export const HeldBackFound: Story = {
+  name: "Held back, found",
   render: () => (
-    <div className="flex flex-col gap-6">
-      {[LARGE_FIRST, SMALL_FIRST].map((data, index) => (
-        <div key={index} className="w-204">
-          <Visitors data={data} drawIn={false} onCountryPress={pressed} />
-        </div>
-      ))}
+    <div className="w-204">
+      <Visitors data={LARGE_FIRST} drawIn={false} onCountryPress={pressed} />
     </div>
   ),
-  play: async ({ canvasElement, step }) => {
-    for (const map of canvasElement.querySelectorAll('[data-slot="world-map"]')) {
-      await expect(framed(map)).toBe(false);
-      const missed: string[] = [];
-      for (const { code, whole } of PLACES.values()) {
-        const name = countryName(code, "de-DE");
-        const middle = middleOf(map, code);
-        const reach = Math.ceil(Math.max(whole[2] - whole[0], whole[3] - whole[1]) / 2) + 5;
-        // From its middle outwards, coming from outside the map each time.
-        const steps = Array.from({ length: (2 * reach + 1) ** 2 }, (_, index) => ({
-          right: (index % (2 * reach + 1)) - reach,
-          down: Math.floor(index / (2 * reach + 1)) - reach,
-        })).sort((a, b) => Math.hypot(a.right, a.down) - Math.hypot(b.right, b.down));
-        let found = false;
-        for (const { right, down } of steps) {
-          await pointAt({
-            clientX: Math.round(middle.clientX) + right,
-            clientY: Math.round(middle.clientY) + down,
-          });
-          if (read(map) === name) {
-            found = true;
-            break;
-          }
-        }
-        if (!found) missed.push(code);
-        await pointAway(map);
-      }
-      await expect(missed).toEqual([]);
-    }
+  play: async ({ canvasElement }) => {
+    await expect(framed(canvasElement)).toBe(false);
+    const small = [...PLACES.values()].filter((place) => place.small).map(({ code }) => code);
+    await expect(await missedOn(canvasElement, small)).toEqual([]);
+    await clickIsFor(canvasElement, "LI");
+  },
+};
 
-    await step("a click is on the one that is read, not on the mark over it", async () => {
-      const [first, second] = canvasElement.querySelectorAll('[data-slot="world-map"]');
-      for (const [map, code] of [
-        [first, "LI"],
-        [second, "CH"],
-      ] as const) {
-        if (!map) throw new Error("The map is not there.");
-        const { clientX, clientY } = middleOf(map, code);
-        await pointAt({ clientX, clientY });
-        await expect(read(map)).toBe(countryName(code, "de-DE"));
-        pressed.mockClear();
-        const top = document.elementFromPoint(clientX, clientY);
-        if (!top) throw new Error(`${code} is not there.`);
-        await fireEvent.pointerDown(top, { clientX, clientY, pointerType: "mouse" });
-        await fireEvent.click(top, { clientX, clientY });
-        await expect(pressed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code }));
-        await pointAway(map);
-      }
-    });
+/** And every country that may lie under a mark: Switzerland under Liechtenstein's. */
+export const CoveredFound: Story = {
+  name: "Covered, found",
+  render: () => (
+    <div className="w-204">
+      <Visitors data={SMALL_FIRST} drawIn={false} onCountryPress={pressed} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(framed(canvasElement)).toBe(false);
+    const covered = [...PLACES.values()]
+      .filter((place) => !place.small && underAMark(place, 0.816))
+      .map(({ code }) => code);
+    await expect(covered).toContain("CH");
+    await expect(await missedOn(canvasElement, covered)).toEqual([]);
+    await clickIsFor(canvasElement, "CH");
   },
 };

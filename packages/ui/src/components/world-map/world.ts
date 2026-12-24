@@ -344,7 +344,7 @@ export function countryNear(
     const place = PLACES.get(code);
     if (!place) continue;
     const size = sizeOf(place.box) * scale;
-    if (onLand ? !place.small || size >= TO_HIT : !place.small && size >= REACH) continue;
+    if (onLand ? !place.small || size >= REACH_ON_LAND : !place.small && size >= REACH) continue;
     if (away(place, at) * scale > least) continue;
     least = away(place, at) * scale;
     nearest = code;
