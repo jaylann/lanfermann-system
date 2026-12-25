@@ -114,7 +114,8 @@ export function clearTicks(
     const width = widths[step] ?? widths.at(-1)!;
     const kept: typeof own = [];
     const all = own.filter(({ tick }) => showsAt(tick, step));
-    for (const next of withoutHeld(all, width, centred)) {
+    const inner = withoutHeld(all, width, centred);
+    for (const next of inner) {
       const before = kept.at(-1);
       if (before && meet(before.label, next.label, width, centred)) {
         if (before.tick.level <= next.tick.level) continue;
@@ -122,6 +123,12 @@ export function clearTicks(
       }
       kept.push(next);
     }
+    // Where the neighbour one at the edge went for is gone as well, there is room for it again.
+    const first = all.indexOf(inner[0]!);
+    for (const one of all.slice(0, Math.max(0, first)).toReversed())
+      if (!meet(one.label, kept[0]!.label, width, centred)) kept.unshift(one);
+    for (const one of all.slice(first + inner.length))
+      if (!meet(kept.at(-1)!.label, one.label, width, centred)) kept.push(one);
     for (const { steps } of kept) steps.push(step);
   }
   return own.flatMap(({ tick, steps }) => (steps.length > 0 ? [showing(tick, steps)] : []));

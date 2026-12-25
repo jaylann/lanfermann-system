@@ -35,8 +35,13 @@ const shownAt = ({ ticks }: Pick<Axis, "ticks">, width: number, widths: readonly
   return ticks.filter((tick) => showsAt(tick, step));
 };
 
-/** Whether two labels come nearer than 5px, placed as `TimeLabels` does. */
-function meets(axis: Axis, width: number, widths: readonly number[] = SHOWN_FROM): boolean {
+/** Whether two labels come nearer than 5px (or `apart`), placed as `TimeLabels` does. */
+function meets(
+  axis: Axis,
+  width: number,
+  widths: readonly number[] = SHOWN_FROM,
+  apart = 5,
+): boolean {
   let before = -Infinity;
   return shownAt(axis, width, widths).some((tick) => {
     const x = (tick.time - axis.start) / (axis.end - axis.start);
@@ -44,7 +49,7 @@ function meets(axis: Axis, width: number, widths: readonly number[] = SHOWN_FROM
     const from = axis.centred
       ? Math.min(width - wide, Math.max(0, x * width - wide / 2))
       : x * (width - wide);
-    const met = from < before + 5;
+    const met = from < before + apart;
     before = from + wide;
     return met;
   });
@@ -170,21 +175,52 @@ describe("the marks of a labelled axis", () => {
 });
 
 describe("clearTicks", () => {
+  const widths = [280, 352, 576];
+  /** The marks of so many days from a day of 2026 on, before and after those that would meet are gone. */
+  const stairs = (from: number, days: number) => {
+    const start = Date.UTC(2026, 0, 1 + from);
+    const end = start + days * DAY;
+    const all = timeTicks(start, end - 1, { interval: "day", zone: "UTC", counts: [12, 6, 4] });
+    const at = (time: number) => (time - start) / (end - start);
+    const ticks = clearTicks(all, { at, write: write("de"), centred: true }, widths);
+    return { all, axis: { ticks, start, end, locale: "de", centred: true } };
+  };
+
   it("keeps marks of time clear of each other in any span of days, at any width", () => {
     const met: string[] = [];
-    const widths = [280, 352, 576];
     for (const days of [14, 30, 45, 60, 91, 120, 182, 250, 365])
       for (let from = 0; from < 365; from += 11) {
-        const start = Date.UTC(2026, 0, 1 + from);
-        const end = start + days * DAY;
-        const all = timeTicks(start, end - 1, { interval: "day", zone: "UTC", counts: [12, 6, 4] });
-        const at = (time: number) => (time - start) / (end - start);
-        const ticks = clearTicks(all, { at, write: write("de"), centred: true }, widths);
+        const { axis } = stairs(from, days);
         for (const width of [280, 310, 352, 420, 576, 688, 868, 1128])
-          if (meets({ ticks, start, end, locale: "de", centred: true }, width, widths))
-            met.push(`${days} from ${from} at ${width}`);
+          if (meets(axis, width, widths)) met.push(`${days} from ${from} at ${width}`);
       }
     expect(met).toEqual([]);
+  });
+
+  it("leaves none out at the ends that has room there", () => {
+    const missing: string[] = [];
+    for (const days of [7, 14, 21, 30, 45, 60, 91, 120, 182, 250, 365])
+      for (let from = 0; from < 365; from++) {
+        const { all, axis } = stairs(from, days);
+        for (const width of widths) {
+          const shown = shownAt(axis, width, widths);
+          const [first, last] = [shown[0]!, shown.at(-1)!];
+          for (const one of shownAt({ ticks: all }, width, widths)) {
+            if (one.time >= first.time && one.time <= last.time) continue;
+            const pair = one.time < first.time ? [one, first] : [last, one];
+            const ticks = pair.map((tick): TimeTick => ({ ...tick, level: 0, skips: [] }));
+            if (!meets({ ...axis, ticks }, width, widths, 6))
+              missing.push(`${days} from ${from} at ${width}: ${write("de")(one)}`);
+          }
+        }
+      }
+    expect(missing).toEqual([]);
+    // Thirty days from 12 August: the 10th goes for the 5th, which goes for the 1st.
+    const { axis } = stairs(223, 30);
+    expect(shownAt(axis, 352, widths).map(write("de")).slice(-2)).toEqual([
+      "1. Sept.",
+      "10. Sept.",
+    ]);
   });
 
   it("knows the widths the stylesheet shows its levels from", () => {
