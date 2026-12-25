@@ -165,6 +165,24 @@ describe("the hint in development", () => {
     }
   });
 
+  it("looks for every part the README names that has a slot of its name", () => {
+    for (const [name, parts] of listed()) {
+      const slots = entryParts[name as keyof typeof entryParts].split(" ");
+      for (const part of parts) {
+        const slot = part.replaceAll(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
+        // One that holds others of the list is found by them.
+        if (slot === "message-attachments" || slot === "reflow-tile") continue;
+        const folder = resolve(src, "components", exported.get(part)!);
+        const isWritten = readdirSync(folder, { encoding: "utf8" })
+          .filter((file) => /^(?!.*\.(stories|test)\.).*\.tsx$/.test(file))
+          .some((file) =>
+            readFileSync(resolve(folder, file), "utf8").includes(`data-slot="${slot}"`),
+          );
+        if (isWritten) expect(slots, part).toContain(slot);
+      }
+    }
+  });
+
   it("has a part once, and a borrowed one with the family it belongs to", () => {
     const own = Object.values(entryParts).flatMap((parts) => parts.split(" "));
     expect(own.length).toBe(new Set(own).size);

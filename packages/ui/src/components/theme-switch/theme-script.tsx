@@ -15,22 +15,13 @@ export type ThemeScriptProps = {
  * script writes `data-mode` there before React hydrates. A Server Component: it renders the
  * script and nothing else. Changing the mode afterwards is `useTheme`'s.
  *
- * In development a second script says in the console when a part stands on the page whose
- * stylesheet the app does not import (`charts.css` beside `base.css`).
+ * In development it also says in the console when a part stands on the page whose stylesheet the
+ * app does not import (`charts.css` beside `base.css`).
  */
 export function ThemeScript({ nonce }: ThemeScriptProps) {
-  return (
-    <>
-      <InlineScript nonce={nonce} text={themeScript} />
-      {/* Guarded: a page loaded without a bundler has no `process`. */}
-      {typeof process !== "undefined" && process.env.NODE_ENV === "development" && (
-        <InlineScript nonce={nonce} text={entryHint()} />
-      )}
-    </>
-  );
-}
-
-function InlineScript({ nonce, text }: ThemeScriptProps & { text: string }) {
+  // In the same script and not in one of its own: a browser may have no `process` where its server
+  // has one (Vite), and an element that only the server renders breaks the hydration.
+  const isDevelopment = typeof process !== "undefined" && process.env.NODE_ENV === "development";
   return (
     <script
       nonce={nonce}
@@ -39,7 +30,9 @@ function InlineScript({ nonce, text }: ThemeScriptProps & { text: string }) {
       type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
       suppressHydrationWarning
       // A constant of this library, never content from outside.
-      dangerouslySetInnerHTML={{ __html: text }}
+      dangerouslySetInnerHTML={{
+        __html: isDevelopment ? `${themeScript};${entryHint()}` : themeScript,
+      }}
     />
   );
 }

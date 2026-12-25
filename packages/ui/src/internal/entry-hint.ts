@@ -1,23 +1,25 @@
 /*
  * A part whose stylesheet the app does not import is drawn without its styles and no error is
- * thrown. In development the page says so: `ThemeScript` adds the script below, which looks for
+ * thrown. In development the page says so: `ThemeScript` adds this to its own script: it looks for
  * parts of a family (src/entries/) whose file is missing. It is text for the page's own <head>, so
  * no part has to know of it, and nothing of it is in a production build.
  */
 
 /**
- * The parts of each family by the slot of their outermost element, as `data-slot` has it. A part
- * that two families register stands with the one the README names it under. The other one has it in
- * `borrowedParts` and comes first here, so that the part counts as served when its turn comes.
+ * The parts of each family by the slot of their outermost element, as `data-slot` has it: those that
+ * may stand without another one of the list. A part that two families register stands with the one
+ * the README names it under. The other one has it in `borrowedParts` and comes first here, so that
+ * the part counts as served when its turn comes.
  */
 export const entryParts = {
   database: "database-view",
   app:
     "action-bar app-frame-preview app-shell detail-pane dock-stack editable-name file-drop-area " +
-    "file-grid file-kind-symbol file-thumb file-tile media-preview page-header reflow-grid " +
-    "save-bar search-dock sidebar sticky-rail",
+    "file-grid file-kind-symbol file-thumb file-thumb-stack file-tile media-preview " +
+    "page-header reflow-grid save-bar search-dock sidebar sticky-rail",
   assistant:
-    "attachment conversation message prompt-input source-list source-card trace written-summary",
+    "attachment conversation message prompt-input source-card source-list source-reference trace " +
+    "written-provenance written-summary written-text",
   charts:
     "bar-chart bar-list bullet dumbbell expectation expectation-row funnel funnel-doors " +
     "funnel-river heat-grid heat-legend heatmap impact-fan impact-stairs of-hundred outlier-list " +
@@ -27,7 +29,8 @@ export const entryParts = {
 
 /** What a family registers for its own parts that belongs to another one. */
 export const borrowedParts = {
-  database: "action-bar dock-stack editable-name file-kind-symbol file-thumb search-dock",
+  database:
+    "action-bar dock-stack editable-name file-kind-symbol file-thumb file-thumb-stack search-dock",
 };
 
 /**

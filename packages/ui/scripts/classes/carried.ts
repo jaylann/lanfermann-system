@@ -68,7 +68,11 @@ function hasSlot(value: string, operator: string, own: Carried, all: Carried): b
   });
 }
 
-/** Whether only modules beside `own` give an element this attribute, or this value of it. */
+/**
+ * Whether only modules beside `own` give an element this attribute, or this value of it. A value is
+ * looked for in the file that writes the attribute: one that `own` hands over from another file is
+ * taken for the others' when a file of theirs has both.
+ */
 function isOthers(attribute: string, value: string | undefined, own: Carried, all: Carried) {
   if (writes(all, attribute) && !writes(own, attribute)) return true;
   if (!value) return false;
