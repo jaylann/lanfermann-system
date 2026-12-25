@@ -80,6 +80,7 @@ import { earlyLanes, type LaneReading, momentsOf, seenIn } from "./early-lanes";
 import { DateRoom, laneDay } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
 import { FLAG_STRIP, followOnlyLink, listNotes, notesAt, notesByDay } from "./marker-layer";
+import { firstStop } from "./series-rows";
 import { StretchList } from "./stretch-list";
 import { TimeLabels } from "./time-labels";
 import type { TimeSeriesChartMarker } from "./time-series-chart";
@@ -327,7 +328,8 @@ function dayAtRest(charts: readonly ChartReading[], times: readonly number[]): n
  * </TimeSeriesChartGroup>
  * ```
  *
- * Keyboard: the group is one stop. The arrows walk the moments of all charts, Home and End jump,
+ * Keyboard: the group is one stop. The arrows walk the moments of all charts, the first of them from
+ * the last moment any chart has measured; Home and End jump to the ends of the picture,
  * Enter follows the link of a moment's only linked marker, or keeps the stretch the moment is in,
  * Escape leaves. Space or Enter opens all that happened on the day being read, where that is more
  * than one thing, and with the marks in a strip Page Up and Page Down walk the days something
@@ -733,9 +735,11 @@ export function TimeSeriesChartGroup({
     // Not from inside a chart: what stands in one without data (`empty`) has keys of its own.
     if (times.length === 0 || event.target !== event.currentTarget) return;
     const last = times.length - 1;
+    const first = () =>
+      firstStop(times.length, (index) => charts.some((chart) => chart.measured(index)));
     const stops: Record<string, number | undefined> = {
-      ArrowRight: activeIndex === null ? last : Math.min(last, activeIndex + 1),
-      ArrowLeft: activeIndex === null ? last : Math.max(0, activeIndex - 1),
+      ArrowRight: activeIndex === null ? first() : Math.min(last, activeIndex + 1),
+      ArrowLeft: activeIndex === null ? first() : Math.max(0, activeIndex - 1),
       Home: 0,
       End: last,
     };

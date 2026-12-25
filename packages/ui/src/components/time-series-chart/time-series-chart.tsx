@@ -129,7 +129,15 @@ import {
   notesByDay,
 } from "./marker-layer";
 import { PointerDot } from "./pointer-dot";
-import { heldSeries, numberIn, ownSeries, pointOf, quietAt } from "./series-rows";
+import {
+  firstStop,
+  heldSeries,
+  isMeasured,
+  numberIn,
+  ownSeries,
+  pointOf,
+  quietAt,
+} from "./series-rows";
 import { StretchMarks, StretchOutline } from "./stretch-marks";
 import { StripLayer } from "./strip-layer";
 import { TimeLabels } from "./time-labels";
@@ -667,8 +675,11 @@ function bridges(
  * shows how the figure came about. Up to six series; more is a table. A single series needs no
  * legend: say in the heading what it is.
  *
- * Keyboard: the plot is one stop; the arrows walk the points, Home and End jump, Escape leaves,
- * and each point is said aloud. A visually hidden table carries every value as well.
+ * Keyboard: the plot is one stop; the arrows walk the points, Home and End jump to the picture's
+ * ends, Escape leaves, and each point is said aloud. The first arrow stands on the last point that
+ * holds something measured (of any series), also where a target, an estimate or a period to compare
+ * with goes on past it: the days ahead are read from there. A visually hidden table carries every
+ * value as well.
  *
  * `markers` say what happened when (a release, a campaign), so a jump in the line can be read
  * against it. Word their labels for the reader, short; mark what explains the figures, not
@@ -1439,15 +1450,16 @@ export function TimeSeriesChart<Row>({
     const last = rows.length - 1;
     // The point that still exists: rows may have gone since it was shown.
     const from = activeIndex;
+    const first = () => firstStop(rows.length, (index) => isMeasured(rows[index]!.row, shown));
     const walked = strip && walkDays(strip, event.key, from);
     const to =
       event.key === "ArrowRight"
         ? from === null
-          ? last
+          ? first()
           : Math.min(last, from + 1)
         : event.key === "ArrowLeft"
           ? from === null
-            ? last
+            ? first()
             : Math.max(0, from - 1)
           : event.key === "Home"
             ? 0
@@ -1539,6 +1551,7 @@ export function TimeSeriesChart<Row>({
       has: (index) =>
         !(times[index]! >= counting) &&
         main.every((entry) => numberIn(rows[index]?.row, entry.key) !== null),
+      measured: (index) => isMeasured(rows[index]?.row, series),
       counting: Number.isFinite(counting) && !furtherApart(own.times, times) ? counting : undefined,
       empty: !hasValues,
       masked,

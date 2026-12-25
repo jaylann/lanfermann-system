@@ -362,7 +362,10 @@ export const PhoneNotSaidYet: Story = {
   render: () => <Way of={young} height={220} />,
 };
 
-/** The arrows walk on into the days ahead, and every point is said with what is estimated there. */
+/**
+ * The arrows walk on from today into the days ahead, and every point is said with what is estimated
+ * there; End jumps to the last of them.
+ */
 export const Keyboard: Story = {
   render: () => <Way of={pottery} passing={broadcast} lift={large} />,
   play: async ({ canvas, canvasElement, userEvent, step }) => {
@@ -371,29 +374,30 @@ export const Keyboard: Story = {
     const said = canvasElement.querySelector('[aria-live="polite"]');
 
     await step(
-      "The first arrow stands on the last estimate, with its range and the step",
+      "The first arrow stands on today, the last measured day, with its rise",
       async () => {
         await userEvent.tab();
         await expect(plot).toHaveFocus();
         await userEvent.keyboard("{ArrowRight}");
-        await waitFor(() => expect(readout()).toHaveTextContent("31. März 2027"));
-        await expect(readout()).toHaveTextContent(/4\.380 €\s*wenn nichts dazukommt/);
-        await expect(readout()).toHaveTextContent(/4\.250 bis 5\.350 €\s*möglich/);
-        await expect(readout()).toHaveTextContent(/6\.980 €\s*mit dem nächsten Schritt/);
-        await expect(said).toHaveTextContent(/wenn nichts dazukommt 4\.380 €, möglich/);
+        await waitFor(() => expect(readout()).toHaveTextContent("18. Nov. 2026"));
+        await expect(readout()).not.toHaveTextContent("wenn nichts dazukommt");
+        await expect(readout()).toHaveTextContent(/\+1\.170 €\s*nach dem Fernsehbeitrag/);
       },
     );
+
+    await step("End stands on the last estimate, with its range and the step", async () => {
+      await userEvent.keyboard("{End}");
+      await waitFor(() => expect(readout()).toHaveTextContent("31. März 2027"));
+      await expect(readout()).toHaveTextContent(/4\.380 €\s*wenn nichts dazukommt/);
+      await expect(readout()).toHaveTextContent(/4\.250 bis 5\.350 €\s*möglich/);
+      await expect(readout()).toHaveTextContent(/6\.980 €\s*mit dem nächsten Schritt/);
+      await expect(said).toHaveTextContent(/wenn nichts dazukommt 4\.380 €, möglich/);
+    });
 
     await step("On a day between a step only sketched there is said by where it ends", async () => {
       await userEvent.keyboard("{ArrowLeft}");
       await waitFor(() => expect(readout()).toHaveTextContent("30. März 2027"));
       await expect(readout()).toHaveTextContent(/am Ende 6\.980 €\s*mit dem nächsten Schritt/);
-    });
-
-    await step("On a measured day the rise is said beside the value", async () => {
-      for (let day = 0; day < 132; day++) await userEvent.keyboard("{ArrowLeft}");
-      await waitFor(() => expect(readout()).toHaveTextContent("18. Nov. 2026"));
-      await expect(readout()).toHaveTextContent(/\+1\.170 €\s*nach dem Fernsehbeitrag/);
     });
   },
 };
@@ -415,7 +419,7 @@ export const RanksKeyboard: Story = {
     await expect(canvas.getByRole("group", { name: /Platz im Kursverzeichnis/ })).toHaveFocus();
 
     await step("At the end the rise is gone, and the step ends higher up", async () => {
-      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.keyboard("{End}");
       await waitFor(() => expect(readout()).toHaveTextContent("31. März 2027"));
       await expect(readout()).toHaveTextContent(/8,2\s*wenn nichts dazukommt/);
       await expect(readout()).toHaveTextContent(/6,6\s*mit dem nächsten Schritt/);
