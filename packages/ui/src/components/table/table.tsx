@@ -130,8 +130,7 @@ function TableBox({
         "has-[[data-slot=table-scroll]:focus-visible]:outline-offset-2",
         "has-[[data-slot=table-scroll]:focus-visible]:outline-accent",
         // In a card the card's edge opens and closes the table: no rule, the corners of the
-        // card clip the band of column names and the wash of the last row, and the focus ring
-        // stays inside the card's edge.
+        // card clip the band of column names and the wash of the last row.
         "in-data-[slot=card]:border-t-0 in-data-[slot=card]:before:hidden",
         "in-data-[slot=card]:overflow-clip in-data-[slot=card]:rounded-none",
         // Only where the table really is the card's first or last part: as the card's own child,
@@ -139,7 +138,7 @@ function TableBox({
         // column names keeps square corners, wrapper or not.
         "[[data-slot=card]>&:first-child]:rounded-t-xl [[data-slot=card]>:first-child>&:first-child]:rounded-t-xl",
         "[[data-slot=card]>&:last-child]:rounded-b-xl [[data-slot=card]>:last-child>&:last-child]:rounded-b-xl",
-        "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:-outline-offset-2",
+        ringInCard,
         containerClassName,
       )}
     >
@@ -154,6 +153,8 @@ function TableBox({
           : { role: "group", "aria-label": label, "aria-labelledby": labelledBy, tabIndex: 0 })}
         className={cn(
           "w-full overflow-x-auto focus-visible:outline-hidden",
+          // A cell that is laid over others (a sticky column with a z-index) stays under the ring.
+          "isolate",
           // What takes the keyboard focus inside is scrolled clear of the fade.
           "scroll-px-10",
         )}
@@ -180,10 +181,24 @@ function TableBox({
   );
 }
 
+/**
+ * The focus ring of a table in a card. It stands inside the card's edge, over what the table holds,
+ * and the box's own outline is drawn under that: the band of the column names and the wash of a
+ * chosen row would cover it. So a layer over the table draws it instead, which takes no press and
+ * follows the box's corners. The layer is always there and empty; only its outline waits for the
+ * focus. The box keeps its fade, which cuts no part of this ring.
+ */
+const ringInCard = [
+  "after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-[inherit]",
+  "after:-outline-offset-2 after:outline-accent",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:outline-none",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:outline-2",
+].join(" ");
+
 /*
  * The closer rhythm (`density="pane"`), where the table's box is under 36rem. What the cells keep
- * beside and above them are variables the table sets, so a stacked table, which has none beside
- * them, needs no word about it; only wrapping has to be said again on the headings.
+ * beside and above them are variables the table sets, so a stacked table, whose cells set their own
+ * sides, needs no word about it; only wrapping has to be said again on the headings.
  */
 const paneRhythm = [
   "data-[rhythm=pane]:@max-xl:[--table-cell-x:0.375rem]",
@@ -228,6 +243,8 @@ const stackedGroup = "in-data-stack:max-sm:block";
 const stackedRow = "in-data-stack:max-sm:block in-data-stack:max-sm:py-3";
 const stackedCell = [
   "in-data-stack:max-sm:block in-data-stack:max-sm:px-0 in-data-stack:max-sm:py-1 in-data-stack:max-sm:whitespace-normal",
+  // In a card every line keeps the card's 20px, not only the first and the last cell.
+  "in-data-[slot=card]:in-data-stack:max-sm:px-5",
   // The first cell names the row, so it reads as the block's title.
   "in-data-stack:max-sm:first:font-medium in-data-stack:max-sm:first:text-fg",
   "in-data-stack:max-sm:before:block in-data-stack:max-sm:before:pb-0.5 in-data-stack:max-sm:before:text-sm in-data-stack:max-sm:before:text-fg-muted in-data-stack:max-sm:before:content-[attr(data-label)]",
