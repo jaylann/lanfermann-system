@@ -24,16 +24,7 @@
  * is no key itself; a `CardLink` in its own title is then a link in text, underlined.
  */
 
-/* Where the pointer is, written on every move (`followPointer`), and what the box under a drawing
-   takes: each is for one other element, which says `inherit`. */
-@property --light-x {
-  syntax: "*";
-  inherits: false;
-}
-@property --light-y {
-  syntax: "*";
-  inherits: false;
-}
+/* What the box under a drawing takes: each is for one other element, which says `inherit`. */
 @property --card-body-face {
   syntax: "*";
   inherits: false;
@@ -59,18 +50,18 @@
     transition-duration: var(--transition-duration-spring-seat);
     transition-timing-function: var(--ease-spring-seat);
 
-    /* The light under the pointer, a choice card's (`followPointer`), under the words. */
+    /* The light under the pointer, a choice card's (`followPointer`), under the words. Its place is
+       a plain custom property. Registered with `inherits: false` a move would style less, but WebKit
+       then keeps the first place in a layer that says `inherit`, and the light stands still. */
     &::before {
       content: "";
       position: absolute;
       inset: 0;
       z-index: -1;
       border-radius: inherit;
-      --light-x: inherit;
-      --light-y: inherit;
       /* It thins out towards its edge: on a card wider than a choice card its rim would show. */
       background-image: radial-gradient(
-        240px circle at var(--light-x, 50%) var(--light-y, 50%),
+        240px circle at var(--lf-light-x, 50%) var(--lf-light-y, 50%),
         var(--depth-opening-light),
         color-mix(in srgb, var(--depth-opening-light) 52%, transparent) 30%,
         color-mix(in srgb, var(--depth-opening-light) 16%, transparent) 55%,

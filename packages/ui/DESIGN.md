@@ -3052,7 +3052,8 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **CardLink** makes a `Card` open as a whole. It stands round the words of the title, inside the
   heading, and the card notices it: there is nothing to set on the card, and a card without one
   looks as it always did. So does a card that holds rows or other cards which open: it is no key,
-  and a `CardLink` in its own title is a link in text there, underlined. A card that opens is one
+  and a `CardLink` in its own title is a link in text there, underlined. Neither has the light under
+  the pointer: it says that a card can be pressed, and one that is only read cannot (#754). A card that opens is one
   key (`depth-opening`) that keeps its size and place: under the pointer the light of the choice
   cards, under a press it goes down as a whole. With `loading` it stays down and a second press does
   nothing, except in a tab of its own; Next's `useLinkStatus` answers only inside its link, so there
