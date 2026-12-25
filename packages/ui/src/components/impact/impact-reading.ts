@@ -21,6 +21,9 @@ import type { View } from "./impact-parts";
 /** What is read: an event that moved the figure, or those that share a mark, by their `id`. */
 export type Reading = { key: string; ids: readonly string[]; by: ImpactActive["by"] };
 
+/** Whether both are the same event read in the same way, or both nothing. */
+const sameReading = (a: Reading | null, b: Reading | null) => a?.key === b?.key && a?.by === b?.by;
+
 /** What the pointer or a finger is on, and what the keys led to. */
 type Pointing = { pointed: Reading | null; led: Reading | null };
 
@@ -126,8 +129,7 @@ export function useReading(
     setPointed(now.pointed);
     setLed(now.led);
     const next = now.pointed ?? now.led;
-    const last = was.pointed ?? was.led;
-    if (next?.key === last?.key && next?.by === last?.by) return;
+    if (sameReading(next, was.pointed ?? was.led)) return;
     setShared(false);
     onActiveChange?.(next && activeOf(next));
   };
@@ -138,8 +140,7 @@ export function useReading(
   };
   const point = (events: readonly PlacedEvent[], by: Reading["by"]) => {
     const next = readingOf(events, by);
-    const { pointed } = latest.current;
-    if (next?.key !== pointed?.key || next?.by !== pointed?.by) turn({ pointed: next });
+    if (!sameReading(next, latest.current.pointed)) turn({ pointed: next });
   };
   const pointAt = (event: PointerEvent<HTMLElement>) => {
     const own = markAt(event, view);

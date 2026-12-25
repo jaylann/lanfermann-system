@@ -611,6 +611,7 @@ export const ToldByWhat: Story = {
       await new Promise(requestAnimationFrame);
       await expect(told().slice(before)).toEqual(wanted);
     };
+    const elsewhere = () => send(document.body, "pointerdown", { pointerType: "touch" });
 
     for (const name of ["stairs", "fan"]) {
       const plot = plotOf(canvas.getByTestId(name));
@@ -621,7 +622,6 @@ export const ToldByWhat: Story = {
       const leave = () =>
         send(plot, "pointerout", { pointerType: "mouse", relatedTarget: document.body });
       const press = () => send(mark, "pointerdown", { ...at(mark), pointerType: "touch" });
-      const elsewhere = () => send(document.body, "pointerdown", { pointerType: "touch" });
 
       await step(`${name}: the mouse, and null as it leaves`, async () => {
         await next([`${shop} mouse`], mouse);
@@ -660,7 +660,7 @@ export const ToldByWhat: Story = {
           pointer("pointerdown", "touch");
           row.click();
         });
-        await next([null], () => send(document.body, "pointerdown", { pointerType: "touch" }));
+        await next([null], elsewhere);
       });
     }
   },
