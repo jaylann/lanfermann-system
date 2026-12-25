@@ -199,6 +199,54 @@ export const CompactMax: Story = {
   ),
 };
 
+/** What three choices would bring: words before an amount, which are read as one with it. */
+const choices: Figure[] = [
+  {
+    label: "Mehr Stände",
+    value: "bis zu \u22124.870\u00a0€",
+    under: <Muted>im ersten Jahr</Muted>,
+  },
+  {
+    label: "Ein Tag länger",
+    value: "bis zu +6.250\u00a0€",
+    under: <Muted>bei gutem Wetter</Muted>,
+  },
+  { label: "Eigene Bühne", value: "bis zu \u22129.340\u00a0€", under: <Muted>mit Aufbau</Muted> },
+];
+
+/**
+ * `minTileWidth={168}`: an amount with words before it stays on one line. Three stand in the wide
+ * pane, and two in the narrower one, where the last takes the row. At the foot the narrower one
+ * without it: three have room from 120px each, and every amount breaks.
+ */
+export const LeastWidth: Story = {
+  parameters: { visual: { viewport: { width: 620, height: 600 } } },
+  render: () => (
+    <div className="flex flex-col gap-4">
+      <Card className="w-140 max-w-full p-5">
+        <Figures variant="compact" max={3} minTileWidth={168} of={choices} />
+      </Card>
+      <Card className="w-120 max-w-full p-5">
+        <Figures variant="compact" max={3} minTileWidth={168} of={choices} />
+      </Card>
+      <Card className="w-120 max-w-full p-5">
+        <Figures variant="compact" max={3} of={choices} />
+      </Card>
+    </div>
+  ),
+};
+
+/** The same with letters twice the size: the least width grows with them. */
+export const LeastWidthLargeText: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 460 } } },
+  render: () => (
+    <>
+      <style>{"html { font-size: 200% }"}</style>
+      <Figures variant="compact" max={3} minTileWidth={168} of={choices} data-testid="group" />
+    </>
+  ),
+};
+
 /** How many stand in a row: as many as fit, and no more than an even division over those rows. */
 function inARow(count: number, room: number, most = Infinity): number {
   return Math.ceil(count / Math.ceil(count / Math.min(count, Math.max(1, room), most)));
@@ -583,5 +631,160 @@ export const TwoAbreastOnAPhone: Story = {
     await expect(rows("boxed")).toEqual([2]);
     await expect(width("boxed")).toBeGreaterThan(300);
     await expect(cutIn(canvas.getByTestId("boxed"))).toEqual([]);
+  },
+};
+
+/** Whether each figure of a group is on one line: its words' boxes begin at one height. */
+const unbroken = (group: Element) =>
+  [...group.querySelectorAll('[data-slot="stat-value"]')].every((value) => {
+    const words = document.createRange();
+    words.selectNodeContents(value);
+    return spread([...words.getClientRects()].map((line) => line.top)) < 4;
+  });
+
+/**
+ * As a test: the amount breaks at the width where three tiles of 7.5rem fit, and holds with a least
+ * width, in every variant, with `max` and without. No tile is ever narrower than that.
+ */
+export const LeastWidthHolds: Story = {
+  render: () => (
+    <div data-testid="board">
+      <Figures variant="compact" max={3} of={choices} data-testid="before" />
+      {(["compact", "ruled", "cards"] as const).map((variant) =>
+        [3, undefined].map((max) => (
+          <Figures
+            key={`${variant}-${max}`}
+            data-testid="after"
+            variant={variant}
+            max={max}
+            minTileWidth={variant === "compact" ? 168 : 208}
+            of={choices}
+          />
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const board = canvas.getByTestId("board");
+    const before = canvas.getByTestId("before");
+    board.style.width = "410px";
+    await expect(rowsOf(before).map((row) => row.length)).toEqual([3]);
+    await expect(unbroken(before)).toBe(false);
+    for (const width of [900, 648, 624, 520, 519, 416, 410, 344, 343, 208]) {
+      board.style.width = `${width}px`;
+      for (const group of canvas.getAllByTestId("after")) {
+        const compact = group.getAttribute("data-variant") === "compact";
+        const least = compact ? 168 : 208;
+        const gap = { compact: 8, cards: 12 }[group.getAttribute("data-variant")!] ?? 0;
+        const room = Math.min(3, Math.max(1, Math.floor((width + gap) / (least + gap))));
+        const found = rowsOf(group).map((row) => row.length);
+        await expect(found).toEqual(room === 3 ? [3] : room === 2 ? [2, 1] : [1, 1, 1]);
+        await expect(unbroken(group)).toBe(true);
+        await expect(cutIn(group)).toEqual([]);
+        if (!compact) continue;
+        const { right } = group.getBoundingClientRect();
+        for (const row of rowsOf(group)) {
+          await expect(row.at(-1)!.getBoundingClientRect().right).toBeCloseTo(right, 0);
+        }
+      }
+    }
+  },
+};
+
+/**
+ * As a test: the rows are divided evenly by the group's own least width too, one figure to twelve,
+ * and the last of an odd number takes the row only where two stand abreast.
+ */
+export const LeastWidthDivides: Story = {
+  render: () => (
+    <div data-testid="board">
+      {(["compact", "cards"] as const).flatMap((variant) =>
+        [1, 2, 3, 4, undefined].map((max) => (
+          <div key={`${variant}-${max}`} data-most={max ?? 99}>
+            {Array.from({ length: 12 }, (_, at) => (
+              <StatGroup key={at} variant={variant} max={max} minTileWidth={100}>
+                {Array.from({ length: at + 1 }, (__, n) => (
+                  <Stat key={n}>
+                    <StatLabel>Zelte</StatLabel>
+                    <StatValue>{n + 1}</StatValue>
+                  </Stat>
+                ))}
+              </StatGroup>
+            ))}
+          </div>
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const board = canvas.getByTestId("board");
+    const wrong: string[] = [];
+    for (const columns of [1, 2, 3, 4, 5, 6]) {
+      for (const over of [-1, 0, 40]) {
+        for (const part of board.children) {
+          const most = Number(part.getAttribute("data-most"));
+          for (const [at, group] of [...part.children].entries()) {
+            const variant = group.getAttribute("data-variant");
+            const gap = variant === "compact" ? 8 : 12;
+            const width = columns * (100 + gap) - gap + over;
+            board.style.width = `${width}px`;
+            const rows = rowsOf(group);
+            const wanted = inARow(at + 1, Math.floor((width + gap) / (100 + gap)), most);
+            const says = `${variant}, ${at + 1} on ${width}px, at most ${most}`;
+            if (rows[0]!.length !== wanted) wrong.push(`${says}: ${rows[0]!.length} in a row`);
+            const { right } = group.getBoundingClientRect();
+            const last = rows.at(-1)!.at(-1)!.getBoundingClientRect().right;
+            if (last > right + 0.6) wrong.push(`${says}: runs past the group`);
+            if (variant === "compact" && wanted === 2 && last < right - 0.6) {
+              wrong.push(`${says}: a hole beside the last`);
+            }
+          }
+        }
+      }
+    }
+    await expect(wrong).toEqual([]);
+  },
+};
+
+/** As a test: on a phone still two abreast, and one under the other where two have no room. */
+export const LeastWidthOnAPhone: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => (
+    <div data-testid="board">
+      {(["ruled", "cards"] as const).map((variant) => (
+        <Figures key={variant} variant={variant} minTileWidth={150} of={choices} />
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const board = canvas.getByTestId("board");
+    await expect(window.innerWidth).toBeLessThan(640);
+    for (const [width, wanted] of [
+      [600, [2, 1]],
+      [360, [2, 1]],
+      [290, [1, 1, 1]],
+    ] as const) {
+      board.style.width = `${width}px`;
+      for (const group of board.children) {
+        await expect(rowsOf(group).map((row) => row.length)).toEqual(wanted);
+      }
+    }
+  },
+};
+
+/** As a test: with letters twice the size a tile is twice as wide at the least, and nothing breaks. */
+export const LeastWidthAtTwiceTheSize: Story = {
+  ...LeastWidthLargeText,
+  play: async ({ canvas }) => {
+    const group = canvas.getByTestId("group");
+    for (const [width, wanted] of [
+      [1040, [3]],
+      [700, [2, 1]],
+      [400, [1, 1, 1]],
+    ] as const) {
+      group.style.width = `${width}px`;
+      await expect(rowsOf(group).map((row) => row.length)).toEqual(wanted);
+      await expect(unbroken(group)).toBe(true);
+    }
   },
 };

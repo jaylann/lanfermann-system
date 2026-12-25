@@ -203,6 +203,27 @@ describe("the most in a row", () => {
   });
 });
 
+describe("the least width of a tile", () => {
+  it("is a length that grows with the letters", () => {
+    const html = renderToStaticMarkup(<StatGroup variant="compact" minTileWidth={168} />);
+    expect(html).toContain('data-min-tile="168"');
+    expect(html).toContain('style="--stat-tile:10.5rem"');
+    const both = renderToStaticMarkup(<StatGroup max={3} minTileWidth={208} />);
+    expect(both).toContain('style="--stat-most:3;--stat-tile:13rem"');
+  });
+
+  it("is as if left out where it is no width", () => {
+    for (const variant of ["ruled", "compact"] as const) {
+      const none = renderToStaticMarkup(<StatGroup variant={variant} />);
+      for (const least of [0, -40, Number.NaN, undefined]) {
+        expect(renderToStaticMarkup(<StatGroup variant={variant} minTileWidth={least} />)).toBe(
+          none,
+        );
+      }
+    }
+  });
+});
+
 describe("the label's row", () => {
   const boxes = (html: string) => html.split("self-stretch").length - 1;
 
