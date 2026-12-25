@@ -2303,13 +2303,16 @@ Every component belongs to one of the four matters, and takes its treatment from
   edges fade where more columns wait while the rule above stays whole. The box it scrolls in is
   a stop for the keyboard and a named group, not a landmark: a page holds many tables, each
   under a heading, so a table in a `LabeledPart` or under a `CardBar` is named like its part and
-  the outline says the name once. Every column has a heading; one whose cells need no word
+  the outline says the name once. In a card its focus ring stands inside the card's edge, whole and
+  round where the card is, on a layer over the band of the column names, a row's wash and the fade
+  (an outline of the box itself is drawn under what the box holds); elsewhere it stands around the
+  box. Every column has a heading; one whose cells need no word
   above them (a row's menu, a checkbox) keeps its words for assistive tech only
   (`TableHead hideLabel`). A table of
   sentences (`content="text"`) starts every cell at the top of its row. On a phone a table of two
   or three columns of text can stack (`stack`): each row becomes a block under its first cell,
   every other cell named by its column, and the roles stay written out so it is still a table to
-  assistive tech. Rows that come and go while it is read (a file browser's list) take
+  assistive tech; in a card each of its lines keeps the card's 20px. Rows that come and go while it is read (a file browser's list) take
   `TableBody live`: they join and leave as the tiles of a `FileGrid` do, and the table keeps its
   height until the rows below have glided into the gap of one taken away. A column that matters
   less leaves where there is no room for it (`showFrom` on its heading and cells): by the screen

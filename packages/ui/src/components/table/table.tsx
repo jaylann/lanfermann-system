@@ -130,8 +130,7 @@ function TableBox({
         "has-[[data-slot=table-scroll]:focus-visible]:outline-offset-2",
         "has-[[data-slot=table-scroll]:focus-visible]:outline-accent",
         // In a card the card's edge opens and closes the table: no rule, the corners of the
-        // card clip the band of column names and the wash of the last row, and the focus ring
-        // stays inside the card's edge.
+        // card clip the band of column names and the wash of the last row.
         "in-data-[slot=card]:border-t-0 in-data-[slot=card]:before:hidden",
         "in-data-[slot=card]:overflow-clip in-data-[slot=card]:rounded-none",
         // Only where the table really is the card's first or last part: as the card's own child,
@@ -139,7 +138,7 @@ function TableBox({
         // column names keeps square corners, wrapper or not.
         "[[data-slot=card]>&:first-child]:rounded-t-xl [[data-slot=card]>:first-child>&:first-child]:rounded-t-xl",
         "[[data-slot=card]>&:last-child]:rounded-b-xl [[data-slot=card]>:last-child>&:last-child]:rounded-b-xl",
-        "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:-outline-offset-2",
+        ringInCard,
         containerClassName,
       )}
     >
@@ -179,6 +178,24 @@ function TableBox({
     </div>
   );
 }
+
+/**
+ * The focus ring of a table in a card. It stands inside the card's edge, over what the table holds,
+ * and the box's own outline is drawn under that: the band of the column names and the wash of a
+ * chosen row would cover it. So it is drawn once more, on a layer over the table that takes no
+ * press, and follows the box's corners. The box keeps its fade, which cuts no part of this ring.
+ */
+const ringInCard = [
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:outline-none",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:pointer-events-none",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:absolute",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:inset-0",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:z-1",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:rounded-[inherit]",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:outline-2",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:-outline-offset-2",
+  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:outline-accent",
+].join(" ");
 
 /*
  * The closer rhythm (`density="pane"`), where the table's box is under 36rem. What the cells keep
@@ -228,6 +245,8 @@ const stackedGroup = "in-data-stack:max-sm:block";
 const stackedRow = "in-data-stack:max-sm:block in-data-stack:max-sm:py-3";
 const stackedCell = [
   "in-data-stack:max-sm:block in-data-stack:max-sm:px-0 in-data-stack:max-sm:py-1 in-data-stack:max-sm:whitespace-normal",
+  // In a card every line keeps the card's 20px, not only the first and the last cell.
+  "in-data-[slot=card]:in-data-stack:max-sm:px-5",
   // The first cell names the row, so it reads as the block's title.
   "in-data-stack:max-sm:first:font-medium in-data-stack:max-sm:first:text-fg",
   "in-data-stack:max-sm:before:block in-data-stack:max-sm:before:pb-0.5 in-data-stack:max-sm:before:text-sm in-data-stack:max-sm:before:text-fg-muted in-data-stack:max-sm:before:content-[attr(data-label)]",
