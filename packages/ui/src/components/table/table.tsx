@@ -182,25 +182,21 @@ function TableBox({
 /**
  * The focus ring of a table in a card. It stands inside the card's edge, over what the table holds,
  * and the box's own outline is drawn under that: the band of the column names and the wash of a
- * chosen row would cover it. So it is drawn once more, on a layer over the table that takes no
- * press, and follows the box's corners. The box keeps its fade, which cuts no part of this ring.
+ * chosen row would cover it. So a layer over the table draws it instead, which takes no press and
+ * follows the box's corners. The layer is always there and empty; only its outline waits for the
+ * focus. The box keeps its fade, which cuts no part of this ring.
  */
 const ringInCard = [
+  "after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-[inherit]",
+  "after:-outline-offset-2 after:outline-accent",
   "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:outline-none",
-  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:pointer-events-none",
-  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:absolute",
-  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:inset-0",
-  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:z-1",
-  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:rounded-[inherit]",
   "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:outline-2",
-  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:-outline-offset-2",
-  "in-data-[slot=card]:has-[[data-slot=table-scroll]:focus-visible]:after:outline-accent",
 ].join(" ");
 
 /*
  * The closer rhythm (`density="pane"`), where the table's box is under 36rem. What the cells keep
- * beside and above them are variables the table sets, so a stacked table, which has none beside
- * them, needs no word about it; only wrapping has to be said again on the headings.
+ * beside and above them are variables the table sets, so a stacked table, whose cells set their own
+ * sides, needs no word about it; only wrapping has to be said again on the headings.
  */
 const paneRhythm = [
   "data-[rhythm=pane]:@max-xl:[--table-cell-x:0.375rem]",

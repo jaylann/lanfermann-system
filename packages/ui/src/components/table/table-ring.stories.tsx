@@ -194,13 +194,14 @@ export const Keyboard: Story = {
       const box = canvasElement.querySelector<HTMLElement>(`${at} [data-slot="table-container"]`)!;
       const scroll = box.querySelector<HTMLElement>('[data-slot="table-scroll"]')!;
       await step(name, async () => {
-        await expect(getComputedStyle(box, "::after").content).toBe("none");
+        await expect(getComputedStyle(box, "::after").outlineStyle).toBe("none");
         await userEvent.tab();
         await expect(scroll).toHaveFocus();
         const own = getComputedStyle(box);
         if (name === "no-card") {
           await expect(own.outlineStyle).toBe("solid");
           await expect(own.outlineOffset).toBe("2px");
+          await expect(getComputedStyle(box, "::after").outlineStyle).toBe("none");
           return;
         }
         const ring = getComputedStyle(box, "::after");
