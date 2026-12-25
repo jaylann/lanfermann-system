@@ -1,5 +1,7 @@
 import { numberFormat } from "@/internal/number-places";
 
+import { chartFormat, type ChartFormatFunction, isNothing } from "./format";
+
 /**
  * Steps and changes: the maths of a `Waterfall` (a result built from gains and losses) and a
  * `Dumbbell` (a value before and after), and the signed figures both write. Pure and
@@ -83,12 +85,20 @@ export function relativeChange(from: number, to: number): number | null {
 /**
  * A figure with its sign written out: „+12.400 €“, „−3.100 €“ (the typographic minus), and
  * „±0 €“ for what rounds to nothing, so the direction is said in the figure and never left to a
- * colour.
+ * colour. A function writes the size alone, and the sign stands before its text.
  */
 export function signedFormat(
   locale: Intl.LocalesArgument = "de-DE",
-  options: Intl.NumberFormatOptions = {},
+  options: Intl.NumberFormatOptions | ChartFormatFunction = {},
 ): (value: number) => string {
+  if (typeof options === "function") {
+    const { value: write } = chartFormat(locale, options);
+    return (value) => {
+      const [size, nought] = [write(Math.abs(value)), write(0)];
+      if (Number.isNaN(value)) return size;
+      return isNothing(size, nought) ? `±${nought}` : `${value < 0 ? "−" : "+"}${size}`;
+    };
+  }
   const signed = numberFormat(locale, { ...options, signDisplay: "exceptZero" });
   const bare = numberFormat(locale, { ...options, signDisplay: "never" });
   return (value) => {

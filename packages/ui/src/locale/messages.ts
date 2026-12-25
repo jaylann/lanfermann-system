@@ -141,7 +141,10 @@ const german = {
     markersCount: (count: number) => `${count} Ereignisse`,
     /** The column of a chart's table for the lines a caller adds to its readout. */
     details: "Weitere Angaben",
-    /** In the place of a value at a moment a time chart knows and has no value for. */
+    /**
+     * In the place of a value at a moment a time chart knows and has no value for, and of one nobody
+     * counted in a bar chart.
+     */
     quiet: "Kein Wert",
     /** For a chart of a group at a moment only the others have. */
     missing: "Keine Daten",
@@ -151,6 +154,8 @@ const german = {
      */
     usualLevel: (from?: string) => (from ? `üblich, ab ${from}` : "üblich"),
     usualAt: (value: string) => `üblich ${value}`,
+    /** After how far a value lies beyond it: „+392 gegenüber üblich“. */
+    againstUsual: "gegenüber üblich",
     asUsual: "wie sonst",
     allAsUsual: (from?: string) => (from ? `wie sonst, ab ${from}` : "wie sonst"),
     /** Before the figures of a stretch whose last days are still being counted. */
@@ -208,6 +213,10 @@ const german = {
       reachedAbout: "erreicht etwa",
       /** While nobody can estimate it. */
       unsaid: "Wohin es geht, lässt sich noch nicht sagen.",
+      /** What a distance in a ranking is counted in, after its figure: „4,5 Plätze“, „1 Platz“. */
+      places: (count: number): string => (count === 1 ? "Platz" : "Plätze"),
+      /** Words around such a distance where it is one place: „Es fehlt voraussichtlich 1 Platz“. */
+      onePlace: (words: string): string => words.replace("fehlen", "fehlt"),
     },
     category: "Kategorie",
     step: "Schritt",
@@ -342,6 +351,15 @@ const german = {
     either: "Zufall oder Erwartung, beides ist möglich",
     /** Behind the figures where nobody can say how far chance reaches (`chance={null}`). */
     noChance: "Zufall nicht bekannt",
+    /**
+     * The same where it is known how far at least, and how that is said: „Zufall, mindestens ±6 %“ at
+     * the last day, „mindestens ±10,6 %“ of one that is read.
+     */
+    leastChance: "Zufall nicht genau bekannt",
+    chanceAtLeast: (size: string) => `Zufall, mindestens ${size}`,
+    atLeast: (size: string) => `mindestens ${size}`,
+    /** Behind the change so far, on the days before the first one that is judged (`judgedFrom`). */
+    judgedFrom: (day: string) => `beurteilt ab ${day}`,
     /** The same in a row, where there is room for two or three words. */
     tellsShort: (day: string) => `Erkennbar ab ${day}`,
     neverShort: "Nicht zu erkennen",
@@ -410,6 +428,8 @@ const german = {
     noLimits: "ohne Grenzen",
     /** Under a value that is not final yet. */
     counting: "läuft noch",
+    /** Heard before why a figure is not held against the limits: „nicht bewertet: anders gemessen“. */
+    unrated: "nicht bewertet",
   },
   /** What is missing to a goal, and what the open steps would fill of it (`Shortfall`). */
   shortfall: {
@@ -417,6 +437,8 @@ const german = {
     goal: "Ziel",
     /** Before what a step brings at most: „bis 148 €“. */
     upTo: "bis",
+    /** The same before an estimate, and before a sum with one in it: „etwa 40 €“. */
+    about: "etwa",
     /** In the place of a value nobody knows, and after how many of them there are. */
     unknown: "unbekannt",
     /** Between what the known steps bring and how many are unknown: „bis 288 € und 2 unbekannt“. */
@@ -447,6 +469,17 @@ const german = {
     of: "von",
     /** After all that is missing: „4.020 € bis zum Ziel“. */
     toGoal: "bis zum Ziel",
+    /** What steps and gap are counted in for a place in a ranking: „4,5 Plätze“, „1 Platz“. */
+    places: (count: number): string => (count === 1 ? "Platz" : "Plätze"),
+    /** The same after `of`: „von 4,5 Plätzen“. */
+    ofPlaces: (count: number): string => (count === 1 ? "Platz" : "Plätzen"),
+    /** Words around what stays missing (`missingAll` and its kin) where that is one place: „1 Platz fehlt“. */
+    onePlace: (words: string): string => words.replace("fehlen", "fehlt"),
+    /**
+     * Those words, and `enoughFor`, where a step brings about its amount: what stays missing is then no
+     * least, and nothing is exact.
+     */
+    roughly: (words: string): string => words.replace(/mindestens|genau/, "etwa"),
     /**
      * Around what stays missing with every step: under the figure, the same in a narrow column, and
      * before it in a line, in full, and in two shorter forms for a line that is as long as the gap. A
@@ -539,6 +572,8 @@ const german = {
     /** Over the counts, and before one in words: „Gewirkt 11 von 13“. */
     worked: "Gewirkt",
     of: (judged: string) => `von ${judged}`,
+    /** What all tries of a kind came to, over the sums under the counts. */
+    sum: "Zusammen",
     /** The nought of the scale, and the ground around it. */
     usual: "Üblich",
     chance: "Im Rahmen des Zufalls",
@@ -1055,8 +1090,12 @@ const german = {
      * How many of all events moved the figure, in one sentence, and how often it moved with nothing
      * noted for it (which is no event).
      */
-    answer: (moved: number, events: number, unnoted: number) => {
+    answer: (moved: number, events: number, unnoted: number, uncounted: number) => {
       const often = unnoted === 1 ? "einmal" : `${unnoted}-mal`;
+      const all = unnoted + uncounted;
+      // No event is counted, and yet one has a name there: it was entered.
+      if (events === 0 && uncounted > 0)
+        return `${all === 1 ? "Einmal" : `${all}-mal`} hat sich etwas bewegt.`;
       if (events === 0)
         return unnoted === 0
           ? "Nichts eingetragen."
@@ -1078,8 +1117,19 @@ const german = {
       way === "even"
         ? "zusammen wie üblich"
         : `zusammen ${way === "less" ? "weniger" : "mehr"} als üblich`,
+    /**
+     * The same where nothing may say which way it went. A noun, as „zusammen“ would read on into the
+     * „wie üblich“ that may stand right under it.
+     */
+    sum: "Summe",
     /** At the line all of it is held against. */
     usual: "wie üblich",
+    /**
+     * Between the count of the steps without words in the drawing and what they came to. `alone` where
+     * no step has any.
+     */
+    steps: (count: number, alone: boolean): string =>
+      `${alone ? "" : "weitere "}${count === 1 ? "Stufe mit" : "Stufen mit zusammen"}`,
     /** After the count of what moved nothing: beside what did, and where nothing did. */
     others: (count: number): string => (count === 1 ? "anderes" : "andere"),
     events: (count: number): string => (count === 1 ? "Ereignis" : "Ereignisse"),
@@ -1244,7 +1294,7 @@ const german = {
   },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
-    none: "n/a",
+    none: "k.\u00a0A.",
     notMeasured: "Nicht gemessen",
     /**
      * After the score and its band, for assistive tech, how it moved against the earlier one:
@@ -1525,6 +1575,7 @@ export const en: Messages = {
     missing: "No data",
     usualLevel: (from) => (from ? `usual, from ${from}` : "usual"),
     usualAt: (value) => `usually ${value}`,
+    againstUsual: "against the usual",
     asUsual: "as usual",
     allAsUsual: (from) => (from ? `as usual, from ${from}` : "as usual"),
     soFar: "so far",
@@ -1560,6 +1611,8 @@ export const en: Messages = {
       reached: "reached",
       reachedAbout: "reached around",
       unsaid: "Where it is heading cannot be said yet.",
+      places: (count) => (count === 1 ? "place" : "places"),
+      onePlace: (words) => words,
     },
     category: "Category",
     step: "Step",
@@ -1648,6 +1701,10 @@ export const en: Messages = {
       `the expected ${size} is too little for ${isOver ? "" : "at most "}${days === 1 ? "one counted day" : `${days} counted days`}`,
     either: "chance or the expectation, both are possible",
     noChance: "chance not known",
+    leastChance: "chance not known exactly",
+    chanceAtLeast: (size) => `chance, at least ${size}`,
+    atLeast: (size) => `at least ${size}`,
+    judgedFrom: (day) => `judged from ${day}`,
     tellsShort: (day) => `Would show from ${day}`,
     neverShort: "Would not show",
     neverLater: "would not show",
@@ -1698,10 +1755,12 @@ export const en: Messages = {
     noLimit: "no limit",
     noLimits: "no limits",
     counting: "still counting",
+    unrated: "not rated",
   },
   shortfall: {
     goal: "Goal",
     upTo: "up to",
+    about: "about",
     unknown: "unknown",
     and: "and",
     step: "step",
@@ -1720,6 +1779,11 @@ export const en: Messages = {
     then: "then",
     of: "of",
     toGoal: "to the goal",
+    places: (count) => (count === 1 ? "place" : "places"),
+    ofPlaces: (count) => (count === 1 ? "place" : "places"),
+    onePlace: (words) => words,
+    roughly: (words) =>
+      words.replace("or more", "or so").replace("at least", "about").replace("exactly", "roughly"),
     missingAll: {
       under: "or more missing, even with every step",
       brief: "missing with every step",
@@ -1786,6 +1850,7 @@ export const en: Messages = {
   trackRecord: {
     worked: "Worked",
     of: (judged) => `of ${judged}`,
+    sum: "In total",
     usual: "Usual",
     chance: "Within chance",
     worse: "Backfired",
@@ -2177,7 +2242,9 @@ export const en: Messages = {
     runFirst: (entries) => `${entries} without a result of their own`,
   },
   impact: {
-    answer: (moved, events, unnoted) => {
+    answer: (moved, events, unnoted, uncounted) => {
+      const all = unnoted + uncounted;
+      if (events === 0 && uncounted > 0) return `It moved ${all === 1 ? "once" : `${all} times`}.`;
       if (events === 0)
         return unnoted === 0
           ? "Nothing entered."
@@ -2199,7 +2266,10 @@ export const en: Messages = {
       way === "even"
         ? "as usual in total"
         : `${way === "less" ? "less" : "more"} than usual in total`,
+    sum: "Sum",
     usual: "as usual",
+    steps: (count, alone) =>
+      `${alone ? "" : "more "}${count === 1 ? "step of" : "steps adding up to"}`,
     others: (count) => (count === 1 ? "other" : "others"),
     events: (count) => (count === 1 ? "event" : "events"),
     chance: (count) => `${count} within chance`,

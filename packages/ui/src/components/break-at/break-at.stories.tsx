@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
+import { expect } from "storybook/test";
 
 import { Code } from "@/components/code/code";
 import { Text } from "@/components/text/text";
@@ -128,4 +129,57 @@ export const Id: Story = {
       </Column>
     </div>
   ),
+};
+
+/**
+ * As a test: what is named by the text is named by the whole of it, and it is copied
+ * whole. Chromium puts a space into the name for each `<wbr>` it does not find hidden. A name worked
+ * out in the page (`getByRole`) knows nothing of that, so it is the hiding that is held here.
+ */
+export const Named: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 420 } } },
+  render: (args) => (
+    <div className="flex w-44 flex-col items-start gap-4 text-fg">
+      <a href="#adresse" className="text-accent underline">
+        <BreakAt {...args} />
+      </a>
+      <h2 className="font-semibold">
+        <BreakAt {...args} />
+      </h2>
+      <button type="button" className="w-full rounded-md border border-line p-2 text-left">
+        <BreakAt {...args} />
+      </button>
+      <table className="w-full table-fixed">
+        <thead>
+          <tr>
+            <th scope="col" className="text-left">
+              Adresse
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <BreakAt {...args} />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  ),
+  play: async ({ args, canvas, canvasElement, step }) => {
+    const { text } = args;
+    await step("no break is there for assistive tech", async () => {
+      await expect(canvasElement.querySelectorAll("wbr").length).toBeGreaterThan(4);
+      await expect(canvasElement.querySelector("wbr:not([aria-hidden=true])")).toBeNull();
+    });
+    await step("copied whole, and broken into lines", async () => {
+      const link = canvas.getByRole("link", { name: text });
+      await expect(link.firstElementChild!.getClientRects().length).toBeGreaterThan(1);
+      const selection = window.getSelection()!;
+      selection.selectAllChildren(link);
+      await expect(selection.toString()).toBe(text);
+      selection.removeAllRanges();
+    });
+  },
 };

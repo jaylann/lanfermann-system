@@ -60,8 +60,11 @@ export type RateStretch = {
   unusual?: boolean;
 };
 
-/** What a course is held against (`usual` of a `RateChart`): a share, or what it was counted on. */
-export type RateUsual = number | { part: number; whole: number };
+/**
+ * What a course is held against (`usual` of a `RateChart`): a share, what it was counted on, or a share
+ * and about how many it rests on.
+ */
+export type RateUsual = number | { part: number; whole: number } | { rate: number; about: number };
 
 /** A stretch as it is read. */
 export type Read = {
@@ -101,8 +104,8 @@ export type Course = {
   end: number;
   /** The usual share; null where there is nothing to hold a stretch against. */
   usual: number | null;
-  /** What the usual was counted on, where it was named by its counts. */
-  usualCounts: Exclude<RateUsual, number> | null;
+  /** What the usual rests on, where that was named with it: its counts, or about how many. */
+  usualOn: Exclude<RateUsual, number> | null;
   /** Whether the counts are a share: each of `part` one of `whole`. */
   share: boolean;
   /** The shares at the foot and at the head of the plot. */
@@ -167,15 +170,20 @@ const isRate = (value: number | undefined, share: boolean): value is number =>
 
 /**
  * The usual a caller names, and how many it was counted on: Infinity for a rate by itself, which is
- * taken as exact. Null for what is none.
+ * taken as exact, and whole ones where it is `about` so many. Null for what is none.
  */
 function namedUsual(
   given: RateUsual | undefined,
   share: boolean,
-): { usual: number; on: number } | null {
+): { usual: number; on: number; about: boolean } | null {
+  const about = typeof given === "object" && "about" in given;
   const [usual, on] =
-    typeof given === "object" ? [given.part / given.whole, given.whole] : [given, Infinity];
-  return isRate(usual, share) && on > 0 ? { usual, on } : null;
+    typeof given !== "object"
+      ? [given, Infinity]
+      : "about" in given
+        ? [given.rate, Math.round(given.about)]
+        : [given.part / given.whole, given.whole];
+  return isRate(usual, share) && on > 0 ? { usual, on, about } : null;
 }
 
 /** The verdict on a stretch, which is the page's where it gives one (`unusual`). */
@@ -251,12 +259,13 @@ export function courseOf(
   });
   // One stretch by itself is its own usual: nothing to hold it against.
   const compared = known.filter(({ whole }) => whole !== null && whole > 0).length > 1;
-  const { usual, on } = namedUsual(given, isShare) ?? {
+  const { usual, on, about } = namedUsual(given, isShare) ?? {
     usual: compared ? usualOf(known) : null,
     on: Infinity,
+    about: false,
   };
 
-  const against = { on, share: isShare };
+  const against = { on, about, share: isShare };
   const read = known.map((one, index): Read => {
     const span = spans[index]!;
     const before = spans[index - 1];
@@ -305,7 +314,7 @@ export function courseOf(
     start,
     end,
     usual,
-    usualCounts: typeof given === "object" && on < Infinity ? given : null,
+    usualOn: typeof given === "object" && on < Infinity ? given : null,
     share: isShare,
     // Nothing but the usual: it stands half way up.
     domain: high > low ? [low, high] : [(usual ?? 0) - 1, (usual ?? 0) + 1],

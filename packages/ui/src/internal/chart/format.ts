@@ -10,11 +10,20 @@ export type ChartFormat = {
   value: (value: number) => string;
   /**
    * How the lines of one axis are written, given all of them: the lines decide the decimals
-   * together (`axisDigits`), so a quarter step reads „0,25“ and not „0,3“.
+   * together (`axisDigits`), so a quarter step reads „0,25“ and not „0,3“. A function is told the
+   * decimals of each line instead (`lineDecimals`); `own` is the line that stands at a value and at no
+   * step (the top of a spike), which a function writes as it writes that value.
    */
-  axisFor: (ticks: readonly number[]) => (value: number) => string;
+  axisFor: (ticks: readonly number[], own?: number) => (value: number) => string;
   /** A share of a whole, „38 %“. */
   share: (value: number) => string;
+  /**
+   * The number a value is read as once it is written: 127.6 in whole numbers is 128. For a figure
+   * that stands beside the two it comes from, so that a reader who works it out gets the same. What
+   * a function writes cannot be read back: there it is the value itself without what adding floats
+   * leaves, and the figure may be a step of its rounding off the two beside it.
+   */
+  written: (value: number) => number;
 };
 
 /**
@@ -39,6 +48,45 @@ export type ChartFormatBand = { below?: number; options: Intl.NumberFormatOption
  * decide their decimals themselves. Plain data, so a Server Component can pass it.
  */
 export type ChartNumberFormat = Intl.NumberFormatOptions | readonly ChartFormatBand[];
+
+/**
+ * A chart's `format` as a function: writes one amount as text, for what `Intl` cannot say. It is
+ * called with the chart's locale as the kit's own formatters are, so `formatDuration` („2,5 s“,
+ * „1 min 20 s“) can be handed over as it is:
+ *
+ * ```ts
+ * const exact: ChartFormatFunction = (seconds, { locale, decimals = 2 }) =>
+ *   formatDuration(seconds, { locale, decimals });
+ * ```
+ *
+ * `decimals` is there for the lines of an axis only: how many that line needs, none for a whole one,
+ * so this writes „2,48 s“ for a value and „2 s“ beside a line. Pass it on, also where the function
+ * counts in another unit: `(ms, options) => formatDuration(ms / 1000, options)` is asked for „1,5 s“
+ * at 1500. One that rounds whatever it is told can write the same beside several lines of a narrow
+ * axis that is far from nought („1 h“ from 3601 to 3606 seconds).
+ *
+ * The lines are round as numbers, so seconds that are read as minutes take `step={60}`. A chart of a
+ * group with `stretches` finds its one line itself: hand it amounts in the unit they are read in,
+ * minutes to `(minutes, options) => formatDuration(minutes * 60, options)`. The text is never
+ * shortened, so beside an axis it should be short itself.
+ *
+ * An amount comes without what adding floats leaves. One below zero comes as it is, and where the
+ * function has no words for it (a span of time has none: „0 s“) the chart writes the minus before its
+ * size, as it writes the sign of what lies beyond the usual. Its text is not read back: a difference
+ * is that of the values themselves and may be a step of the rounding off the two figures beside it.
+ * Hand over rounded values where that would show. While figures are masked, what the function writes
+ * around the digits of nought stays beside the glyphs, but no unit with a digit of its own
+ * („l/100 km“), which cannot be told from the number.
+ *
+ * It has to write the same text for the same amount every time. Written inline it works; outside the
+ * component, or in `useCallback`, nothing is worked out again when the page renders. A Server
+ * Component can't hand a function over: write the chart in a component of your own with
+ * `"use client"`, and the charts of a group together with their group.
+ */
+export type ChartFormatFunction = (
+  amount: number,
+  options: { locale: string; decimals?: number },
+) => string;
 
 function isBanded(format: ChartNumberFormat): format is readonly ChartFormatBand[] {
   return Array.isArray(format);
@@ -71,8 +119,16 @@ export function optionsFor(
   return bandFor(bandsOf(format), value)?.options ?? {};
 }
 
-/** The options an axis starts from: the last band's, the one of the largest values. */
-export function axisFormat(format: ChartNumberFormat | undefined): Intl.NumberFormatOptions {
+/**
+ * The options an axis starts from: the last band's, the one of the largest values. A function
+ * writes the axis as well.
+ */
+export function axisFormat(format: ChartNumberFormat | undefined): Intl.NumberFormatOptions;
+export function axisFormat(
+  format: ChartNumberFormat | ChartFormatFunction | undefined,
+): Intl.NumberFormatOptions | ChartFormatFunction;
+export function axisFormat(format: ChartNumberFormat | ChartFormatFunction | undefined) {
+  if (typeof format === "function") return format;
   return bandsOf(format).at(-1)?.options ?? {};
 }
 
@@ -158,10 +214,18 @@ export function axisOptions(
 /**
  * Whether a chart's values are whole numbers by the way the caller writes them: without
  * decimals (`maximumFractionDigits: 0`), and not as a percent, whose whole percents are
- * hundredths; in bands, every band so. The default of a chart's `integer`.
+ * hundredths; in bands, every band so; of a function, where it writes a half as it writes nought
+ * or one in the chart's language. The default of a chart's `integer`.
  */
-export function writesWhole(format: ChartNumberFormat | undefined): boolean {
+export function writesWhole(
+  format: ChartNumberFormat | ChartFormatFunction | undefined,
+  locale = "de-DE",
+): boolean {
   if (format === undefined) return false;
+  if (typeof format === "function") {
+    const text = (amount: number) => format(amount, { locale, decimals: 1 });
+    return [text(0), text(1)].includes(text(0.5));
+  }
   return bandsOf(format).every(
     ({ options }) => options.maximumFractionDigits === 0 && options.style !== "percent",
   );
@@ -173,16 +237,132 @@ export const shareOptions: Intl.NumberFormatOptions = {
   maximumFractionDigits: 0,
 };
 
+/** The parts of a written number that are its digits and its sign. */
+const NUMERAL = new Set(["minusSign", "integer", "decimal", "fraction"]);
+
+/** Reads back what `options` leave of a value. Of a short form („1,2 Mio.“) it is the value itself. */
+function readBack(options: Intl.NumberFormatOptions): (value: number) => number {
+  if (options.notation !== undefined && options.notation !== "standard") return (value) => value;
+  // The options decide what is rounded, and not the language: written in one that can be read.
+  const plain = numberFormat("en-US", {
+    ...options,
+    ...{ numberingSystem: "latn", useGrouping: false, signDisplay: "auto" },
+    ...(options.style === "currency" && { currencySign: "standard" }),
+  });
+  const whole = options.style === "percent" ? 100 : 1;
+  return (value) => {
+    if (!Number.isFinite(value)) return value;
+    const digits = plain.formatToParts(value).filter(({ type }) => NUMERAL.has(type));
+    return Number(digits.map((part) => part.value).join("")) / whole;
+  };
+}
+
+/** `amount` without what adding floats leaves: 0.7 + 0.1 is 0.8, also for who rounds it down. */
+export const withoutNoise = (amount: number) => Number(amount.toPrecision(15));
+
+/** The most decimals a line's label is looked at with, past those its number has. */
+const MORE_DIGITS = 6;
+
+/** How many decimals a number has: none in 20, two in 0.25, and none that adding floats left. */
+function decimalsOf(amount: number): number {
+  const [digits = "", power = 0] = String(withoutNoise(amount)).split("e");
+  const decimals = (digits.split(".")[1]?.length ?? 0) - Number(power);
+  // Twenty is the most every engine takes.
+  return Math.min(Math.max(decimals, 0), 20 - MORE_DIGITS);
+}
+
+/** Whether `long` is `short` with nothing but noughts more behind its number: „1 s“ and „1,000 s“. */
+function saysNoMore(short: string, long: string): boolean {
+  let same = 0;
+  while (same < short.length && short[same] === long[same]) same++;
+  const rest = short.slice(same);
+  return long.endsWith(rest) && /^\D?0*$/.test(long.slice(same, long.length - rest.length));
+}
+
+/**
+ * How many decimals a function is told for each of `lines`: the fewest that say where the line stands.
+ * Those of its number, unless the function counts in another unit (1500 ms are „1,5 s“, half a minute
+ * is „30 s“): then as many as leave nothing but noughts out. Lines no decimals end („1,666 min“) get
+ * one more, or as many as it takes to tell every line from the others.
+ */
+function lineDecimals(
+  lines: readonly number[],
+  write: (line: number, decimals: number) => string,
+): Map<number, number> {
+  const needs = new Map<number, number>();
+  const endless: number[] = [];
+  for (const line of lines) {
+    const own = decimalsOf(line);
+    const whole = write(line, own + MORE_DIGITS);
+    const fewest = Array.from({ length: own + MORE_DIGITS }, (_, digits) => digits).find((digits) =>
+      saysNoMore(write(line, digits), whole),
+    );
+    needs.set(line, fewest ?? own);
+    if (fewest === undefined) endless.push(line);
+  }
+  if (endless.length === 0) return needs;
+  for (let digits = 1; digits < MORE_DIGITS; digits++) {
+    for (const line of endless) needs.set(line, decimalsOf(line) + digits);
+    if (new Set([...needs].map(([line, each]) => write(line, each))).size === needs.size) break;
+  }
+  return needs;
+}
+
+/**
+ * Whether a size is written as nothing: as nought is, as nought in another unit („0 ms“) or as less
+ * than something („< 0,1 s“). A sign before it would say more than is known.
+ */
+export const isNothing = (size: string, nought: string) =>
+  size === nought || size.startsWith("<") || (/\d/.test(size) && !/[1-9]/.test(size));
+
+/** Of a function in one language: its key as text would be the same for all of them. */
+const writers = new WeakMap<ChartFormatFunction, Map<string, ChartFormat>>();
+
+/** How a chart writes its numbers by a function (`ChartFormatFunction`). */
+function functionFormat(locale: Intl.LocalesArgument, write: ChartFormatFunction): ChartFormat {
+  const language = String([locale].flat()[0]);
+  const found = writers.get(write)?.get(language);
+  if (found) return found;
+  const plain = numberFormat(locale);
+  const percent = numberFormat(locale, shareOptions);
+  const minus = plain.formatToParts(-1).find(({ type }) => type === "minusSign")?.value ?? "-";
+  const say = (amount: number, options: Parameters<ChartFormatFunction>[1]) => {
+    if (!Number.isFinite(amount)) return plain.format(amount);
+    const own = withoutNoise(amount);
+    const text = write(own, options);
+    if (own >= 0 || text !== write(0, options)) return text;
+    // Written like nought: it is that little, or the function has no words for less than nought.
+    const size = write(-own, options);
+    return isNothing(size, text) ? text : `${minus}${size}`;
+  };
+  const value = (amount: number) => say(amount, { locale: language });
+  const atLine = (line: number, decimals: number) => say(line, { locale: language, decimals });
+  const chart: ChartFormat = {
+    value,
+    axisFor: (ticks, own) => {
+      const steps = ticks.filter((tick) => tick !== own && Number.isFinite(tick));
+      const needs = lineDecimals(steps, atLine);
+      return (amount) =>
+        amount === own ? value(amount) : atLine(amount, needs.get(amount) ?? decimalsOf(amount));
+    },
+    share: (amount) => percent.format(amount),
+    written: withoutNoise,
+  };
+  writers.set(write, (writers.get(write) ?? new Map<string, ChartFormat>()).set(language, chart));
+  return chart;
+}
+
 const cache = new Map<string, ChartFormat>();
 
 /**
  * How a chart writes its numbers in `locale` by its `format`: a value in its band's options,
- * an axis in the last band's (`ChartNumberFormat`).
+ * an axis in the last band's (`ChartNumberFormat`), or both by a function.
  */
 export function chartFormat(
   locale: Intl.LocalesArgument = "de-DE",
-  format: ChartNumberFormat = {},
+  format: ChartNumberFormat | ChartFormatFunction = {},
 ): ChartFormat {
+  if (typeof format === "function") return functionFormat(locale, format);
   const key = JSON.stringify([locale, format]);
   const found = cache.get(key);
   if (found) return found;
@@ -191,6 +371,7 @@ export function chartFormat(
   const bands = bandsOf(format).map(({ below, options }) => ({
     below,
     writer: numberFormat(locale, options),
+    read: readBack(options),
   }));
   const chart: ChartFormat = {
     value: (value) => bandFor(bands, value)?.writer.format(value) ?? String(value),
@@ -200,6 +381,7 @@ export function chartFormat(
       return (value) => axis.format(value);
     },
     share: (value) => percent.format(value),
+    written: (value) => bandFor(bands, value)?.read(value) ?? value,
   };
   cache.set(key, chart);
   return chart;

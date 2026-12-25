@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { overflows, type TabRoom } from "./stat-tabs-fit";
+import { overflows, type TabRoom, winsLines } from "./stat-tabs-fit";
 
 const room = (column: number, value: number, change = 0): TabRoom => ({ column, value, change });
 
@@ -31,5 +31,21 @@ describe("whether a row of stat tabs has room", () => {
   it("has room without tabs, and for tabs that are not drawn", () => {
     expect(overflows([])).toBe(false);
     expect(overflows([room(0, 0, 0)])).toBe(false);
+  });
+});
+
+describe("whether a change goes under its figure", () => {
+  it("does where the names win more than the list grows", () => {
+    // Four of five names get a line back, and the list is even lower for it.
+    expect(winsLines({ cards: 394, names: 275 }, { cards: 374, names: 195 })).toBe(true);
+    expect(winsLines({ cards: 355, names: 235 }, { cards: 374, names: 195 })).toBe(true);
+  });
+
+  it("does not where one name's line costs every card one", () => {
+    expect(winsLines({ cards: 274, names: 118 }, { cards: 374, names: 98 })).toBe(false);
+  });
+
+  it("does not where no name wins, be the list as high as before", () => {
+    expect(winsLines({ cards: 374, names: 275 }, { cards: 374, names: 275 })).toBe(false);
   });
 });

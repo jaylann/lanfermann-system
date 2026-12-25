@@ -1,16 +1,40 @@
 "use client";
 
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useTouchElsewhere } from "@/internal/chart/cell-reading";
 import { useSaid } from "@/internal/chart/use-details";
 import { clickWithKeys } from "@/internal/link-click";
 
-import type { PlacedEvent } from "./impact";
+import { calledOf, type ImpactActive, type PlacedEvent } from "./impact";
 import type { View } from "./impact-parts";
 
 /** What is read: an event that moved the figure, or those that share a mark, by their `id`. */
 export type Reading = { key: string; ids: readonly string[]; by: "mouse" | "touch" | "keys" };
+
+/** What the pointer or a finger is on, and what the keys led to. */
+type Pointing = { pointed: Reading | null; led: Reading | null };
+
+/** For the rows of a list: the one that is read, or null as a mouse leaves it. */
+export type OnRead = (event: PlacedEvent | null, by: "mouse" | "touch") => void;
+
+/** The `data-slot` of a row of a list that is read. */
+export const ROW = "impact-list-row";
+
+/** What the figure tells the page of what is read, and what the page says is open or read elsewhere. */
+export type Linked = {
+  active: string | null;
+  onActiveChange?: (active: ImpactActive | null) => void;
+};
 
 /** The events that are read; none where one of them is gone from the list. */
 export function eventsOf({ impact }: View, { ids }: Reading): readonly PlacedEvent[] {
@@ -37,11 +61,13 @@ export function useReading(
   {
     order,
     keys,
+    linked: { active, onActiveChange },
     markAt = eventAt,
   }: {
     /** The events the keys go through. */
     order: readonly PlacedEvent[];
     keys: keyof typeof KEYS;
+    linked: Linked;
     /** The keys of the events whose mark lies under the pointer. */
     markAt?: (event: PointerEvent<HTMLElement>, view: View) => readonly number[];
   },
@@ -50,9 +76,57 @@ export function useReading(
   const [pointed, setPointed] = useState<Reading | null>(null);
   const [led, setLed] = useState<Reading | null>(null);
   const [said, say] = useSaid(view.masked);
-  const read = [pointed, led].find((one) => one && eventsOf(view, one).length > 0) ?? null;
+  const gone = (one: Reading | null) => one !== null && eventsOf(view, one).length === 0;
+  const read = [pointed, led].find((one) => one && !gone(one)) ?? null;
   /** What a finger had read before it came down: only the second press on a chip follows its link. */
   const before = useRef<string>(undefined);
+
+  // One whose event is gone is read no longer, also when the event comes back.
+  const [lost, setLost] = useState(0);
+  if (gone(pointed) || gone(led)) {
+    if (gone(pointed)) setPointed(null);
+    if (gone(led)) setLed(null);
+    if (gone(pointed ?? led)) setLost(lost + 1);
+  }
+  const activeOf = (one: Reading): ImpactActive => {
+    const [first, ...more] = eventsOf(view, one);
+    const events = [first!, ...more].map(({ own }) => own);
+    return { key: calledOf(first!), event: first!.own, events };
+  };
+  const tellLost = useEffectEvent(() => onActiveChange?.(read && activeOf(read)));
+  useEffect(() => {
+    if (lost > 0) tellLost();
+  }, [lost]);
+
+  /** Whether `active` has named what is read since: what this figure tells comes back to it. */
+  const [shared, setShared] = useState(false);
+  // Where figures share what is read and it is another one by now, this one is done, and tells nobody.
+  if (read && active !== null) {
+    const own = activeOf(read).key === active;
+    if (own && !shared) setShared(true);
+    else if (!own && shared) {
+      setShared(false);
+      setPointed(null);
+      setLed(null);
+    }
+  }
+  // What is read by now: a pointer may come and leave again before the figure is drawn anew.
+  const latest = useRef<Pointing>({ pointed: null, led: null });
+  useLayoutEffect(() => {
+    latest.current = { pointed, led };
+  });
+  /** Reads what the pointer or a finger is on, or what the keys led to, and tells of another one. */
+  const turn = (to: Partial<Pointing>) => {
+    const was = latest.current;
+    const now = { ...was, ...to };
+    latest.current = now;
+    setPointed(now.pointed);
+    setLed(now.led);
+    const next = now.pointed ?? now.led;
+    if (next?.key === (was.pointed ?? was.led)?.key) return;
+    setShared(false);
+    onActiveChange?.(next && activeOf(next));
+  };
 
   const readingOf = (events: readonly PlacedEvent[], by: Reading["by"]): Reading | null => {
     const ids = events.map(({ id }) => id);
@@ -60,7 +134,8 @@ export function useReading(
   };
   const point = (events: readonly PlacedEvent[], by: Reading["by"]) => {
     const next = readingOf(events, by);
-    if (next?.key !== pointed?.key || next?.by !== pointed?.by) setPointed(next);
+    const { pointed } = latest.current;
+    if (next?.key !== pointed?.key || next?.by !== pointed?.by) turn({ pointed: next });
   };
   const pointAt = (event: PointerEvent<HTMLElement>) => {
     const own = markAt(event, view);
@@ -71,8 +146,13 @@ export function useReading(
     );
   };
 
-  // What a finger reads stays until it presses somewhere else.
-  useTouchElsewhere(box, pointed?.by === "touch", () => setPointed(null));
+  // What a finger reads stays until it presses somewhere else. A press on a row of the list may be the
+  // start of a scroll: only a tap there reads another one.
+  useTouchElsewhere(box, pointed?.by === "touch", ({ target }) => {
+    const row = target instanceof Element && target.closest(`[data-slot="${ROW}"]`);
+    if (row && row.closest("figure") === box.current?.closest("figure")) return;
+    turn({ pointed: null });
+  });
 
   const plot = {
     ref: box,
@@ -85,7 +165,7 @@ export function useReading(
       if (event.pointerType === "mouse") pointAt(event);
     },
     onPointerLeave: (event: PointerEvent<HTMLElement>) => {
-      if (event.pointerType === "mouse") setPointed(null);
+      if (event.pointerType === "mouse") point([], "mouse");
     },
     onClickCapture: (event: MouseEvent<HTMLElement>) => {
       if (pointed?.by !== "touch" || before.current === pointed.key) return;
@@ -105,13 +185,11 @@ export function useReading(
           : { Home: 0, End: last }[event.key];
       if (to !== undefined) {
         event.preventDefault();
-        setPointed(null);
-        setLed(readingOf([order[to]!], "keys"));
+        turn({ pointed: null, led: readingOf([order[to]!], "keys") });
         say(sentenceOf(view, order[to]!));
       } else if (event.key === "Escape" && read) {
         event.preventDefault();
-        setPointed(null);
-        setLed(null);
+        turn({ pointed: null, led: null });
       } else if (event.key === "Enter" && now !== -1) {
         const link = event.currentTarget.querySelector<HTMLAnchorElement>(
           `[data-event="${order[now]!.key}"] a[href]`,
@@ -121,14 +199,14 @@ export function useReading(
         clickWithKeys(link, event);
       }
     },
-    onBlur: () => setLed(null),
+    onBlur: () => led && turn({ led: null }),
   };
   return {
     read,
     said,
     plot,
     /** For a list beside the drawing, whose rows are read as their marks are. */
-    onRead: (event: PlacedEvent | null) => point(event ? [event] : [], "mouse"),
+    onRead: ((event, by) => point(event ? [event] : [], by)) satisfies OnRead,
   };
 }
 

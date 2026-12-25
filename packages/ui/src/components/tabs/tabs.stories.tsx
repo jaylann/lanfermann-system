@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
 import { Badge } from "@/components/badge/badge";
+import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { Text } from "@/components/text/text";
 
 import { Tab, Tabs, TabsList, TabsPanel, TabsPanels } from "./tabs";
@@ -68,6 +69,76 @@ export const Overflowing: Story = {
       </TabsList>
     </Tabs>
   ),
+};
+
+const drawers = [
+  ["Eingang", 1284],
+  ["Angebote", 96],
+  ["Aufträge", 412],
+  ["Rechnungen", 2057],
+] as const;
+
+/**
+ * Each label with its figure, which rolls when it changes, in a place narrower than the row: the
+ * row scrolls, and every figure keeps its whole width.
+ */
+export const OverflowingFigures: Story = {
+  name: "Overflowing with figures",
+  parameters: { visual: { viewport: { width: 390, height: 160 } } },
+  render: () => (
+    <Tabs defaultValue="Eingang" className="w-[350px]">
+      <TabsList>
+        {drawers.map(([name, count]) => (
+          <Tab key={name} value={name}>
+            {name}
+            <RollingNumber value={count} className="font-normal text-fg-muted" />
+          </Tab>
+        ))}
+      </TabsList>
+    </Tabs>
+  ),
+};
+
+/** No figure in such a row gives way: each is as wide as it stands anywhere else. */
+export const FiguresKeepTheirWidth: Story = {
+  name: "Figures keep their width",
+  render: () => (
+    <div className="grid gap-4">
+      <div className="w-[200px]">
+        <Tabs defaultValue="Eingang">
+          <TabsList>
+            {drawers.map(([name, count]) => (
+              <Tab key={name} value={name}>
+                {name}
+                <RollingNumber value={count} />
+              </Tab>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
+      <p className="flex gap-4 text-control font-medium">
+        {drawers.map(([name, count]) => (
+          <RollingNumber key={name} value={count} />
+        ))}
+      </p>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const widthsIn = (selector: string) =>
+      [...canvasElement.querySelectorAll(`${selector} [data-slot="rolling-number"]`)].map(
+        (figure) => Math.round(figure.getBoundingClientRect().width),
+      );
+    // The columns stand in the place of the plain text once the script runs.
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="rolling-number"][data-live]'),
+      ).toHaveLength(8),
+    );
+    const row = canvasElement.querySelector<HTMLElement>('[data-slot="tabs-list"]')!;
+    await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    await expect(widthsIn("p").every((width) => width > 10)).toBe(true);
+    await expect(widthsIn('[data-slot="tab"]')).toEqual(widthsIn("p"));
+  },
 };
 
 /** Whether `element` stands wholly inside the visible part of `list`. */

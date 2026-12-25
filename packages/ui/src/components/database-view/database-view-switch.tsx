@@ -43,6 +43,7 @@ import {
 } from "@/components/menu/menu";
 import { MenuEntries, type MenuEntry } from "@/components/menu/menu-entries";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
+import { keepInView } from "@/components/scroll-fade/clear-of-fade";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { SectionSelect } from "@/components/section-select/section-select";
 import {
@@ -54,7 +55,6 @@ import { SelectField } from "@/components/select-field/select-field";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { listScroll } from "@/internal/popup";
 import { useReducedMotion } from "@/internal/reduced-motion";
-import { revealInRow } from "@/internal/reveal-in-row";
 import { WRITTEN } from "@/internal/word-change";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -826,7 +826,7 @@ function SegmentsRow({ value, children }: { value: string; children: ReactNode }
   const revealShown = (behavior: ScrollBehavior) => {
     const row = box.current;
     const segment = row?.querySelector<HTMLElement>('[data-slot="segment"][data-pressed]');
-    if (row && segment) revealInRow(row, segment, behavior);
+    if (row && segment) keepInView(row, segment, { behavior });
   };
   useEffect(() => {
     if (seen.current === value) return;
@@ -846,10 +846,12 @@ function SegmentsRow({ value, children }: { value: string; children: ReactNode }
     <ScrollFade
       ref={box}
       axis="x"
+      data-scroll-focus="own"
       // `static`: over what follows it, the padding would take presses that are not its own.
       // The browser scrolls to what takes the focus only where none of it was in sight.
       onFocus={({ currentTarget, target }) => {
-        if (target.matches(":focus-visible")) revealInRow(currentTarget, target, glide);
+        if (target.matches(":focus-visible"))
+          keepInView(currentTarget, target, { behavior: glide });
       }}
       className="static -mx-2 -mt-1.5 -mb-3 flex max-w-[calc(100%+1rem)] [scrollbar-width:none] px-2 pt-1.5 pb-3"
     >

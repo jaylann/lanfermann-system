@@ -17,6 +17,8 @@ export const INNER = 12;
 export const BESIDE = 20;
 /** How far under the river those who leave land, and their words begin. */
 const DROP = 36;
+/** Standing closer: the same, and how far a stream stands from the next one there. */
+const [LOW, NEAR] = [28, 10];
 /** Running down: how sharp a stream turns off, how far it reaches, and where the first one does. */
 export const TURN = 8;
 export const REACH = WIDE + 15;
@@ -252,7 +254,10 @@ function fallsFrom(
   bank: number,
   left: readonly PlanLoss[],
   thick: (value: number) => number,
-  place: (wide: number, loss: PlanLoss) => Pick<Fall, "at" | "to" | "inner"> & { room: number },
+  place: (
+    wide: number,
+    loss: PlanLoss,
+  ) => Pick<Fall, "at" | "to" | "inner" | "hangs"> & { room: number },
 ): PlanFall[] {
   const sorted = left
     .map((loss, index) => ({ loss, index, wide: thick(loss.value) }))
@@ -293,10 +298,17 @@ function fallsFrom(
 }
 
 /**
- * The river of a flow, so wide where the most of it runs. `turned` it runs down. Who leaves turns
- * off out of its lower edge (its right one, running down), the fewest first, so no two cross.
+ * How the river runs: across, across and `close`, where who leaves lands one under another and not
+ * side by side, or down.
  */
-export function planRiver(flow: PlanFlow, full: number, turned = false): RiverPlan {
+export type RiverForm = "across" | "close" | "down";
+
+/**
+ * The river of a flow, so wide where the most of it runs. Who leaves turns off out of its lower edge
+ * (its right one, running down), the fewest first, so no two cross.
+ */
+export function planRiver(flow: PlanFlow, full: number, form: RiverForm = "across"): RiverPlan {
+  const turned = form === "down";
   const { doors, steps, ends } = flow;
   const thick = scaleOf(flow, full);
   const courses = coursesOf(steps);
@@ -335,7 +347,8 @@ export function planRiver(flow: PlanFlow, full: number, turned = false): RiverPl
   const stays = (source: number, step: number) =>
     Math.max(0, known(source) - sum(steps[step]!.left.map(({ value }) => thick(value))));
   const land =
-    Math.max(0, ...wide, thick(sum(coming)), courses.includes("share") ? full : 0) + DROP;
+    Math.max(0, ...wide, thick(sum(coming)), courses.includes("share") ? full : 0) +
+    (form === "close" ? LOW : DROP);
   const falls = steps.flatMap(({ left }, step) => {
     if (left.length === 0) return [];
     const source = sourceOf(courses, step);
@@ -356,6 +369,11 @@ export function planRiver(flow: PlanFlow, full: number, turned = false): RiverPl
       }
       const room = Math.max(own, loss.words);
       const at = px(x);
+      // The words of each stand under those of the ones behind it, so only its water is in their way.
+      if (form === "close") {
+        x += own + NEAR;
+        return { at, to: 0, hangs: true, inner: INNER, room };
+      }
       x += room + BESIDE;
       return { at, to: land, inner: INNER, room };
     });

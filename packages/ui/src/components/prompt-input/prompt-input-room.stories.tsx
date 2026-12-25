@@ -28,7 +28,10 @@ export default meta;
 type Story = StoryObj;
 
 const MODELS = {
+  tiny: { value: "flux", label: "Flux 2", icon: PaintBoardIcon },
   short: { value: "gpt", label: "GPT Image 2.6", icon: ChatGptIcon },
+  fifteen: { value: "pro", label: "Nano Banana Pro", icon: PaintBoardIcon },
+  plain: { value: "plain", label: "Nano Banana Pro" },
   long: { value: "bild", label: "Nano Banana 3 mit Vorlage", icon: PaintBoardIcon },
 };
 const SHORT_CHIPS = ["Huber", "Werkbank", "Holz", "Sommer"];
@@ -150,6 +153,7 @@ const ROWS: Record<string, Row> = {
   "one short chip": { chips: SHORT_CHIPS.slice(0, 1) },
   "one long chip, long settings": { chips: LONG_CHIPS.slice(0, 1), summary: PIXELS },
   "two chips": { chips: ["Helle Flächen", "Huber"] },
+  "one short chip, short name": { model: "tiny", chips: SHORT_CHIPS.slice(0, 1) },
   "two chips, long model and settings": {
     model: "long",
     chips: ["Helle Flächen", "Huber"],
@@ -191,7 +195,8 @@ function lettersSeen(element: Element) {
 function seenIn(form: Element) {
   const one = (slot: string) => form.querySelector(`[data-slot="${slot}"]`);
   const all = (slot: string) => [...form.querySelectorAll(`[data-slot="${slot}"]`)];
-  const name = one("select-value")!.querySelector(".truncate")!;
+  // With a picture before it the name has a box of its own.
+  const name = one("select-value")!.querySelector(".truncate") ?? one("select-value")!;
   const chips = all("prompt-input-option");
   const inRow = chips.filter((chip) => wide(chip.closest('[data-slot="prompt-input-chosen"]')));
   return {
@@ -314,6 +319,9 @@ function must(holds: boolean, what: string, seen: Seen) {
   if (!holds) throw new Error(`${what}: ${JSON.stringify(seen)}`);
 }
 
+/** How many letters of a longer name are read before the last two settings go. */
+const SENSIBLE = 6;
+
 /** The order of what goes, that nothing goes unsaid, and that wider never shows less. */
 function holds(seen: Seen, wider: Seen | undefined, at: string): void {
   const { parts, set } = seen;
@@ -328,8 +336,19 @@ function holds(seen: Seen, wider: Seen | undefined, at: string): void {
   must(seen.letters >= 4 || (seen.letters === 0 && seen.modelPicture), `${at}, the model`, seen);
   must(!seen.label || seen.names.length === set, `${at}, the price's words go first`, seen);
   must(seen.names.length === 0 || seen.chips === set, `${at}, then the names`, seen);
+  // The outline says what the first part does, so no chip goes for it.
+  must(
+    seen.chips === set || !(seen.picture && parts[0]!),
+    `${at}, the outline before the chips`,
+    seen,
+  );
   must(seen.chips === 0 || !parts.includes(false), `${at}, then the chips`, seen);
-  must(seen.whole || (seen.chips === 0 && !parts.includes(true)), `${at}, the name last`, seen);
+  must(
+    seen.whole || (seen.chips === 0 && !parts.slice(2).includes(true)),
+    `${at}, the name after them and all but two of the settings`,
+    seen,
+  );
+  must(seen.whole || seen.letters >= SENSIBLE || !parts.includes(true), `${at}, the rest`, seen);
   if (!wider) return;
   must(wider.label || !seen.label, `${at}, words of the price`, seen);
   must(wider.chips >= seen.chips, `${at}, chips`, seen);
@@ -343,7 +362,13 @@ function holds(seen: Seen, wider: Seen | undefined, at: string): void {
     `${at}, parts`,
     seen,
   );
-  must(wider.letters >= seen.letters, `${at}, letters of the model`, seen);
+  // The name takes the room a part has left, and gives it back once the part has room again.
+  const back = wider.parts.filter(Boolean).length > parts.filter(Boolean).length;
+  must(
+    wider.letters >= (back && !wider.whole ? Math.min(SENSIBLE, seen.letters) : seen.letters),
+    `${at}, letters of the model`,
+    seen,
+  );
   must(wider.chevrons || !seen.chevrons, `${at}, chevrons`, seen);
 }
 
@@ -382,7 +407,7 @@ export const Pane: Story = {
   render: () => <Board />,
 };
 
-/** And on a phone: the settings go down to a word or their picture, and the name is cut last. */
+/** And on a phone: the name is cut for the settings, which go down to a word or their picture. */
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 420 } } },
   render: () => <Board />,
@@ -392,6 +417,88 @@ export const Phone: Story = {
 export const Narrowest: Story = {
   parameters: { visual: { viewport: { width: 320, height: 420 } } },
   render: () => <Board />,
+};
+
+const NAMES: Row[] = (["tiny", "fifteen", "plain", "long"] as const).flatMap((model) =>
+  [["16:9"], ["16:9", "1K"], ["16:9", "1K", "Hoch"]].map((summary) => ({
+    ...{ model, summary, words: "höchstens" },
+  })),
+);
+
+const Names = () => (
+  <div data-walk className="flex flex-col gap-3">
+    {NAMES.map((row, index) => (
+      <RowPrompt key={index} {...row} />
+    ))}
+  </div>
+);
+
+/**
+ * A short, a long and a longer name, one without a picture, each with one, two and three settings:
+ * the name is cut to a width it can still be told by before the last two of the settings go.
+ */
+export const NameAndSettings: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1320 } } },
+  render: () => <Names />,
+};
+
+/** The same on the narrowest phone. */
+export const NameAndSettingsNarrowest: Story = {
+  parameters: { visual: { viewport: { width: 320, height: 1320 } } },
+  render: () => <Names />,
+};
+
+/** As a test, from 430 to 320: "16:9 · 1K" stands as long as the name can be cut for it. */
+export const NameGivesWay: Story = {
+  render: () => <Names />,
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    const forms = [...canvasElement.querySelectorAll('[data-slot="prompt-input"]')];
+    let wider: Seen[] = [];
+    for (let width = 430; width >= 320; width -= 2) {
+      holder.style.width = `${width}px`;
+      await nextFrames();
+      const seenNow = forms.map((form, index) => {
+        const { model, summary } = NAMES[index]!;
+        const at = `${model}, ${summary?.length} at ${width}px`;
+        inOneLine(form, at);
+        const seen = seenIn(form);
+        holds(seen, wider[index], at);
+        return seen;
+      });
+      wider = seenNow;
+      // The row the issue tells of: 336px wide, a name of 15 letters with its picture.
+      if (width === 344) {
+        await expect(
+          box(forms[4]!.querySelector('[data-slot="prompt-input-actions"]')!).width,
+        ).toBe(336);
+        await expect(seenNow[4]).toMatchObject({ parts: [true, true], whole: false });
+      }
+    }
+  },
+};
+
+/** As a test: with a short name a chip has the room that the outline would take. */
+export const ChipBeforeTheOutline: Story = {
+  render: () => (
+    <div data-walk>
+      <RowPrompt model="tiny" chips={["Huber"]} summary={["16:9", "1K"]} words={undefined} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    const form = canvasElement.querySelector('[data-slot="prompt-input"]')!;
+    const stages = new Set<string>();
+    for (let width = 460; width >= 300; width -= 2) {
+      holder.style.width = `${width}px`;
+      await nextFrames();
+      const { chips, picture, parts } = seenIn(form);
+      if (parts[0]) stages.add(`${chips ? "chip" : "no chip"}, ${picture ? "outline" : "none"}`);
+    }
+    await expect([...stages]).toEqual(["chip, outline", "chip, none", "no chip, none"]);
+  },
 };
 
 /** As a test, narrower and wider again: one row, nothing over anything, the order of what goes. */
@@ -455,7 +562,7 @@ export const ServerPage: Story = {
     <div className="flex flex-col gap-3">
       {[800, 592, 448, 390, 320].map((width) => (
         <div key={width} style={{ width }}>
-          <Served chips={["Helle Flächen", "Huber"]} nonce="r4nd0m" />
+          <Served chips={["Helle Flächen", "Huber"]} nonce="only-once" />
           <RowPrompt chips={["Helle Flächen", "Huber"]} />
         </div>
       ))}
@@ -464,7 +571,7 @@ export const ServerPage: Story = {
   play: async ({ canvasElement }) => {
     await document.fonts.ready;
     for (const script of canvasElement.querySelectorAll("script")) {
-      await expect(script.nonce).toBe("r4nd0m");
+      await expect(script.nonce).toBe("only-once");
       // What the parser runs in a page, but not in `innerHTML`.
       const run = document.createElement("script");
       run.textContent = script.textContent;
@@ -646,7 +753,7 @@ export const UnseenWordsChange: Story = {
   render: () => <Prices />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await document.fonts.ready;
-    canvasElement.querySelector<HTMLElement>("[data-walk]")!.style.width = "300px";
+    canvasElement.querySelector<HTMLElement>("[data-walk]")!.style.width = "270px";
     await nextFrames();
     const form = canvasElement.querySelector('[data-slot="prompt-input"]')!;
     await expect(seenIn(form).parts).toEqual([false, false]);
@@ -705,8 +812,10 @@ export const ShortWord: Story = {
     };
     let width = 440;
     while ((await at(width)).parts[0]) width--;
+    // The name was cut before it went.
+    await expect(await at(width + 1)).toMatchObject({ whole: false, parts: [true] });
+    await expect((await at(width)).parts).toEqual([false]);
     await expect((await at(width + 1)).parts).toEqual([true]);
-    await expect(await at(width + 1)).toMatchObject({ whole: true, parts: [true] });
   },
 };
 

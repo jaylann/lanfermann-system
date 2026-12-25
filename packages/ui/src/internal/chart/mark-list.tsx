@@ -358,6 +358,24 @@ export function MarkList({
   }
   const sheet = useRef<HTMLDivElement>(null);
   const said = now ?? last.said;
+  const listed = said?.days.flags.filter(({ index }) => said.shown.days.includes(index)) ?? [];
+  const periodsAt = (index: number) => said?.days.periodsAt?.(index) ?? [];
+  // A period over every day that is listed is said once, at the head of them all.
+  const over =
+    listed.length < 2
+      ? []
+      : periodsAt(listed[0]!.index).filter(({ key }) =>
+          listed.every(({ index }) => periodsAt(index).some((period) => period.key === key)),
+        );
+  const entryAt = (index: number) => (marker: KeyedMarker) => (
+    <Happened
+      key={marker.key}
+      marker={marker}
+      date={said?.days.dayOf(marker, index)}
+      entry
+      onMarkerClick={onMarkerClick}
+    />
+  );
   return (
     <Popover
       // There before it opens, so that it comes in as every popover does.
@@ -397,59 +415,54 @@ export function MarkList({
             focusable
             className="flex max-h-[min(36rem,var(--available-height))] flex-col gap-3 rounded-[inherit] px-3.5 py-3"
           >
-            {said.days.flags
-              .filter(({ index }) => said.shown.days.includes(index))
-              .map(({ index, markers }) => {
-                const rows = said.shown.days.length === 1 ? (said.rowsAt?.(index) ?? []) : [];
-                const periods = said.days.periodsAt?.(index) ?? [];
-                const entry = (marker: KeyedMarker) => (
-                  <Happened
-                    key={marker.key}
-                    marker={marker}
-                    date={said.days.dayOf(marker, index)}
-                    entry
-                    onMarkerClick={onMarkerClick}
-                  />
-                );
-                return (
-                  <div key={index} className="flex flex-col">
-                    <p className="flex justify-between gap-3 text-xs text-fg-muted tabular-nums">
-                      {said.momentAt(index)}
-                      {markers.length > GLANCE && (
-                        <span>
-                          {/* A chart that calls them something else counts them by that. */}
-                          {label === messages.charts.markers
-                            ? messages.charts.markersCount(markers.length)
-                            : `${markers.length} ${label}`}
-                        </span>
-                      )}
-                    </p>
-                    {rows.length > 0 && (
-                      <ReadoutBody rows={rows} wraps className="mt-1 p-0 text-sm text-fg" />
+            {over.length > 0 && (
+              <ul data-slot="chart-list-periods" aria-label={also} className={entries}>
+                {said.days.inOrder(over).map(entryAt(listed[0]!.index))}
+              </ul>
+            )}
+            {listed.map(({ index, markers }) => {
+              const rows = said.shown.days.length === 1 ? (said.rowsAt?.(index) ?? []) : [];
+              const periods = periodsAt(index).filter((period) => !over.includes(period));
+              const entry = entryAt(index);
+              return (
+                <div key={index} className="flex flex-col">
+                  <p className="flex justify-between gap-3 text-xs text-fg-muted tabular-nums">
+                    {said.momentAt(index)}
+                    {markers.length > GLANCE && (
+                      <span>
+                        {/* A chart that calls them something else counts them by that. */}
+                        {label === messages.charts.markers
+                          ? messages.charts.markersCount(markers.length)
+                          : `${markers.length} ${label}`}
+                      </span>
                     )}
+                  </p>
+                  {rows.length > 0 && (
+                    <ReadoutBody rows={rows} wraps className="mt-1 p-0 text-sm text-fg" />
+                  )}
+                  <ul
+                    data-slot="chart-list-events"
+                    className={cn(
+                      entries,
+                      rows.length > 0
+                        ? "mt-2 border-t border-hairline pt-2 pointer-coarse:pt-0"
+                        : "mt-1.5 pointer-coarse:mt-0",
+                    )}
+                  >
+                    {said.days.inOrder(markers).map(entry)}
+                  </ul>
+                  {periods.length > 0 && (
                     <ul
-                      data-slot="chart-list-events"
-                      className={cn(
-                        entries,
-                        rows.length > 0
-                          ? "mt-2 border-t border-hairline pt-2 pointer-coarse:pt-0"
-                          : "mt-1.5 pointer-coarse:mt-0",
-                      )}
+                      data-slot="chart-list-periods"
+                      aria-label={also}
+                      className={cn(entries, "mt-3")}
                     >
-                      {said.days.inOrder(markers).map(entry)}
+                      {said.days.inOrder(periods).map(entry)}
                     </ul>
-                    {periods.length > 0 && (
-                      <ul
-                        data-slot="chart-list-periods"
-                        aria-label={also}
-                        className={cn(entries, "mt-3")}
-                      >
-                        {said.days.inOrder(periods).map(entry)}
-                      </ul>
-                    )}
-                  </div>
-                );
-              })}
+                  )}
+                </div>
+              );
+            })}
           </ScrollFade>
         </PopoverContent>
       )}

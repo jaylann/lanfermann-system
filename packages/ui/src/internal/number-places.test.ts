@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { mergePlaces, nextRolls, numberFormat, type Place, toPlaces } from "./number-places";
+import {
+  mergePlaces,
+  nextRolls,
+  numberFormat,
+  type Place,
+  type ShownPlace,
+  textPlaces,
+  toPlaces,
+} from "./number-places";
 
 const keys = (places: readonly Place[]) => places.map((place) => place.key);
 const de = numberFormat();
@@ -148,5 +156,75 @@ describe("mergePlaces", () => {
     const back = mergePlaces(leaving, toPlaces(de, -6).places);
     expect(back.map((place) => place.key)).toEqual(["minus", "i0"]);
     expect(back.every((place) => !place.leaving)).toBe(true);
+  });
+});
+
+describe("a sign beside a currency", () => {
+  /** What is drawn, from left to right. */
+  const drawn = (shown: readonly ShownPlace[]) =>
+    shown
+      .filter(({ leaving }) => !leaving)
+      .map((place) => (place.kind === "digit" ? place.digit : place.text))
+      .join("");
+  const usd = numberFormat("en-US", { style: "currency", currency: "USD" });
+  const francs = numberFormat("de-CH", { style: "currency", currency: "CHF" });
+
+  it("stands where the language writes it, before a prefix or after it", () => {
+    for (const [format, value] of [
+      [usd, -7.5],
+      [usd, 7.5],
+      [francs, -7.5],
+      [numberFormat("nl-NL", { style: "currency", currency: "EUR" }), -7.5],
+      [numberFormat("en-US", { style: "currency", currency: "USD", signDisplay: "always" }), 7.5],
+    ] as const) {
+      const { places, text } = toPlaces(format, value);
+      expect(drawn(mergePlaces([], places))).toBe(text);
+    }
+    expect(drawn(mergePlaces([], toPlaces(usd, -7.5).places))).toBe("-$7.50");
+  });
+
+  it("comes and goes there while the prefix stays the place it is", () => {
+    const loss = mergePlaces([], toPlaces(usd, -7.5).places);
+    const gain = mergePlaces(loss, toPlaces(usd, 7.5).places);
+    expect(gain.slice(0, 2).map(({ key, leaving }) => [key, leaving])).toEqual([
+      ["minus", true],
+      ["pre", false],
+    ]);
+    const again = mergePlaces(gain, toPlaces(usd, -7.5).places);
+    expect(drawn(again)).toBe("-$7.50");
+  });
+});
+
+describe("textPlaces", () => {
+  const said = (text: string, locale = "de-DE") => {
+    const { places, unit } = textPlaces(text, locale);
+    // Whatever it takes them for, together they are the text.
+    expect(
+      places.map((place) => (place.kind === "digit" ? place.digit : place.text)).join(""),
+    ).toBe(text);
+    return { keys: keys(places), unit };
+  };
+
+  it("reads a figure as the number format would have written it", () => {
+    const euro = numberFormat("de-DE", { style: "currency", currency: "EUR" });
+    for (const value of [0, 7.5, -1234.5, 1_234_567.89])
+      expect(textPlaces(euro.format(value), "de-DE")).toEqual(toPlaces(euro, value));
+    const dollar = numberFormat("en-US", { style: "currency", currency: "USD" });
+    for (const value of [0, -7.5, 1234.5])
+      expect(textPlaces(dollar.format(value), "en-US")).toEqual(toPlaces(dollar, value));
+  });
+
+  it("keeps what stands between two numbers as a place that stands", () => {
+    expect(said("12 min 34 s")).toEqual({
+      keys: ["i3", "i2", "g2", "i1", "i0", "post"],
+      unit: "| s",
+    });
+    expect(said("2,5 s").keys).toEqual(["i0", "decimal", "f1", "post"]);
+    // A decimal mark in one of several numbers is no more than a mark.
+    expect(said("1,5 h 20 min").keys).toEqual(["i3", "g3", "i2", "g2", "i1", "i0", "post"]);
+  });
+
+  it("is one place that stands where there is no digit", () => {
+    expect(said("kostenlos")).toEqual({ keys: ["pre"], unit: "kostenlos" });
   });
 });

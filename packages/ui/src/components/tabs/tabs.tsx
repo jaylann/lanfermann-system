@@ -3,9 +3,9 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { type ComponentProps, createContext, useContext, useEffect, useRef } from "react";
 
+import { keepInView } from "@/components/scroll-fade/clear-of-fade";
 import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import { useReducedMotion } from "@/internal/reduced-motion";
-import { revealInRow } from "@/internal/reveal-in-row";
 import { cn, mergeClassName } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 
@@ -59,7 +59,7 @@ export function TabsList({
     if (!row || wrap) return;
     const reveal = (behavior: ScrollBehavior) => {
       const tab = row.querySelector<HTMLElement>('[data-slot="tab"][data-active]');
-      if (tab) revealInRow(row, tab, behavior);
+      if (tab) keepInView(row, tab, { behavior });
     };
     reveal("instant");
     const observer = new MutationObserver(() => reveal(reduced ? "instant" : "smooth"));

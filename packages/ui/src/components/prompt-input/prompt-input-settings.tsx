@@ -35,7 +35,8 @@ export type PromptInputSettingsProps = {
   summary: ReactNode | readonly ReactNode[];
   /**
    * The main one drawn small before the summary (a shape's outline). In a tight row it goes before
-   * the parts do, and stands for them where none has room; without one a symbol of the kit's does.
+   * the chips and the parts do, since the first part says the same, and stands for them where none
+   * has room; without one a symbol of the kit's does.
    */
   picture?: ReactNode;
   /** The settings: a `PromptInputTiles` for each, or fields and sliders. */
@@ -146,12 +147,7 @@ export function PromptInputSettings({
         // Over or under its key, as the row's menus: beside it, it would lie on the price and send.
         collisionAvoidance={{ fallbackAxisSide: "none" }}
         aria-label={label}
-        className={cn(
-          "max-h-(--available-height) w-88 max-w-(--available-width) gap-4 *:shrink-0",
-          // A field or tile that takes the focus comes into view clear of the edge, ring and all.
-          "scroll-py-4 overflow-y-auto overscroll-contain",
-          className,
-        )}
+        className={cn("w-88 max-w-(--available-width) gap-4 *:shrink-0", className)}
       >
         {children}
       </PopoverContent>

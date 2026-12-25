@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { band, bends, css, loose, px, stretch } from "./shapes";
+import { bends, css, loose, px, stretch } from "./shapes";
 
-/** The middle of the curve of an edge, by the points `band` gives it: where it stands and how steep. */
+/** The middle of the curve of an edge, by the points `shortfall-band` gives it: where it stands, how steep. */
 function halfway(from: number, to: number, late: number, reach: number) {
   const [out, back] = [reach * 0.55 + late, reach * 0.45 + late];
   return {
@@ -49,30 +52,11 @@ describe("a stretch of the bar", () => {
 });
 
 describe("a band", () => {
-  const edge = (bar: string, chip: string) => ({ bar, chip, late: 0 });
-  const drawn = band(edge("0px", "40px"), edge("10px", "50px"), {
-    reach: 30,
-    past: 8,
-    way: "along",
-  });
-
-  it("runs from the bar to under the chip and back, in the same commands however it is given", () => {
-    expect(drawn.bent.match(/from|curve|line|close/g)).toEqual([
-      "from",
-      "curve",
-      "line",
-      "line",
-      "line",
-      "curve",
-      "close",
-    ]);
-    expect(drawn.bent).toContain("line to 40px 38px");
-  });
-
-  it("is a straight one where a browser does not know curves", () => {
-    expect(drawn.straight).toBe(
-      "polygon(0px 0px, 40px 30px, 40px 38px, 50px 38px, 50px 30px, 10px 0px)",
-    );
+  it("turns in the stylesheet where it is reckoned with here", () => {
+    const styles = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
+    for (const edge of ["late", "later"])
+      for (const turn of ["0.55", "0.45"])
+        expect(styles).toContain(`calc(var(--reach) * ${turn} + var(--${edge}))`);
   });
 
   it("keeps about its width on the way, however far it runs", () => {

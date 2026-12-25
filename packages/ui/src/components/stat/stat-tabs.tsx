@@ -37,13 +37,15 @@ export type StatTabsListProps = TabsPrimitive.List.Props & {
 const CardsContext = createContext<StatTabsLayout | undefined>(undefined);
 
 /**
- * The cards' layouts. Both of the wide ones have three tracks which every card takes over (`subgrid`), one for
- * its words, one for its figure and one for how it moved. In one row they stand under each other,
- * so the figures keep one line however many lines a name takes. One card under the other they are
- * columns, so the figures and the changes line up down the page; where the three have no room
- * beside each other (`data-tight`, `stat-tabs-fit.ts`), a change goes under its figure. Where a
- * long word has no room beside the figure even then (`data-narrow`), the words take the card's
- * whole width, and the figure and its change stand under them, one at each end.
+ * The cards' layouts. Both of the wide ones have three tracks which every card takes over
+ * (`subgrid`), one for its words, one for its figure and one for how it moved. In one row they stand
+ * under each other, so the figures keep one line however many lines a name takes; where a figure
+ * lacks a few px, all cards of the row come closer to what they hold (`data-closer`). One card under
+ * the other they are columns, so the figures and the changes line up down the page; where the three
+ * have no room beside each other, or names win at least what the list grows by (`data-tight`,
+ * `stat-tabs-fit.ts`), a change goes under its figure. Where a long word has no room beside the
+ * figure even then (`data-narrow`), the words take the card's whole width, and the figure and its
+ * change stand under them, one at each end.
  */
 const cardsList = {
   rows: "grid gap-y-3 grid-cols-[minmax(min(8rem,40%),1fr)_auto_auto] data-tight:grid-cols-[minmax(40%,1fr)_auto] data-narrow:grid-cols-[1fr_auto]",
@@ -54,11 +56,12 @@ const cardsList = {
 };
 
 const card = {
-  rows: "col-span-full grid grid-cols-subgrid items-center px-5 py-3",
+  // Closer is said of one row only, and only once the list has measured it (`stat-tabs-fit.ts`).
+  rows: "col-span-full grid grid-cols-subgrid items-center px-5 py-3 group-data-[closer=most]/stat-tabs:px-3 group-data-[closer=some]/stat-tabs:px-4",
   window:
-    "sm:group-not-data-squeezed/stat-tabs:col-span-1 sm:group-not-data-squeezed/stat-tabs:row-span-3 sm:group-not-data-squeezed/stat-tabs:grid-cols-1 sm:group-not-data-squeezed/stat-tabs:grid-rows-subgrid sm:group-not-data-squeezed/stat-tabs:items-start sm:group-not-data-squeezed/stat-tabs:py-4",
+    "sm:group-not-data-squeezed/stat-tabs:col-span-1 sm:group-not-data-squeezed/stat-tabs:row-span-3 sm:group-not-data-squeezed/stat-tabs:grid-cols-1 sm:group-not-data-squeezed/stat-tabs:grid-rows-subgrid sm:group-not-data-squeezed/stat-tabs:items-start sm:group-not-data-squeezed/stat-tabs:py-4 sm:group-data-[closer=most]/stat-tabs:py-3",
   container:
-    "@lg:group-not-data-squeezed/stat-tabs:col-span-1 @lg:group-not-data-squeezed/stat-tabs:row-span-3 @lg:group-not-data-squeezed/stat-tabs:grid-cols-1 @lg:group-not-data-squeezed/stat-tabs:grid-rows-subgrid @lg:group-not-data-squeezed/stat-tabs:items-start @lg:group-not-data-squeezed/stat-tabs:py-4",
+    "@lg:group-not-data-squeezed/stat-tabs:col-span-1 @lg:group-not-data-squeezed/stat-tabs:row-span-3 @lg:group-not-data-squeezed/stat-tabs:grid-cols-1 @lg:group-not-data-squeezed/stat-tabs:grid-rows-subgrid @lg:group-not-data-squeezed/stat-tabs:items-start @lg:group-not-data-squeezed/stat-tabs:py-4 @lg:group-data-[closer=most]/stat-tabs:py-3",
 };
 
 const cardValue = {
@@ -110,8 +113,10 @@ const cardWords =
  * `Badge`). Put the list on the ground, not into a `Card`, and what it chooses into a `Card` under
  * it. All cards are as wide and as high as each other, names wrap and are never cut, and the
  * figures stand on one line. The outline glides to the chosen card; under reduced motion it
- * changes in place. On a phone, or where a figure or a word has no room in the row, each card is
- * one compact row, one under the other. A very long word breaks where you put a soft hyphen
+ * changes in place. Where a figure or a word lacks a few pixels in the row, all cards keep less
+ * around what they hold, 16 or 12px in place of 20. On a phone, or where even that is too little,
+ * each card is one compact row, one under the other. Its word or change goes under the figure where
+ * that gives the names more lines back than it makes the list higher. A very long word breaks where you put a soft hyphen
  * (`\u00AD`); without one, and where the browser cannot hyphenate, it breaks anywhere once it is
  * wider than the card.
  *

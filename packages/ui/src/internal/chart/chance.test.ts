@@ -105,6 +105,25 @@ describe("a usual that was counted itself", () => {
     }
   });
 
+  it("counts whole cases of a usual that is only known on about so many", () => {
+    // 5 % of about 30 are 1.5 cases, and nobody has half a one: it says what two of 30 say, and the
+    // other way round what 1.4 say is what one says.
+    const own = { part: 7, whole: 30 };
+    const about = (cases: number, one = own) =>
+      verdictOf(one, cases / 30, 0.95, { on: 30, about: true });
+    const counted = (cases: number, one = own) => verdictOf(one, cases / 30, 0.95, { on: 30 });
+    for (let part = 0; part <= 30; part++) {
+      const one = { part, whole: 30 };
+      for (const cases of [0, 1, 2, 5, 12, 28, 30])
+        expect(about(cases, one)).toBe(counted(cases, one));
+    }
+    // Never does a little more of the usual make a higher share clearer.
+    const clear = [0.6, 0.9, 1, 1.4, 1.6, 2, 2.4].map((cases) => about(cases) === "above");
+    expect(clear).toEqual([...clear].sort().reverse());
+    // None of the few that were as good as seen is no sign that there are none.
+    expect(about(0.3, { part: 0, whole: 40 })).toBe("few");
+  });
+
   it("makes chance of what an exact usual called clear, where both are few", () => {
     const one = { part: 58, whole: 400 };
     // 2.92 deviations from an exact 20 %, 2.06 from one that was counted on 400 as well.
@@ -176,6 +195,31 @@ describe("a usual that was counted itself", () => {
             expect(told.slice(0, below + 1).every((one) => one === "below")).toBe(true);
             expect(above < 0 || told.slice(above).every((one) => one === "above")).toBe(true);
           }
+  });
+
+  it("goes on saying it where the counting out would begin again", () => {
+    // Beside 20 % of nine, 355 of 700 are clear by the room alone, since half of both together are
+    // enough of either kind. Beyond half there are fewer of the other kind again.
+    for (const against of [
+      { usual: 0.2, on: 9, about: true },
+      { usual: 2 / 9, on: 9 },
+      { usual: 0.3, on: 10 },
+      { usual: 0.67, on: 11, about: true },
+      { usual: 0.7, on: 25, about: true },
+      { usual: 0.246, on: 30, about: true },
+    ])
+      for (const whole of [40, 200, 450, 700])
+        for (const confidence of [0.9, 0.95, 0.99] as const) {
+          const told = Array.from({ length: whole + 1 }, (_, part) =>
+            verdictOf({ part, whole }, against.usual, confidence, against),
+          );
+          const [below, above] = [told.lastIndexOf("below"), told.indexOf("above")];
+          expect(told.slice(0, below + 1).filter((one) => one !== "below")).toEqual([]);
+          expect(above < 0 ? [] : told.slice(above).filter((one) => one !== "above")).toEqual([]);
+        }
+    const nine = { on: 9, about: true };
+    expect(verdictOf({ part: 355, whole: 700 }, 0.2, 0.95, nine)).toBe("above");
+    expect(verdictOf({ part: 394, whole: 700 }, 0.2, 0.95, nine)).toBe("above");
   });
 
   it("counts whole cases, also of a share that does not multiply back to them", () => {

@@ -420,6 +420,7 @@ function StickyCard({
           ref={scroller}
           data-slot="detail-pane-scroll"
           focusable
+          data-scroll-ring={undefined}
           className="min-h-0 scroll-py-10 [scrollbar-width:thin] rounded-[inherit] focus-visible:outline-hidden"
         >
           {padded ? (

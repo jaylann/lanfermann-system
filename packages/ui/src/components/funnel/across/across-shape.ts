@@ -239,6 +239,8 @@ export type Fall = {
   wide: number;
   /** How far across it reaches. */
   to: number;
+  /** That is counted from the lower end of its cell, however high the words are that it passes. */
+  hangs?: boolean | undefined;
   /** The radius of its inner bank. */
   inner: number;
   /** It comes from its words instead, and joins the river at the next line. */
@@ -255,8 +257,9 @@ const offOf =
 
 /** The outline of such a stream: its edge (`inset` 0), or the face inside it (1). */
 export function fallShape(piece: Fall, inset: 0 | 1): string {
-  const { from, wide, to, inner: radius, joins = false, reach, turned = false } = piece;
+  const { from, wide, to, inner: radius, joins = false, hangs, reach, turned = false } = piece;
   const point = pointOf(turned, reach);
+  const low = pointOf(turned, reach, hangs);
   const off = offOf(piece);
   const inner = insideOf(inset, wide <= THREAD && wideOf(from) <= THREAD + 1);
   const [[t, b], [l, r]] = [inner(from), inner([0, wide])];
@@ -268,10 +271,10 @@ export function fallShape(piece: Fall, inset: 0 | 1): string {
     `from ${point(start, t)}`,
     `line to ${point(off(-radius), t)}`,
     `curve to ${point(off(r), under)} with ${point(off(-radius + (r + radius) * CURVE), t)} / ${point(off(r), under - (under - t) * CURVE)}`,
-    `line to ${point(off(r), foot - corner)}`,
-    `curve to ${point(off(r - corner), foot)} with ${point(off(r), foot - corner * ROUND)} / ${point(off(r - corner * ROUND), foot)}`,
-    `line to ${point(off(l + corner), foot)}`,
-    `curve to ${point(off(l), foot - corner)} with ${point(off(l + corner * ROUND), foot)} / ${point(off(l), foot - corner * ROUND)}`,
+    `line to ${low(off(r), foot - corner)}`,
+    `curve to ${low(off(r - corner), foot)} with ${low(off(r), foot - corner * ROUND)} / ${low(off(r - corner * ROUND), foot)}`,
+    `line to ${low(off(l + corner), foot)}`,
+    `curve to ${low(off(l), foot - corner)} with ${low(off(l + corner * ROUND), foot)} / ${low(off(l), foot - corner * ROUND)}`,
     `line to ${point(off(l), under)}`,
     `curve to ${point(off(-radius), b)} with ${point(off(l), under - (under - b) * CURVE)} / ${point(off(-radius + (l + radius) * CURVE), b)}`,
     `line to ${point(start, b)}`,
@@ -296,16 +299,17 @@ export function pieceCorners(piece: Piece): string {
   ].join(", ")})`;
 }
 export function fallCorners(piece: Fall): string {
-  const { from, wide, to, inner, joins, reach, turned = false } = piece;
+  const { from, wide, to, inner, joins, hangs, reach, turned = false } = piece;
   const point = pointOf(turned, reach);
+  const low = pointOf(turned, reach, hangs);
   const off = offOf(piece);
   const start = joins ? past(0) : px(0);
   return `polygon(${[
     point(start, from[0]),
     point(off(-inner), from[0]),
     point(off(wide), from[1] + inner),
-    point(off(wide), to),
-    point(off(0), to),
+    low(off(wide), to),
+    low(off(0), to),
     point(off(0), from[1] + inner),
     point(off(-inner), from[1]),
     point(start, from[1]),
@@ -373,6 +377,57 @@ export function waitingLine(
     banks: along ? [b - 0.5] : [b - 0.5, outer],
   };
 }
+
+/**
+ * The same where it hangs from its words and nobody knows how far they are (`Fall.hangs`): the two
+ * bends that lead out of the river, each to where it runs straight down (`falls`, at an `x`, from a
+ * `y` on), and the `foot` that closes it, counted from `FOOT` px over the lower end of its cell.
+ */
+export function waitingDrop(
+  { from: [a, b], wide, inner }: Pick<Fall, "from" | "wide" | "inner">,
+  lead: number,
+  along = false,
+): { bends: Dashed[]; falls: { x: number; y: number }[]; foot: Dashed | null } {
+  const comes = Math.max(0, lead - inner);
+  if (isLine(wide)) {
+    const [x, y] = [Math.round(wide / 2), Math.round((a + b) / 2)];
+    const radius = inner + x;
+    const d = `M${-lead} ${y}L${-inner} ${y}A${radius} ${radius} 0 0 1 ${x} ${y + radius}`;
+    const long = wholeDashes(comes + quarter(radius, radius));
+    return { bends: [{ d, long }], falls: [{ x, y: y + radius }], foot: null };
+  }
+  const [near, far, under] = [0.5, wide - 0.5, b + inner];
+  const [out, inside] = [inner + wide - 0.5, inner + 0.5];
+  const [outer, deep] = [a + 0.5, under - a - 0.5];
+  // Beside a dashed line it begins where the bend has left that one by the pixel it is wide.
+  const left = along ? out * Math.sin(Math.acos(1 - 1 / deep)) : 0;
+  const bend = `A${fixed(out)} ${fixed(deep)} 0 0 1 ${far} ${under}`;
+  const start = along
+    ? `M${fixed(left - inner)} ${outer + 1}`
+    : `M${-lead} ${outer}L${-inner} ${outer}`;
+  const round = Math.min(CORNER, (far - near) / 2);
+  const corner = `A${round} ${round} 0 0 1`;
+  return {
+    bends: [
+      { d: start + bend, long: wholeDashes((along ? 0 : comes) + quarter(out, deep) - left) },
+      {
+        d: `M${-lead} ${b - 0.5}L${-inner} ${b - 0.5}A${inside} ${inside} 0 0 1 ${near} ${under}`,
+        long: wholeDashes(comes + quarter(inside, inside)),
+      },
+    ],
+    falls: [far, near].map((x) => ({ x, y: under })),
+    foot: {
+      d:
+        `M${far} ${FOOT - 0.5 - round}${corner} ${far - round} ${FOOT - 0.5}` +
+        `L${near + round} ${FOOT - 0.5}${corner} ${near} ${FOOT - 0.5 - round}`,
+      long: wholeDashes(far - near - 2 * round + 2 * quarter(round, round)),
+    },
+  };
+}
+/** A dashed path, and how long it is taken for (`wholeDashes`). */
+export type Dashed = { d: string; long: number };
+/** So much of such a stream is its foot, in px: the corners it ends in. */
+export const FOOT = CORNER + 0.5;
 
 /** A bank of an arm: between which places it bends, and how far it falls there, in px. */
 export type Bank = {

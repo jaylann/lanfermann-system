@@ -25,6 +25,7 @@ import {
   chanceBox,
   FoldKey,
   FoldPanel,
+  HIDDEN,
   keyPair,
   Name,
   OutlierFrame,
@@ -94,6 +95,8 @@ export function OutlierList({
   colors,
   better,
   masked,
+  maskCount,
+  maskScale,
   drawIn = true,
   defaultOpen = false,
   minRows = MIN_ROWS,
@@ -111,6 +114,8 @@ export function OutlierList({
     rateFormat,
     locale,
     masked,
+    maskCount,
+    maskScale,
     words: wordsProp,
   });
   return (
@@ -182,10 +187,14 @@ export function OutlierRows({
     const widths = rows.map((held) => textWidthAtMost(text(held), 1));
     return rows[widths.indexOf(Math.max(...widths))];
   };
-  const longRate = widest(({ rate, others }) =>
-    rate === null
+  const longRate = widest((held) =>
+    held.rate === null
       ? words.unknown
-      : figures.rate(rate) + (others === null ? "" : words.instead(figures.rate(others))),
+      : figures.scaleless
+        ? // Every row of glyphs is as wide as the next one, and tells no rate by its width.
+          (figures.side(held) ?? `${figures.rateMask.before}${HIDDEN}${figures.rateMask.after}`)
+        : figures.rate(held.rate) +
+          (held.others === null ? "" : words.instead(figures.rate(held.others))),
   );
   const longWorth = widest(({ stand, worth }) =>
     stand === "few" ? words.tooFew(figures.units) : worth === null ? "" : figures.worth(worth),

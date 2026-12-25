@@ -6,7 +6,12 @@ import { maskUnit } from "@/components/masked/mask-unit";
 import { useLocale } from "@/locale/locale";
 
 import { type ChartDetail, type ReadoutDetail, writeDetails } from "./details";
-import { axisFormat, chartFormat, type ChartNumberFormat } from "./format";
+import {
+  axisFormat,
+  chartFormat,
+  type ChartFormatFunction,
+  type ChartNumberFormat,
+} from "./format";
 import { type ReadoutPlot, readoutPlot, standsAbove } from "./lane";
 
 /**
@@ -17,7 +22,15 @@ import { type ReadoutPlot, readoutPlot, standsAbove } from "./lane";
 export function useDetails<Row>(
   rows: readonly Row[],
   details: ((row: Row) => readonly ChartDetail[] | undefined) | undefined,
-  { locale, format, masked }: { locale: string; format?: ChartNumberFormat; masked: boolean },
+  {
+    locale,
+    format,
+    masked,
+  }: {
+    locale: string;
+    format?: ChartNumberFormat | ChartFormatFunction;
+    masked: boolean;
+  },
 ): readonly (readonly ReadoutDetail[])[] | undefined {
   const { hidden } = useLocale().messages.masked;
   return useMemo(() => {

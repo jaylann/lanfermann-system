@@ -18,6 +18,11 @@ export type PlotAside = {
   values: readonly number[];
   render: (plot: PlotScale) => ReactNode;
   /**
+   * How wide it is at most, in px: the chart is so much wider than its plot, and names nothing over
+   * the plot that only has room over both.
+   */
+  width?: number;
+  /**
    * What it says under a plot it has no room beside: a row of the chart's grid, right after the dates
    * and so before the chart's own lists. `className` puts it there.
    */

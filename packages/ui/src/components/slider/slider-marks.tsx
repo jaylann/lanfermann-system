@@ -143,9 +143,12 @@ function cutAt(figure: string, lines: readonly string[]) {
   });
 }
 
-/** The words of a mark: its value and what stands there. Pressed, the thumb goes there. */
+/**
+ * The words of a mark: its value and what stands there. Pressed, the thumb goes there; one that
+ * takes no press (`press`) is the same words as text, with nothing that says it could be.
+ */
 function Words({
-  mark: { figure, word, goal, to },
+  mark: { figure, word, goal, to, beyond, press: pressable },
   words: { left, width, tie, lines, align },
   form,
   top,
@@ -158,68 +161,77 @@ function Words({
   form: MarksLayout["form"];
   /** Where they begin. In a list they follow each other. */
   top: string;
-  /** The thumb is as near as it can come: on the mark, or at the end that it lies past. */
+  /** The thumb is on the mark: there is nowhere to go. */
   still: boolean;
   go: Marks["go"];
 }) {
-  const hover = !here && "group-hover/mark:text-fg";
-  const press = !disabled && underline(still);
+  const hover = pressable && !here && "group-hover/mark:text-fg";
+  const line = pressable && !disabled && underline(still);
   // Without a thread the thumb's colour does not reach the words, so there the value takes it.
   const ink = here && form === "list" ? "text-accent forced-colors:text-[Highlight]" : "text-fg";
   const valueLook = cn(
     "font-medium",
     !disabled && (goal || here ? ink : cn("text-fg-body", hover)),
     // What is underlined is the name, or the value of a mark that has none.
-    !word && press,
+    !word && line,
   );
-  const nameLook = cn(!disabled && !goal && cn("text-fg-muted", hover), press);
+  const nameLook = cn(!disabled && !goal && cn("text-fg-muted", hover), line);
   // Words that end at their thread hang from it and not from the width they were reckoned to have.
   const hung = form === "stair" && align === "end";
+  const place = {
+    "data-slot": "slider-mark",
+    "aria-current": here || undefined,
+    className: cn(
+      "text-sm leading-[1.125rem]",
+      form === "list"
+        ? "relative max-w-full wrap-anywhere not-first:mt-(--mark-gap) first:mt-(--mark-lead)"
+        : "absolute whitespace-nowrap",
+      { start: "text-start", center: "text-center", end: "text-end" }[align],
+      disabled ? "text-on-disabled" : "text-fg",
+      pressable && "group/mark pointer-events-auto select-none",
+      pressable && !disabled && cn(plate, !still && wash),
+    ),
+    style:
+      form === "list"
+        ? undefined
+        : {
+            top,
+            ...(hung ? { insetInlineEnd: rem(-tie - 1) } : { insetInlineStart: rem(left) }),
+            minWidth: rem(width),
+          },
+  } as const;
+  const written =
+    form === "fan" ? (
+      <>
+        <span className={cn("block", valueLook)}>{figure}</span>
+        {lines.map((line, index) => (
+          <span key={index} className={cn("-mt-0.5 block", nameLook)}>
+            {line}
+          </span>
+        ))}
+      </>
+    ) : (
+      cutAt(figure, lines).map(({ value, name }, index) => (
+        <span key={index} className="block">
+          {value && <span className={valueLook}>{value}</span>}
+          {value && name && " "}
+          {name && <span className={nameLook}>{name}</span>}
+        </span>
+      ))
+    );
+  if (!pressable) return <div {...place}>{written}</div>;
   return (
     <button
       type="button"
-      data-slot="slider-mark"
-      // The arrows and the page keys reach every mark from the thumb, which is the Tab stop.
-      tabIndex={-1}
+      // The arrows and the page keys reach every mark on the scale from the thumb, which is the Tab
+      // stop. They end before one that lies past it, so that is a stop of its own.
+      tabIndex={beyond ? 0 : -1}
       disabled={disabled}
-      aria-current={here || undefined}
-      onClick={() => go(to)}
-      className={cn(
-        "group/mark pointer-events-auto text-sm leading-[1.125rem] select-none",
-        form === "list"
-          ? "relative max-w-full wrap-anywhere not-first:mt-(--mark-gap) first:mt-(--mark-lead)"
-          : "absolute whitespace-nowrap",
-        { start: "text-start", center: "text-center", end: "text-end" }[align],
-        disabled ? "text-on-disabled" : cn("text-fg", plate, !still && wash),
-      )}
-      style={
-        form === "list"
-          ? undefined
-          : {
-              top,
-              ...(hung ? { insetInlineEnd: rem(-tie - 1) } : { insetInlineStart: rem(left) }),
-              minWidth: rem(width),
-            }
-      }
+      // A press by the keyboard is a click without a count.
+      onClick={({ detail }) => go(to, detail === 0)}
+      {...place}
     >
-      {form === "fan" ? (
-        <>
-          <span className={cn("block", valueLook)}>{figure}</span>
-          {lines.map((line, index) => (
-            <span key={index} className={cn("-mt-0.5 block", nameLook)}>
-              {line}
-            </span>
-          ))}
-        </>
-      ) : (
-        cutAt(figure, lines).map(({ value, name }, index) => (
-          <span key={index} className="block">
-            {value && <span className={valueLook}>{value}</span>}
-            {value && name && " "}
-            {name && <span className={nameLook}>{name}</span>}
-          </span>
-        ))
-      )}
+      {written}
     </button>
   );
 }
@@ -324,7 +336,7 @@ const Layout = memo(function Layout({
   const rows = layout.words.map((words, index) => {
     const mark = marks[index]!;
     const still = reached[index] === "1";
-    const shared = { mark, words, form, disabled, here: !disabled && still && !mark.beyond };
+    const shared = { mark, words, form, disabled, here: !disabled && still };
     const top = topOf(layout, words.row);
     return {
       at: placeOf(mark.at),

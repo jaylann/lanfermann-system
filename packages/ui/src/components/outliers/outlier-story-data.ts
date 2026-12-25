@@ -237,6 +237,27 @@ export const courseArgs = {
   words: courseWords,
 } satisfies Subject;
 
+/** What a seat costs in each course, in euros. */
+const fees = [12, 38, 25, 9, 45, 18, 30];
+/**
+ * The same courses by what the taken seats bring: money, which is more private than how many seats
+ * there are.
+ */
+export const feeArgs = {
+  ...courseArgs,
+  title: "Einnahmen nach Kurs",
+  data: courses.map((part, at) => ({
+    ...part,
+    worth:
+      part.rate === null || part.others === null
+        ? null
+        : Math.round((part.rate - part.others) * part.of) * fees[at % fees.length]!,
+  })),
+  worthUnit: undefined,
+  format: { style: "currency", currency: "EUR", maximumFractionDigits: 0 },
+  words: { rate: "Belegt", worth: "Unterschied in Einnahmen" },
+} satisfies Subject;
+
 /** Eight courses, none of them off by more than chance. */
 export const alikeArgs = {
   data: against(quiet.slice(0, 8)),

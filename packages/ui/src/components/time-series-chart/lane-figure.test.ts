@@ -16,6 +16,7 @@ const held = (value: number | null, usual: number | null, unusual = false): Held
 
 const style: BeyondStyle = {
   signed: signedFormat("de-DE"),
+  written: chartFormat("de-DE").written,
   colors: undefined,
   better: undefined,
   masked: undefined,

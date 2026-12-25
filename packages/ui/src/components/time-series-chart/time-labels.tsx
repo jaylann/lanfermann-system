@@ -32,7 +32,13 @@ export function TimeLabels({
       {ticks.map((tick) => {
         const at = end > start ? (tick.time - start) / (end - start) : 0.5;
         return (
-          <div key={tick.time} data-level={tick.level} className={lane} style={laneAt(at)}>
+          <div
+            key={tick.time}
+            data-level={tick.level}
+            data-skips={tick.skips?.join(" ")}
+            className={lane}
+            style={laneAt(at)}
+          >
             <span
               className="absolute top-0 right-0 whitespace-nowrap tabular-nums"
               style={centred ? heldAlong(at) : labelAlong(at)}

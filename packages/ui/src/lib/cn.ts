@@ -1,5 +1,5 @@
 import { type ClassValue, clsx } from "clsx";
-import { extendTailwindMerge } from "tailwind-merge";
+import { extendTailwindMerge, validators } from "tailwind-merge";
 
 import { springNames } from "@/motion/springs";
 
@@ -112,7 +112,7 @@ export const slideTextNames = [
   "figure",
 ] as const;
 
-const twMerge = extendTailwindMerge<"depth" | "depth-tone" | "spring">({
+const twMerge = extendTailwindMerge<"depth" | "depth-tone" | "spring" | "stat-inset">({
   extend: {
     theme: {
       // `text-control` is a font size (density.css), and so are the slide sizes; unregistered
@@ -128,6 +128,8 @@ const twMerge = extendTailwindMerge<"depth" | "depth-tone" | "spring">({
       "depth-tone": [{ "depth-tone": [...depthToneNames] }],
       spring: [{ spring: [...springNames] }],
       duration: [{ duration: springKeys }],
+      // `stat-inset-<n>` (stat.css), a whole number as in `p-<n>`.
+      "stat-inset": [{ "stat-inset": [validators.isInteger] }],
     },
     conflictingClassGroups: {
       depth: ["shadow", "inset-shadow"],

@@ -284,6 +284,51 @@ const losses: readonly [kind?: Kind, title?: string, short?: string, href?: stri
   ["change", "Bezahlen mit Karte gestört", "Kartenzahlung gestört", "#karten"],
 ];
 
+/** Something more that moved it: its first day, what it was, and what each of its days brought. */
+type More = readonly [
+  day: string,
+  kind: Kind,
+  title: string,
+  short: string,
+  extra: readonly number[],
+];
+
+const soldOut: More = [
+  "12-08",
+  "roast",
+  "Adventskalender ausverkauft, der nächste kommt erst im Januar",
+  "Adventskalender ausverkauft",
+  [-38, -46, -51, -44, -40, -36, -28],
+];
+const small: readonly More[] = [
+  ["02-22", "content", "Newsletter mit einem Rezept für Espresso-Eis", "Newsletter", [62, 48, 35]],
+  [
+    "03-20",
+    "campaign",
+    "Offene Rösterei am ersten Frühlingstag",
+    "Offene Rösterei",
+    [174, 121, 58, 27],
+  ],
+  ["04-08", "roast", "Ostermischung in der blauen Dose", "Ostermischung", [44, 71, 66, 52, 23, 12]],
+  ["04-20", "change", "Warenkorb zwei Tage lang gestört", "Warenkorb gestört", [-61, -58, -31]],
+  [
+    "06-02",
+    "campaign",
+    "Paket für Büros ab fünf Kilo",
+    "Paket für Büros",
+    [96, 132, 118, 84, 61, 29],
+  ],
+  [
+    "07-20",
+    "change",
+    "Betriebsferien: eine Woche ohne Versand",
+    "Betriebsferien",
+    [-52, -63, -66, -58, -49, -37],
+  ],
+  ["09-12", "campaign", "Stand auf dem Herbstmarkt", "Herbstmarkt", [138, 87, 34]],
+  soldOut,
+];
+
 const main = thingsOf(entries, daysWith(allWaves, 11));
 export const years = {
   year: yearOf(main),
@@ -310,6 +355,10 @@ export const years = {
   },
   /** Only losses. */
   falls: yearOf(fallen(main)),
+  /** Right after its highest step it falls once more. */
+  topped: yearOf(withMore(main, [soldOut])),
+  /** Fifteen things moved it, large ones and small ones, up and down. */
+  fifteen: yearOf(withMore(main, small)),
   /** Four times as many things, and nineteen of them moved it. */
   many: yearOf(crowded(main)),
   /** Seen on a day in the spring: what the last of them brings is still growing. */
@@ -326,6 +375,23 @@ function growing(): Things {
       thing.to > today ? { ...thing, to: today, incomplete: true } : thing,
     ),
   };
+}
+
+/** The same year with more that moved it. */
+function withMore({ days, things }: Things, more: readonly More[]): Things {
+  const values = days.map((day) => ({ ...day }));
+  const added = more.map(([on, kind, title, short, extra]): Thing => {
+    const from = indexOf(on);
+    extra.forEach((beyond, at) => {
+      const day = values[from + at]!;
+      day.value = Math.max(0, day.usual + beyond);
+    });
+    return {
+      ...{ day: from, title, short, kind, from },
+      ...{ to: from + extra.length - 1, result: "moved" },
+    };
+  });
+  return { days: values, things: [...things, ...added].toSorted((a, b) => a.day - b.day) };
 }
 
 /** The same year turned over: every rise a fall. */

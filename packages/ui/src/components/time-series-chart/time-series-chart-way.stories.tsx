@@ -10,9 +10,15 @@ import { LocaleProvider } from "@/locale/locale";
 
 import {
   almost,
+  climbing,
   members,
+  mentioned,
+  newcomer,
+  onTop,
+  passing,
   past,
   pottery,
+  ratings,
   there,
   waste,
   type WayDay,
@@ -267,6 +273,67 @@ export const Masked: Story = {
   ),
 };
 
+const left = { key: "ohne", ahead: "mitRest", label: "nach dem Fernsehbeitrag" } as const;
+
+/**
+ * The estimate is of the level without the rise, so it sets off from that level today, and the rise
+ * closes on it over the days it still has.
+ */
+export const RisePasses: Story = {
+  name: "The rise passes",
+  render: () => <Way of={passing} passing={left} lift={small} />,
+};
+
+/** The same where nobody says how the rise passes: it ends today, and nothing crashes tomorrow. */
+export const RiseEndsToday: Story = {
+  name: "The rise ends today",
+  render: () => <Way of={passing} passing={broadcast} />,
+};
+
+const listing = { key: "ohne", ahead: "mitRest", label: "nach der Erwähnung" } as const;
+const climb = { label: "mit dem nächsten Schritt", value: 1.6 };
+
+/** A place in a ranking: 1 stands on top, and what is missing is counted in places. */
+export const Ranks: Story = {
+  render: () => <Way of={climbing} reversed lift={climb} />,
+};
+
+/** Higher than it will stay: a climb has a plus, though the number gets smaller. */
+export const RanksRise: Story = {
+  name: "Ranks, a rise that passes",
+  render: () => <Way of={mentioned} reversed passing={listing} lift={climb} />,
+};
+
+/** At the aim, and it stays there even at the poorer end of what is possible. */
+export const RanksReached: Story = {
+  name: "Ranks, reached",
+  render: () => <Way of={onTop} reversed />,
+};
+
+/** Too short a time to say where it goes: how far it is today. */
+export const RanksNotSaidYet: Story = {
+  name: "Ranks, not said yet",
+  render: () => <Way of={newcomer} reversed />,
+};
+
+export const RanksPhone: Story = {
+  name: "Ranks, phone",
+  parameters: { visual: { viewport: { width: 390, height: 720 } } },
+  render: () => <Way of={mentioned} reversed passing={listing} lift={climb} height={220} />,
+};
+
+/** Ratings from 1 to 5: no line of the axis goes past what there can be (`max`). */
+export const Limit: Story = {
+  render: () => <Way of={ratings} max={5} zero={false} lift={null} />,
+};
+
+/** Without the measure a step too small for a line of its own is named with its amount all the same. */
+export const TinyStep: Story = {
+  name: "Tiny step",
+  parameters: { visual: { viewport: { width: 1160, height: 560 } } },
+  render: () => <Way of={passing} passing={left} lift={{ ...small, value: 3 }} distance={false} />,
+};
+
 /** In English, with its own order of a unit and a date. */
 export const English: Story = {
   render: () => (
@@ -327,6 +394,47 @@ export const Keyboard: Story = {
       for (let day = 0; day < 132; day++) await userEvent.keyboard("{ArrowLeft}");
       await waitFor(() => expect(readout()).toHaveTextContent("18. Nov. 2026"));
       await expect(readout()).toHaveTextContent(/\+1\.170 €\s*nach dem Fernsehbeitrag/);
+    });
+  },
+};
+
+/** Of the days ahead the first five and the last: the arrows would be a long while on the way. */
+const soon = {
+  ...mentioned,
+  days: mentioned.days.filter((_, index, { length }) => index < 176 || index === length - 1),
+};
+
+/** On a chart of ranks the places are said as they are, and what a rise makes as the line goes. */
+export const RanksKeyboard: Story = {
+  name: "Ranks, keyboard",
+  render: () => <Way of={soon} reversed passing={listing} lift={climb} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+    await userEvent.tab();
+    await expect(canvas.getByRole("group", { name: /Platz im Kursverzeichnis/ })).toHaveFocus();
+
+    await step("At the end the rise is gone, and the step ends higher up", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(readout()).toHaveTextContent("31. März 2027"));
+      await expect(readout()).toHaveTextContent(/8,2\s*wenn nichts dazukommt/);
+      await expect(readout()).toHaveTextContent(/6,6\s*mit dem nächsten Schritt/);
+      await expect(readout()).not.toHaveTextContent("nach der Erwähnung");
+    });
+
+    await step("Tomorrow what is left of it is said beside the level it stands on", async () => {
+      await userEvent.keyboard("{ArrowLeft}".repeat(5));
+      await waitFor(() => expect(readout()).toHaveTextContent("19. Nov. 2026"));
+      await expect(readout()).toHaveTextContent(/9,1\s*wenn nichts dazukommt/);
+      await expect(readout()).toHaveTextContent(/\+3,\d Plätze\s*nach der Erwähnung/);
+      await expect(said).toHaveTextContent(/nach der Erwähnung \+3,\d Plätze/);
+    });
+
+    await step("Today it is said beside the place", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(readout()).toHaveTextContent("18. Nov. 2026"));
+      await expect(readout()).toHaveTextContent(/5,9\s*Platz im Kursverzeichnis/);
+      await expect(readout()).toHaveTextContent(/\+3,2 Plätze\s*nach der Erwähnung/);
     });
   },
 };

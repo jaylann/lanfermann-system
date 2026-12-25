@@ -1223,3 +1223,283 @@ export const ShowFromMeasuresTheBox: Story = {
     });
   },
 };
+
+type PageOrder = "besuche" | "anfragen" | "woche";
+
+const PAGES = [
+  { seite: "Bestellformular für Holzarbeiten", besuche: 1284, anfragen: 96, woche: 0.12 },
+  { seite: "Terminvereinbarung", besuche: 912, anfragen: 41, woche: -0.03 },
+  { seite: "Öffnungszeiten und Anfahrt", besuche: 640, anfragen: 12, woche: 0.01 },
+  { seite: "Geschwindigkeitsmessung", besuche: 305, anfragen: 0, woche: -0.08 },
+  { seite: "Datenschutzerklärung", besuche: 88, anfragen: 2, woche: 0 },
+];
+
+const share = new Intl.NumberFormat("de-DE", { style: "percent", signDisplay: "exceptZero" });
+const whole = new Intl.NumberFormat("de-DE");
+
+/** Four columns in a card: a page's name and three figures, two of which sort (`allSort`: all). */
+function PageTable({
+  id,
+  title,
+  className,
+  density,
+  pages = PAGES,
+  allSort = false,
+}: {
+  id: string;
+  title: string;
+  className?: string;
+  density?: "regular" | "pane";
+  pages?: typeof PAGES;
+  allSort?: boolean;
+}) {
+  const [order, setOrder] = useState<PageOrder>("besuche");
+  const headings = { besuche: "Besuche", anfragen: "Neue Anfragen", woche: "Seit letzter Woche" };
+  return (
+    // `lang` stands in for the page's own `<html lang>`, so a very long word is hyphenated.
+    <Card className={className} data-width={id} lang="de">
+      <CardBar>
+        <Heading level={2} size="label" id={id}>
+          {title}
+        </Heading>
+      </CardBar>
+      <Table aria-labelledby={id} density={density}>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-full">Seite</TableHead>
+            {(["besuche", "anfragen", "woche"] as const).map((key) =>
+              key === "woche" && !allSort ? (
+                <TableHead key={key} numeric>
+                  {headings[key]}
+                </TableHead>
+              ) : (
+                <TableHead key={key} numeric sort={order === key ? "descending" : "none"}>
+                  <TableSortButton
+                    direction={order === key ? "descending" : undefined}
+                    onClick={() => setOrder(key)}
+                  >
+                    {headings[key]}
+                  </TableSortButton>
+                </TableHead>
+              ),
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {pages
+            .toSorted((a, b) => b[order] - a[order])
+            .map((page) => (
+              <TableRow key={page.seite} interactive>
+                <TableCell className="font-medium text-fg">{page.seite}</TableCell>
+                <TableCell numeric>{whole.format(page.besuche)}</TableCell>
+                <TableCell numeric>{whole.format(page.anfragen)}</TableCell>
+                <TableCell numeric>{share.format(page.woche)}</TableCell>
+              </TableRow>
+            ))}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+/**
+ * Four columns in a pane: `density="pane"` sets the cells closer and lets the headings wrap, so all
+ * of them stand in 340px. Beside it the regular rhythm, which scrolls there.
+ */
+export const Pane: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 470 },
+      target: '[data-width="spalte-eng"] [data-slot="table-sort-button"]',
+    },
+  },
+  render: () => (
+    <div className="flex flex-wrap items-start gap-6">
+      <PageTable id="spalte-eng" title="Eng" density="pane" className="w-[340px]" />
+      <PageTable id="spalte-sonst" title="Sonst" className="w-[340px]" />
+    </div>
+  ),
+};
+
+/** The same table with room: from 36rem on `density="pane"` is the regular rhythm. */
+export const PaneWithRoom: Story = {
+  name: "Pane, with room",
+  parameters: { visual: { viewport: { width: 1280, height: 320 } } },
+  render: () => (
+    <PageTable id="spalte-breit" title="Meistbesuchte Seiten" density="pane" className="w-full" />
+  ),
+};
+
+/** Outside a card, and sentences instead of figures: the closer rhythm on both. */
+export const PaneWithoutCard: Story = {
+  name: "Pane, without a card",
+  parameters: { visual: { viewport: { width: 420, height: 340 } } },
+  render: () => (
+    <div className="flex w-[360px] flex-col gap-8">
+      <Table aria-label="Rechnungen" density="pane">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Nummer</TableHead>
+            <TableHead>Stand</TableHead>
+            <TableHead numeric>Betrag</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow selected>
+            <TableCell nowrap>2026-0107</TableCell>
+            <TableCell>
+              <Badge tone="success" dot>
+                Bezahlt
+              </Badge>
+            </TableCell>
+            <TableCell numeric>{euro.format(1280)}</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell nowrap>2026-0112</TableCell>
+            <TableCell>
+              <Badge tone="danger" dot>
+                Überfällig
+              </Badge>
+            </TableCell>
+            <TableCell numeric>{euro.format(640.5)}</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+      <Table aria-label="Begriffe" content="text" density="pane">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Begriff</TableHead>
+            <TableHead>Was er sagt</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell className="font-medium text-fg">Absprungrate</TableCell>
+            <TableCell>Wer nach der ersten Seite wieder geht.</TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell className="font-medium text-fg">Verweildauer</TableCell>
+            <TableCell>Wie lange jemand auf einer Seite bleibt, im Mittel aller Besuche.</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  ),
+};
+
+// No word here is so long that it depends on the browser's hyphenation.
+const SHORT_PAGES = [
+  { seite: "Kontakt und Anfahrt", besuche: 1284, anfragen: 12, woche: 0.12 },
+  { seite: "Preise und Leistungen", besuche: 640, anfragen: 41, woche: -0.03 },
+];
+
+/** The widths at which every column sorts: a pane's own, and where a row of two cards ends up. */
+const PANES = [340, 460, 560, 575] as const;
+
+/**
+ * As a test: from 340px up nothing is left to scroll to, the headings wrap and end on one line, the
+ * words of a column of figures end where its figures do whatever sorts, a sort button is never lower
+ * than a small control and keeps its finger's 44px; with room the table is the regular one.
+ */
+export const PaneMeasured: Story = {
+  name: "Pane, measured",
+  render: () => (
+    <div className="flex flex-col gap-6" data-pointer="coarse">
+      <PageTable
+        id="gemessen-eng"
+        title="Eng"
+        density="pane"
+        pages={SHORT_PAGES}
+        className="w-[340px]"
+      />
+      {PANES.map((width) => (
+        <div key={width} style={{ width }}>
+          <PageTable
+            id={`gemessen-${width}`}
+            title={`Alle sortieren, ${width}px`}
+            density="pane"
+            pages={SHORT_PAGES}
+            allSort
+          />
+        </div>
+      ))}
+      <PageTable
+        id="gemessen-pane"
+        title="Mit Platz"
+        density="pane"
+        pages={SHORT_PAGES}
+        className="w-[640px]"
+      />
+      <PageTable id="gemessen-sonst" title="Sonst" pages={SHORT_PAGES} className="w-[640px]" />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    const all = (width: string, slot: string) => [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        `[data-width="${width}"] [data-slot="${slot}"]`,
+      ),
+    ];
+    /** The lines of a heading's words, or of a cell's text. */
+    const linesOf = (cell: HTMLElement) => {
+      const words = document.createRange();
+      words.selectNodeContents(cell.querySelector("button")?.firstChild ?? cell);
+      return [...words.getClientRects()];
+    };
+    const panes = ["gemessen-eng", ...PANES.map((width) => `gemessen-${width}`)];
+    await step("every column stands in the pane, however wide it is", async () => {
+      for (const pane of panes) {
+        const [box] = all(pane, "table-scroll");
+        await expect(`${pane}: ${box!.scrollWidth - box!.clientWidth}`).toBe(`${pane}: 0`);
+      }
+      const [name] = all("gemessen-eng", "table-cell");
+      await expect(name!.clientWidth).toBeGreaterThan(110);
+    });
+    await step("the headings wrap, and their last lines are one line", async () => {
+      const ends = all("gemessen-eng", "table-head").map((head) => {
+        const lines = linesOf(head);
+        return { lines: lines.length, bottom: Math.round(lines.at(-1)!.bottom) };
+      });
+      await expect(ends.map(({ lines }) => lines)).toEqual([1, 1, 2, 3]);
+      await expect(Math.max(...ends.map(({ bottom }) => bottom))).toBeLessThanOrEqual(
+        Math.min(...ends.map(({ bottom }) => bottom)) + 1,
+      );
+    });
+    await step("words end where their figures do, and no width follows the order", async () => {
+      for (const pane of panes) {
+        const widths = () =>
+          all(pane, "table-head").map((head) => head.getBoundingClientRect().width);
+        const before = widths();
+        for (const button of all(pane, "table-sort-button")) {
+          await userEvent.click(button);
+          const figures = all(pane, "table-cell").slice(1, 4);
+          for (const [index, head] of all(pane, "table-head").slice(1).entries()) {
+            const words = Math.max(...linesOf(head).map(({ right }) => right));
+            const [figure] = linesOf(figures[index]!);
+            await expect(Math.abs(words - figure!.right)).toBeLessThan(0.6);
+          }
+          await expect(widths()).toEqual(before);
+        }
+        await userEvent.click(all(pane, "table-sort-button")[0]!);
+      }
+    });
+    await step("a sort button keeps its size and its target", async () => {
+      for (const button of all("gemessen-eng", "table-sort-button")) {
+        await expect(button.offsetHeight).toBeGreaterThanOrEqual(26);
+        const target = getComputedStyle(button, "::after");
+        await expect(parseFloat(target.height)).toBeGreaterThanOrEqual(44);
+        await expect(parseFloat(target.width)).toBeGreaterThanOrEqual(44);
+      }
+      await userEvent.click(all("gemessen-eng", "table-sort-button")[1]!);
+      await expect(all("gemessen-eng", "table-head")[2]).toHaveAttribute("aria-sort", "descending");
+      await userEvent.click(all("gemessen-eng", "table-sort-button")[0]!);
+    });
+    await step("with room it is the regular table", async () => {
+      const sizes = (width: string) =>
+        [...all(width, "table-head"), ...all(width, "table-cell")].map((cell) => {
+          const { width: across, height } = cell.getBoundingClientRect();
+          return `${across} ${height} ${getComputedStyle(cell).whiteSpace}`;
+        });
+      await expect(sizes("gemessen-pane")).toEqual(sizes("gemessen-sonst"));
+    });
+  },
+};

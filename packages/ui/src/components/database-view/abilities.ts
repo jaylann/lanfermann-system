@@ -117,7 +117,8 @@ export function newSection(
 /**
  * The groups of a view (`sectionsOf`), the empty ones too. The group of the records without a
  * value is left out while it is empty, unless a new record is `started` in it, or it is the only
- * one in which the page's test lets one begin: „Neu“ then has no other place to stand.
+ * one in which the page's test lets one begin: „Neu“ then has no other place to stand. `items` are
+ * all of the view's, for the name of a hidden group that none of the `visible` ones is in.
  */
 export function sectionsToCreateIn(
   can: Pick<DatabaseAbilities, "create">,
@@ -125,8 +126,9 @@ export function sectionsToCreateIn(
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups" | "sort">,
   started?: string,
+  items?: readonly DatabaseItem[],
 ): ReturnType<typeof sectionsOf> {
-  const all = sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
+  const all = sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true, items });
   if (started === NO_VALUE) return all;
   const sections = all.sections.filter(({ key, items }) => key !== NO_VALUE || items.length > 0);
   const onlyThere =

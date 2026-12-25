@@ -84,6 +84,11 @@ export type ValueAxisOptions = {
   step?: number;
   /** The most lines a caller's `step` may give: the plot's height over `LINE_ROOM`. */
   maxLines?: number;
+  /**
+   * The highest value there can be (5 of a rating, the last place of a ranking): no line goes past it.
+   * Only a limit, so an axis that ends before it stays as it is, and one a value lies past is ignored.
+   */
+  max?: number;
 };
 
 /** The most lines a caller's `step` may give an axis; a finer step is taken for a mistake. */
@@ -117,6 +122,47 @@ function usableStep(
 }
 
 /**
+ * The lines of an axis that would go past `max`, ended there: a line on it is the last one, and the one
+ * before goes where the two would stand closer than half a step.
+ */
+function endedAt(ticks: readonly number[], max: number, step: number, integer: boolean): number[] {
+  const within = ticks.filter((tick) => tick < max - 1e-9 * step);
+  // Half a visitor is no line.
+  if (integer && !Number.isInteger(max)) return within;
+  if (within.length > 1 && max - within.at(-1)! < step / 2) within.pop();
+  return [...within, max];
+}
+
+/**
+ * The round step whose lines from under `low` end on `max`, with about `count` intervals; undefined
+ * where none does with few enough of them.
+ */
+function stepTo(
+  max: number,
+  low: number,
+  { count, integer, maxLines }: Required<Pick<ValueAxisOptions, "count" | "integer" | "maxLines">>,
+): number | undefined {
+  const power = 10 ** Math.floor(Math.log10(max - low));
+  const off = (step: number) =>
+    Math.abs((max - Math.floor(low / step + 1e-9) * step) / step - count);
+  return [5, 2.5, 2, 1, 0.5, 0.25, 0.2, 0.1]
+    .map((times) => times * power)
+    .filter((step) => {
+      const lines = (max - Math.floor(low / step + 1e-9) * step) / step;
+      return (
+        Math.abs(max / step - Math.round(max / step)) < 1e-9 &&
+        (!integer || Number.isInteger(step)) &&
+        lines >= 2 - 1e-9 &&
+        lines <= Math.min(maxLines - 1, 2 * count - 1) + 1e-9
+      );
+    })
+    .reduce<number | undefined>(
+      (best, step) => (best === undefined || off(step) < off(best) ? step : best),
+      undefined,
+    );
+}
+
+/**
  * The axis for a set of values: round lines that enclose them all. The top line is at or above
  * the largest value, so nothing is drawn above the last line, and a line of equal values still
  * gets an axis of its own (around the value, or from zero to it).
@@ -129,9 +175,11 @@ export function valueAxis(
     integer = false,
     step: wanted,
     maxLines = MAX_LINES,
+    max,
   }: ValueAxisOptions = {},
 ): ValueAxis {
   let [low, high] = range ?? [0, 1];
+  let limit = known(max) && max >= high ? max : Infinity;
   if (zero) {
     low = Math.min(0, low);
     high = Math.max(0, high);
@@ -147,16 +195,32 @@ export function valueAxis(
       high += pad;
     }
   }
-  const step = usableStep(wanted, low, high, maxLines)
-    ? wanted
-    : niceStep(high - low, count, { integer });
-  const start = Math.floor(low / step + 1e-9) * step;
-  const end = Math.ceil(high / step - 1e-9) * step;
-  const ticks: number[] = [];
-  // Counted, not added up, so 0.1 + 0.2 never drifts into the labels.
-  const lines = Math.round((end - start) / step);
-  for (let index = 0; index <= lines; index++) ticks.push(roundTo(start + index * step, step));
-  return { domain: [start, end], ticks };
+  if (limit > low) high = Math.min(high, limit);
+  else limit = Infinity;
+  const linesAt = (step: number) => {
+    const start = Math.floor(low / step + 1e-9) * step;
+    const end = Math.ceil(high / step - 1e-9) * step;
+    const ticks: number[] = [];
+    // Counted, not added up, so 0.1 + 0.2 never drifts into the labels.
+    const lines = Math.round((end - start) / step);
+    for (let index = 0; index <= lines; index++) ticks.push(roundTo(start + index * step, step));
+    return { start, end, ticks };
+  };
+  const own = usableStep(wanted, low, high, maxLines);
+  const step = own ? wanted : niceStep(high - low, count, { integer });
+  const { start, end, ticks } = linesAt(step);
+  if (end <= limit + 1e-9 * step) return { domain: [start, end], ticks };
+  // It would end past what there can be: with another round step on that, or else with a line of its own.
+  const other = own ? undefined : stepTo(limit, low, { count, integer, maxLines });
+  if (other !== undefined) {
+    const { start, ticks } = linesAt(other);
+    // The highest value may lie under the line before.
+    const last = Math.round((limit - start) / other);
+    for (let index = ticks.length; index <= last; index++)
+      ticks.push(roundTo(start + index * other, other));
+    return { domain: [start, limit], ticks };
+  }
+  return { domain: [start, limit], ticks: endedAt(ticks, limit, step, integer) };
 }
 
 /** From this step on the lines of ranks stand on its multiples: 1, 5, 10, not 1, 6, 11. */
@@ -177,9 +241,11 @@ export function rankAxis(
     integer = true,
     step: wanted,
     maxLines = MAX_LINES,
+    max,
   }: ValueAxisOptions = {},
 ): ValueAxis {
   let [low, high] = range ?? [1, 2];
+  let limit = known(max) && max >= high ? max : Infinity;
   if (zero) {
     low = Math.min(1, low);
     high = Math.max(1, high);
@@ -189,6 +255,8 @@ export function rankAxis(
     low = low >= 1 ? Math.max(1, low - pad) : low - pad;
     high += pad;
   }
+  if (limit > low) high = Math.min(high, limit);
+  else limit = Infinity;
   /** The lines at a step: where they are counted from, and how many follow the first. */
   const linesAt = (step: number) => {
     const multiple = Math.floor(low / step + 1e-9) * step;
@@ -202,10 +270,12 @@ export function rankAxis(
     own && own.intervals >= 1 && own.intervals < maxLines
       ? own
       : linesAt(niceStep(high - low, count, { integer }));
-  const ticks = Array.from({ length: intervals + 1 }, (_, index) =>
+  const lines = Array.from({ length: intervals + 1 }, (_, index) =>
     first && index === 0 ? 1 : roundTo(from + index * step, step),
   );
-  return { domain: [ticks.at(-1)!, ticks[0]!], ticks };
+  if (lines.at(-1)! <= limit) return { domain: [lines.at(-1)!, lines[0]!], ticks: lines };
+  // On the limit also where that is no whole place, and so has no line: a value may lie under the last.
+  return { domain: [limit, lines[0]!], ticks: endedAt(lines, limit, step, integer) };
 }
 
 /** `value` without the float noise of a step: 0.30000000000000004 becomes 0.3. */

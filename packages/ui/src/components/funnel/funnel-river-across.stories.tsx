@@ -9,9 +9,12 @@ import { FunnelRiver, type FunnelRiverProps } from "./funnel-river";
 import {
   blood,
   choir,
+  lessons,
+  lessonsWhole,
   longest,
   lost,
   lostBefore,
+  notes,
   nothing,
   thin,
   tools,
@@ -221,6 +224,33 @@ export const ChosenAccent: Story = {
   render: inCard("Fundsachen seit Juli"),
 };
 
+/** The place of a river beside an opened pane: 710px of the 750 of its card. */
+const BESIDE = "w-[46.875rem] max-w-full";
+
+/**
+ * Beside an opened pane it still runs across, closer: the shares stand under the counts, and who
+ * leaves lands one under another, the fewest the deepest.
+ */
+export const BesideAPane: Story = {
+  args: { ...lessons, doors: [], ends: undefined, defaultSelected: null },
+  parameters: { visual: { viewport: { width: 820, height: 560 } } },
+  render: inCard("Probestunden im Schuljahr", BESIDE),
+};
+
+/** With doors and an end as well: each name stands over its count, and beside that what it is worth. */
+export const BesideAPaneWhole: Story = {
+  args: { defaultSelected: "answer" },
+  parameters: { visual: { viewport: { width: 820, height: 480 } } },
+  render: inCard("Fundsachen seit Juli", BESIDE),
+};
+
+/** Steps nobody has counted, who still waits, a fault and a part nobody can judge, closer. */
+export const BesideAPaneAccent: Story = {
+  args: { ...trees, tone: "accent" },
+  parameters: { visual: { viewport: { width: 960, height: 520 } } },
+  render: inCard("Stadtbäume, Pflanzjahr 2024", "w-[55.5rem] max-w-full"),
+};
+
 /** No room across: it runs down, and who leaves turns off to their words. */
 export const Phone: Story = {
   args: { defaultSelected: "owner" },
@@ -347,40 +377,199 @@ export const Pointing: Story = {
   },
 };
 
-const flows = { lost, trees, blood, thin, longest, tools, choir, usual, nothing };
+const flows = {
+  ...{ lost, trees, blood, thin, longest, tools, choir, usual, nothing },
+  ...{ lessons, lessonsWhole, notes, "notes alone": { data: notes.data } },
+};
+/** From which width of its place a figure of a river is shown, in px. */
+const turnOf = (figure: HTMLElement) =>
+  Number(/@min-\[([\d.]+)rem\]\/river:grid/.exec(figure.className)![1]) * 16;
 
-/** At the width it turns at, no word leaves the figure or lies on another one, whatever the flow. */
+/**
+ * At the widths it turns at, no word leaves the figure or lies on another one and none makes it wider
+ * than its place, whatever the flow and whether its ways are keys or not.
+ */
 export const Fits: Story = {
   render: () => (
     <div className="flex flex-col gap-10">
-      {Object.entries(flows).map(([name, flow]) => (
-        <FunnelRiver
-          key={name}
-          direction="across"
-          drawIn={false}
-          defaultSelected={null}
-          aria-label={name}
-          {...flow}
-        />
-      ))}
+      {Object.entries(flows).flatMap(([name, flow]) =>
+        [undefined, null].map((selected) => {
+          const label = selected === null ? `${name}, with keys` : name;
+          return (
+            <FunnelRiver
+              key={label}
+              direction="across"
+              drawIn={false}
+              defaultSelected={selected}
+              aria-label={label}
+              {...flow}
+            />
+          );
+        }),
+      )}
     </div>
   ),
   play: async ({ canvasElement }) => {
     await document.fonts.ready;
     for (const river of canvasElement.querySelectorAll<HTMLElement>("[data-slot=funnel-river]")) {
       const name = river.getAttribute("aria-label");
-      const wide = river.querySelector<HTMLElement>("[data-slot=funnel-river-wide]")!;
-      const from = Number(/@min-\[([\d.]+)rem\]/.exec(wide.className)![1]) * 16;
-      // A pixel narrower it runs down, on any phone.
-      for (const width of [from - 1, 288]) {
+      const figures = [...river.querySelectorAll<HTMLElement>(":scope > div")];
+      const wide = figures[0]!;
+      const down = figures.at(-1)!;
+      // One that has room across in the narrowest place has no closer form.
+      const close = figures.length === 3 ? figures[1]! : down;
+      const [from, soon] = [turnOf(wide), turnOf(close === down ? wide : close)];
+      // A pixel narrower it stands closer, and a pixel narrower than that has room it runs down, on
+      // any phone.
+      for (const [width, shown] of [
+        [from, wide],
+        [from - 1, close],
+        [soon, close === down ? wide : close],
+        [soon - 1, down],
+        [288, down],
+      ] as const) {
         river.style.width = `${width}px`;
-        await expect(wide).not.toBeVisible();
+        for (const figure of figures)
+          await expect(figure.checkVisibility(), `${name} at ${width}`).toBe(figure === shown);
         await expect(crowded(river), `${name} at ${width}`).toEqual([]);
+        await expect(
+          shown.scrollWidth - shown.clientWidth,
+          `${name} at ${width}`,
+        ).toBeLessThanOrEqual(0);
       }
-      river.style.width = `${from}px`;
-      await expect(wide).toBeVisible();
-      await expect(crowded(river), `${name} at ${from}`).toEqual([]);
     }
+  },
+};
+
+/**
+ * A pane opens beside it and it stays a river across, no more than a few lines higher; its ways are
+ * the same keys there, and point at the same water.
+ */
+export const PaneOpens: Story = {
+  args: { onSelectedChange: fn() },
+  render: inCard("Fundsachen seit Juli", "w-[70rem]"),
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const river = canvas.getByRole("group", { name: "Fundsachen seit Juli" });
+    const highAt = (width: number) => {
+      river.style.width = `${width}px`;
+      return river.getBoundingClientRect().height;
+    };
+    const [open, beside] = [highAt(1100), highAt(710)];
+    await expect(beside - open).toBeLessThan(5 * 20);
+    await expect(beside).toBeLessThan(highAt(600) / 2);
+    highAt(710);
+
+    const close = within(river.querySelector<HTMLElement>("[data-slot=funnel-river-close]")!);
+    const ways = within(river).getAllByRole("button");
+    await expect(ways).toHaveLength(3);
+    await userEvent.click(ways[0]!);
+    await expect(args.onSelectedChange).toHaveBeenLastCalledWith("owner");
+    await expect(sections(canvasElement, "[data-chosen]")).toHaveLength(1);
+    await userEvent.click(ways[0]!);
+    // Who did not go on is lit with the way they did not go.
+    await userEvent.hover(close.getByText("ohne Hinweis"));
+    await waitFor(() => expect(sections(canvasElement, "[data-lit]")).toHaveLength(2));
+    await userEvent.unhover(close.getByText("ohne Hinweis"));
+  },
+};
+
+/**
+ * Two who left at one line and are called the same, each with a link of its own: from form to form they
+ * stand in another order.
+ */
+const linked = lost.data.map((step) =>
+  step.key === "owner"
+    ? {
+        ...step,
+        left: [
+          { key: "phone", name: "nicht erreicht", value: 1_830, href: "#per-telefon" },
+          { key: "post", name: "nicht erreicht", value: 200, href: "#per-post" },
+        ],
+      }
+    : step,
+);
+
+/** A page where a way opens a pane beside the river, which then has less room. */
+function PageWithPane(args: FunnelRiverProps) {
+  const [step, setStep] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-6">
+      <div className="flex" style={{ width: 1100 }}>
+        <FunnelRiver
+          {...args}
+          aria-label="Fundsachen seit Juli"
+          selected={step}
+          onSelectedChange={setStep}
+          className="flex-1"
+        />
+        {step !== null && <div style={{ width: 400 }} />}
+      </div>
+      <Button onClick={() => setStep(step === null ? "owner" : null)}>Details</Button>
+    </div>
+  );
+}
+
+/**
+ * The keyboard's place stays on its key as the river changes its form, and the page where it is; who
+ * has gone on to something else is left alone.
+ */
+export const FocusStays: Story = {
+  args: { data: linked, ends: undefined },
+  render: (args) => <PageWithPane {...args} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const river = canvas.getByRole("group", { name: "Fundsachen seit Juli" });
+    const figure = (form: "wide" | "close" | "down") =>
+      within(river.querySelector<HTMLElement>(`[data-slot=funnel-river-${form}]`)!);
+    const wayIn = (form: "wide" | "close" | "down", at: number) =>
+      figure(form).getAllByRole("button", { hidden: true })[at];
+    await expect(wayIn("wide", 0)).toBeVisible();
+    const { scrollY } = window;
+
+    // The press itself takes the room, and gives it back.
+    wayIn("wide", 1)!.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(wayIn("close", 1)).toHaveFocus());
+    await expect(wayIn("close", 1)).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(wayIn("wide", 1)).toHaveFocus());
+    await expect(wayIn("wide", 1)).toHaveAttribute("aria-pressed", "false");
+
+    const post = (form: "wide" | "close" | "down") =>
+      river.querySelector(`[data-slot=funnel-river-${form}] a[href="#per-post"]`);
+    // Tab goes on from there. A link keeps the focus as well, down to the river that runs down.
+    await userEvent.tab();
+    await expect(post("wide")).toHaveFocus();
+    for (const [width, form] of [
+      ["700px", "close"],
+      ["360px", "down"],
+      ["", "wide"],
+    ] as const) {
+      river.style.flex = width && `0 0 ${width}`;
+      await waitFor(() => expect(post(form)).toHaveFocus());
+    }
+    // So it does where the browser takes the focus from the hidden key before the river hears of it.
+    wayIn("wide", 2)!.focus();
+    river.style.flex = "0 0 700px";
+    wayIn("wide", 2)!.blur();
+    await waitFor(() => expect(wayIn("close", 2)).toHaveFocus());
+    river.style.flex = "";
+    await waitFor(() => expect(wayIn("wide", 2)).toHaveFocus());
+    await expect(window.scrollY).toBe(scrollY);
+
+    // Elsewhere on the page, and nowhere.
+    const elsewhere = canvas.getByRole("button", { name: "Details" });
+    const settled = () => new Promise((done) => setTimeout(done, 100));
+    await userEvent.click(elsewhere);
+    await waitFor(() => expect(wayIn("close", 0)).toBeVisible());
+    await settled();
+    await expect(elsewhere).toHaveFocus();
+    wayIn("close", 0)!.focus();
+    wayIn("close", 0)!.blur();
+    elsewhere.click();
+    await waitFor(() => expect(wayIn("wide", 0)).toBeVisible());
+    await settled();
+    await expect(canvasElement.ownerDocument.body).toHaveFocus();
   },
 };
 

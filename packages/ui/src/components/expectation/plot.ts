@@ -14,6 +14,9 @@ import type { Day, Reading, Standing } from "./reading";
 /** Points to draw the edge of chance from. Its bend is at the first days, where most of them are. */
 const STEPS = Array.from({ length: 41 }, (_, index) => (index / 40) ** 2);
 
+/** So far the ground runs out where it is only the least that chance does, in steps of its reach. */
+const FADE = [1.4, 1.32, 1.24, 1.16, 1.08];
+
 /** So wide chance still is, in expected changes, on a day whose change says nothing of the end. */
 const EARLY = 1.6;
 
@@ -28,6 +31,8 @@ export type Plot = {
   edge: (x: number) => number;
   /** What chance allows, a closed shape in the box of `SIZE`. */
   ground: string;
+  /** The same running out, from the widest in, where nobody knows how much further it goes. */
+  fade: readonly string[];
   /** Whether the measured change is drawn on to the last day, as if it stayed as it is. */
   leads: boolean;
   /** Where days are left out that nobody counted: one place for all that follow each other. */
@@ -40,26 +45,43 @@ export type Plot = {
  * one row of a list and a pale double line in the next.
  */
 export function plotOf(reading: Reading, head: number, height: number): Plot {
-  const { days, countedBy, counted, isKnown, now, stage, size } = reading;
+  const { days, countedBy, counted, isKnown, isLeast, judgedFrom, now, stage, size } = reading;
   const x = (n: number) => countedBy(n) / counted;
-  // Nothing is drawn of what nobody knows.
-  const last = isKnown ? days.at(-1)!.edge : 0;
-  const leads = stage === "running" && now !== null && now.edge < EARLY * size;
+  const reach = reachOf(reading, x);
+  const widest = Math.max(...reach.map(({ y }) => y)) * (isLeast ? FADE[0]! : 1);
+  // Before the first day that is judged nothing is said of the last one either.
+  const leads =
+    stage === "running" &&
+    now !== null &&
+    isKnown &&
+    now.n >= judgedFrom &&
+    now.edge < EARLY * size;
   const seen = days.flatMap(({ n, change }) => (change === null ? [] : [change * x(n)]));
   if (leads) seen.push(now.change);
-  let high = Math.max(size, last, ...seen) * head || 1;
+  let high = Math.max(size, widest, ...seen) * head || 1;
   // Before anything is measured there is only the side that is hoped for.
-  let low = !now ? 0 : Math.min(-last, ...seen) * head;
+  let low = !now ? 0 : Math.min(-widest, ...seen) * head;
   const wanted = high / (high - low);
   const zero = (Math.min(Math.round(wanted * height - 0.5), height - 1) + 0.5) / height;
   // Moved there by a little more room on one side, never by less.
   if (zero > wanted) high = (-low * zero) / (1 - zero);
   else low = high - high / zero;
   const y = (total: number) => (high - total) / (high - low);
-  const edge = (share: number) => last * Math.sqrt(share);
-  const side = (sign: 1 | 0 | -1): Point[] =>
-    STEPS.map((share) => ({ x: share, y: y(sign * edge(share)) }));
-  const foot = side(now ? -1 : 0).toReversed();
+  const edge = (share: number) => {
+    if (reading.byRoot) return reach.at(-1)!.y * Math.sqrt(share);
+    const next = Math.max(
+      1,
+      reach.findIndex((point) => point.x >= share),
+    );
+    const [from, to] = [reach[next - 1]!, reach[next]!];
+    return from.y + ((share - from.x) / (to.x - from.x)) * (to.y - from.y);
+  };
+  const side = (sign: number): Point[] =>
+    reach.map((point) => ({ x: point.x, y: y(sign * point.y) }));
+  const shapeOf = (times: number) => {
+    const foot = side(now ? -times : 0).toReversed();
+    return `${linePath(side(times), "linear")}${linePath(foot, "linear").replace("M", "L")}Z`;
+  };
   // Days that follow each other stand at one place. Only between two that were counted there is
   // something to cut apart.
   const missing = days.flatMap((day) => (day.missing ? [x(day.n)] : []));
@@ -67,8 +89,24 @@ export function plotOf(reading: Reading, head: number, height: number): Plot {
   return {
     ...{ x, y, edge, leads, cuts },
     at: (n, change) => ({ x: x(n), y: y(change * x(n)) }),
-    ground: `${linePath(side(1), "linear")}${linePath(foot, "linear").replace("M", "L")}Z`,
+    ground: shapeOf(1),
+    fade: isLeast ? FADE.map(shapeOf) : [],
   };
+}
+
+/**
+ * How far chance has moved the total by a place across the plot, from the start to the last day: along
+ * the root of the days, or from evening to evening where it is given for each. Nothing where nobody
+ * knows.
+ */
+function reachOf({ days, byRoot, isKnown, isLeast }: Reading, xOf: Plot["x"]): Point[] {
+  if (!isKnown && !isLeast) return STEPS.map((x) => ({ x, y: 0 }));
+  if (byRoot) return STEPS.map((x) => ({ x, y: days.at(-1)!.edge * Math.sqrt(x) }));
+  const reach = [{ x: 0, y: 0 }];
+  // A day nobody counted stands where the one before it does.
+  for (const { n, edge } of days)
+    if (xOf(n) > reach.at(-1)!.x) reach.push({ x: xOf(n), y: edge * xOf(n) });
+  return reach;
 }
 
 const countedOf = ({ days }: Reading) =>
@@ -111,7 +149,7 @@ export type Moment = { n: number; standing: Standing; at: Point };
 
 export function momentOf(reading: Reading, plot: Plot): Moment | null {
   const { tells, now, since, outcome, days, size } = reading;
-  if (now && since !== null)
+  if (now?.standing && since !== null)
     return { n: since, standing: now.standing, at: plot.at(since, days[since - 1]!.change!) };
   if (tells === null || outcome === "untold") return null;
   return { n: tells, standing: "within", at: plot.at(tells, size) };

@@ -78,7 +78,7 @@ const NAME = { most: 280, least: 168 } as const;
  * that are said to be no more than chance. It never says another thing than the page does.
  */
 export function ImpactFan({ label, summary, drawIn = true, className, ...props }: ImpactFanProps) {
-  const { view, active, figure } = useImpact(props);
+  const { view, active, linked, figure } = useImpact(props);
   const { impact, words, better, colors } = view;
   const { total, clock } = impact;
 
@@ -124,7 +124,7 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
   const word = !still && chance.length === 0 ? besideUsual(fan, moved, NARROW.high) : null;
   const wordEnd = word === "under" ? fan.at(0) * NARROW.high + 18 - NARROW.high : 0;
 
-  const { read, onRead, said, plot } = useReading(view, { order: named, keys: "down" });
+  const { read, onRead, said, plot } = useReading(view, { order: named, keys: "down", linked });
   const reads = read ? eventsOf(view, read)[0]!.key : null;
   const light = lightOf(reads, active);
   /** What another line recedes to while one is read. */
@@ -436,7 +436,7 @@ function columnsOf(view: View, named: readonly PlacedEvent[]) {
       NAME.least,
       most((event) => textWidth(`${view.shortOf(event)} ${view.dayOf(event)}`, TEXT) + 12),
       // A count's words run over all of them.
-      textWidth(view.messages.timeline.chance, TEXT) - amount - within,
+      textWidth(view.words.one.chance, TEXT) - amount - within,
     ),
   );
   return {
@@ -513,14 +513,14 @@ const CountRow = memo(function CountRow({
   /** Without its words, and only for the pointer: they stand in the list. */
   mute?: boolean;
 }) {
-  const { words, messages, masked, write } = view;
+  const { words, masked, write } = view;
   const sheet = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLButtonElement>(null);
   // The first is the largest. Of rises and falls together it would say nothing.
   const alike = events.every(({ amount }) => amount < 0 === events[0]!.amount < 0);
   const said =
     kind === "chance"
-      ? messages.timeline.chance
+      ? words.one.chance
       : words.more(masked || !alike ? undefined : write(events[0]!.amount));
   const label = `${events.length} ${said}`;
   return (
@@ -535,7 +535,7 @@ const CountRow = memo(function CountRow({
         >
           <Count count={events.length} lit={active !== null} />
         </PopoverTrigger>
-        {/* Not the box that scrolls in it, whose outline would fade with its content. */}
+        {/* Not the box that scrolls in it: a long list would open scrolled down to its first key. */}
         <PopoverContent
           ref={sheet}
           initialFocus={sheet}

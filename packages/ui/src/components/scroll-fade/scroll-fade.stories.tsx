@@ -6,7 +6,9 @@ import { Badge } from "@/components/badge/badge";
 import { Button } from "@/components/button/button";
 import { Link } from "@/components/link/link";
 import { SideNav, SideNavGroup, SideNavLink } from "@/components/side-nav/side-nav";
+import { Text } from "@/components/text/text";
 
+import { keepInView } from "./clear-of-fade";
 import { ScrollFade, type ScrollFadeProps } from "./scroll-fade";
 
 const meta = {
@@ -203,6 +205,28 @@ export const Fits: Story = {
   render: () => <Invoices count={3} />,
 };
 
+/** A text longer than its box, with nothing in it that takes the focus. */
+function Terms() {
+  return (
+    <section aria-label="Bedingungen" className="w-80 rounded-lg border border-line bg-surface">
+      <ScrollFade focusable className="flex max-h-40 flex-col gap-3 rounded-[inherit] px-5 py-4">
+        <Text size="sm">
+          Das Angebot gilt vier Wochen. Danach können sich Preise für Material ändern, die Stunden
+          bleiben, wie sie sind.
+        </Text>
+        <Text size="sm">
+          Bezahlt wird in drei Teilen: ein Drittel zum Auftrag, eines zur Mitte der Arbeit und eines
+          nach der Abnahme.
+        </Text>
+        <Text size="sm">
+          Bilder und Texte liefern Sie bis zum Beginn. Fehlt etwas, verschiebt sich das Ende um
+          dieselbe Zeit.
+        </Text>
+      </ScrollFade>
+    </section>
+  );
+}
+
 /** A row that is wider than its place scrolls sideways and fades at the side that has more. */
 export const Row: Story = {
   parameters: { visual: { viewport: { width: 440, height: 140 } } },
@@ -282,6 +306,249 @@ export const Keyboard: Story = {
       await expect(canvas.getByRole("link", { name: INVOICES.at(-1)!.customer })).toHaveFocus();
       await waitFor(() => expect(box).toHaveAttribute("data-overflow", "start"));
     });
+  },
+};
+
+/**
+ * The keyboard in a row, as a test: a control that shows only in part is scrolled clear of the
+ * fade once it takes the focus, so its ring is whole. One that is pressed stays where it is.
+ */
+export const RowKeyboard: Story = {
+  render: () => (
+    <ScrollFade axis="x" role="group" aria-label="Themen" className="w-80 p-1">
+      <div className="flex w-max gap-2">
+        {TOPICS.map((topic) => (
+          <Button key={topic} variant="secondary">
+            {topic}
+          </Button>
+        ))}
+      </div>
+    </ScrollFade>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const FADE = 40;
+    const isClear = (button: HTMLElement) => {
+      const { left, right } = button.getBoundingClientRect();
+      const { left: from, right: to } = box.getBoundingClientRect();
+      const first = box.scrollLeft < 1;
+      const last = box.scrollLeft > box.scrollWidth - box.clientWidth - 1;
+      return left >= from + (first ? 0 : FADE) - 1 && right <= to - (last ? 0 : FADE) + 1;
+    };
+    const buttons = canvas.getAllByRole("button");
+
+    await step("Tab: each stands clear of the fade, on the way there and back", async () => {
+      for (const button of buttons) {
+        await userEvent.tab();
+        await expect(button).toHaveFocus();
+        await waitFor(() => expect(isClear(button)).toBe(true));
+      }
+      for (const button of buttons.slice(0, -1).reverse()) {
+        await userEvent.tab({ shift: true });
+        await expect(button).toHaveFocus();
+        await waitFor(() => expect(isClear(button)).toBe(true));
+      }
+    });
+
+    await step("A press leaves the row where it is", async () => {
+      const cut = buttons.find((button) => !isClear(button))!;
+      const { scrollLeft } = box;
+      cut.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      cut.focus();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      // The browser may move it by itself; the part adds nothing.
+      await expect(Math.abs(box.scrollLeft - scrollLeft)).toBeLessThan(FADE);
+      // Nor does a right click whose menu kept the `pointerup` hold the row for the next key.
+      await userEvent.keyboard("{Shift}");
+      cut.blur();
+      box.scrollLeft = 0;
+      const next = buttons.find((button) => !isClear(button))!;
+      buttons[buttons.indexOf(next) - 1]!.focus();
+      await userEvent.tab();
+      await expect(next).toHaveFocus();
+      await waitFor(() => expect(isClear(next)).toBe(true));
+      cut.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    });
+  },
+};
+
+/**
+ * `focusable`, for text alone: a stop for the keyboard while there is more to scroll. It draws
+ * its ring itself, whole, and does not fade while the ring shows.
+ */
+export const Focusable: Story = {
+  parameters: { visual: { viewport: { width: 440, height: 240 } } },
+  render: () => <Terms />,
+};
+
+/** The keyboard on a box that is `focusable`, as a test. */
+export const FocusableKeyboard: Story = {
+  render: () => <Terms />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const depth = () => getComputedStyle(box).getPropertyValue("--scroll-fade-end");
+
+    await step("At rest its foot fades", async () => {
+      await waitFor(() => expect(box).toHaveAttribute("tabindex", "0"));
+      await waitFor(() => expect(depth()).toBe("40px"));
+    });
+
+    await step(
+      "With the focus its ring is drawn inside its edge, and nothing cuts it",
+      async () => {
+        await userEvent.tab();
+        await expect(box).toHaveFocus();
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(box);
+        await expect([outlineStyle, outlineWidth, outlineOffset]).toEqual(["solid", "2px", "-2px"]);
+        await waitFor(() => expect(depth()).toBe("0px"));
+      },
+    );
+
+    await step("The fade is back once the focus has left", async () => {
+      box.blur();
+      await waitFor(() => expect(depth()).toBe("40px"));
+    });
+  },
+};
+
+/**
+ * A bar of the page's own at the foot of the box: with `data-scroll-foot` it does not fade, so its
+ * keys don't look disabled. The head still fades.
+ */
+export const OwnFoot: Story = {
+  parameters: { visual: { viewport: { width: 440, height: 330 } } },
+  render: () => (
+    <Sheet>
+      <ScrollFade className="h-64" role="group" aria-label="Rechnungen" tabIndex={0}>
+        <ul className="flex flex-col">
+          {INVOICES.map((invoice) => (
+            <li key={invoice.customer} className="border-b border-hairline px-5 py-2.5 text-sm">
+              {invoice.customer}
+            </li>
+          ))}
+        </ul>
+        <div
+          data-scroll-foot=""
+          className="sticky bottom-px mx-px mb-px flex justify-end gap-2 rounded-b-xl border-t border-hairline bg-surface p-3"
+        >
+          <Button variant="secondary">Alle prüfen</Button>
+          <Button>Senden</Button>
+        </div>
+      </ScrollFade>
+    </Sheet>
+  ),
+};
+
+export const OwnFootStands: Story = {
+  ...OwnFoot,
+  play: async ({ canvasElement, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const depth = () => getComputedStyle(box).getPropertyValue("--scroll-fade-end");
+    const foot = box.querySelector("[data-scroll-foot]")!;
+
+    await step("More waits below, and the foot does not fade under the bar", async () => {
+      await waitFor(() => expect(box.dataset.overflow).toContain("end"));
+      await waitFor(() => expect(depth()).toBe("0px"));
+    });
+
+    await step("Without its mark the foot fades", async () => {
+      foot.removeAttribute("data-scroll-foot");
+      await waitFor(() => expect(depth()).toBe("40px"));
+      foot.setAttribute("data-scroll-foot", "");
+    });
+  },
+};
+
+const LINES = [
+  "Guten Tag, hier ist die Schreinerei am Markt.",
+  "Ich rufe wegen des Regals an, das im Schaufenster steht.",
+  "Das aus Eiche? Davon haben wir noch zwei.",
+  "Dann nehme ich eines, wenn Sie es liefern können.",
+  "Am Donnerstag sind wir ohnehin in Ihrer Gegend.",
+  "Donnerstag passt gut, am liebsten am Vormittag.",
+  "Ich schreibe Ihnen die Uhrzeit am Mittwoch.",
+  "Vielen Dank, bis Donnerstag.",
+];
+
+function Transcript() {
+  const box = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLLIElement>(null);
+  const [said, setSaid] = useState(0);
+  useEffect(() => {
+    if (box.current && line.current) keepInView(box.current, line.current);
+  }, [said]);
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <Sheet>
+        <ScrollFade ref={box} className="h-44" role="group" aria-label="Mitschrift" tabIndex={0}>
+          <ol className="flex flex-col px-5 py-3">
+            {LINES.map((text, at) => (
+              <li
+                key={text}
+                ref={at === said ? line : undefined}
+                aria-current={at === said || undefined}
+                className="py-2 text-sm text-fg-muted aria-[current]:text-fg"
+              >
+                {text}
+              </li>
+            ))}
+          </ol>
+        </ScrollFade>
+      </Sheet>
+      <Button variant="secondary" onClick={() => setSaid((at) => (at + 1) % LINES.length)}>
+        Nächster Satz
+      </Button>
+    </div>
+  );
+}
+
+/** `keepInView`, as a test: the line that is played stands clear of the fade, and the page stays. */
+export const FollowsALine: Story = {
+  render: () => <Transcript />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const next = canvas.getByRole("button", { name: "Nächster Satz" });
+    for (const text of [...LINES.slice(1), LINES[0]!]) {
+      await userEvent.click(next);
+      const { top, bottom } = canvas.getByText(text).getBoundingClientRect();
+      const { top: from, bottom: to } = box.getBoundingClientRect();
+      const first = box.scrollTop < 1;
+      const last = box.scrollTop > box.scrollHeight - box.clientHeight - 1;
+      await expect(top).toBeGreaterThanOrEqual(from + (first ? 0 : 39));
+      await expect(bottom).toBeLessThanOrEqual(to - (last ? 0 : 39));
+    }
+    await expect(window.scrollY).toBe(0);
+  },
+};
+
+/**
+ * A row whose head sticks to the top, as a table's does, as a test: its keys still move sideways
+ * with the row, so the keyboard brings them clear of the fade. A name pinned to the side stays.
+ */
+export const StickyHeadKeyboard: Story = {
+  render: () => (
+    <ScrollFade axis="x" role="group" aria-label="Spalten" className="w-80 p-1">
+      <div className="sticky top-0 flex w-max gap-2">
+        {TOPICS.map((topic) => (
+          <Button key={topic} variant="quiet">
+            {topic}
+          </Button>
+        ))}
+      </div>
+    </ScrollFade>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const buttons = canvas.getAllByRole("button");
+    for (const button of buttons.slice(0, -1)) {
+      await userEvent.tab();
+      await expect(button).toHaveFocus();
+      await waitFor(() => {
+        const atEnd = box.scrollLeft > box.scrollWidth - box.clientWidth - 1;
+        const edge = box.getBoundingClientRect().right - (atEnd ? 0 : 39);
+        return expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
+      });
+    }
   },
 };
 

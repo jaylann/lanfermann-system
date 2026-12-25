@@ -16,6 +16,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -73,16 +74,21 @@ import {
   calendarOf,
   canDateBy,
   canGroupBy,
-  groupsOf,
   heldKeys,
   hideProperty,
+  type KeyedUnknown,
   layoutPatch,
   NO_VALUE,
+  numberFilter,
+  onTheirWay,
   propertyById,
   shownProperties,
   showProperty,
   starsOf,
-  unknownWords,
+  unknownsOf,
+  unknownWordOf,
+  unnamed,
+  withoutHidden,
 } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import {
@@ -169,15 +175,17 @@ function valueName(
   property: DatabaseProperty,
   value: string | boolean | null,
   messages: GroupWords,
+  unknowns: readonly KeyedUnknown[],
 ): string {
   const words = messages.databaseView;
   if (value === null) return words.noValue;
   if (typeof value === "boolean") return value ? words.yes : words.no;
-  return keyName(property, value, messages);
+  return keyName(property, value, messages, unknowns);
 }
 
 function AppliedChips() {
-  const { view, properties, updateView, query, setQuery } = useDatabaseView("DatabaseViewToolbar");
+  const { view, properties, items, loading, updateView, query, setQuery } =
+    useDatabaseView("DatabaseViewToolbar");
   const host = useContext(DatabaseSearchDockContext);
   const dock = host?.dock ?? null;
   const attach = host?.attach;
@@ -190,6 +198,20 @@ function AppliedChips() {
   const kept =
     dock !== null && dock.keptSearch === "chip" && !dock.open && query.trim() !== "" ? dock : null;
   const filters = (view.filters ?? []).filter((filter) => filter.values.length > 0);
+  // The words of the numbers nobody knows that a filter asks for: the records say them.
+  const unknowns = useMemo(
+    () =>
+      new Map(
+        (view.filters ?? []).flatMap(({ property: id, values }) => {
+          const property = propertyById(properties, id);
+          const asks = values.some(
+            (value) => typeof value === "string" && unknownWordOf(value) !== undefined,
+          );
+          return property?.type === "number" && asks ? [[id, unknownsOf(property, items)]] : [];
+        }),
+      ),
+    [view.filters, properties, items],
+  );
   const sortProperty =
     view.sort && view.sort.property !== "title"
       ? propertyById(properties, view.sort.property)
@@ -222,19 +244,31 @@ function AppliedChips() {
       {filters.map((filter) => {
         const property = propertyById(properties, filter.property);
         if (!property) return null;
-        const names = filter.values.map((value) => valueName(property, value, messages)).join(", ");
+        const said = unknowns.get(property.id) ?? [];
+        // What no record names yet may be an `id`: left out until they are there.
+        const waiting = onTheirWay(property, items, loading);
+        const named = filter.values.filter((value) => !(waiting && unnamed(value, said)));
+        const each = named.map((value) => valueName(property, value, messages, said));
+        // A word and the `id` it has got since are one name.
+        const names = (property.type === "number" ? [...new Set(each)] : each).join(", ");
         return (
           <Chip
             key={filter.property}
             icon={propertyIcon(property)}
-            removeName={`${property.label}: ${names}`}
+            removeName={names ? `${property.label}: ${names}` : property.label}
             onRemove={() =>
               updateView({
                 filters: (view.filters ?? []).filter((other) => other.property !== filter.property),
               })
             }
           >
-            <span className="text-fg-muted">{property.label}:</span> {names}
+            {names ? (
+              <>
+                <span className="text-fg-muted">{property.label}:</span> {names}
+              </>
+            ) : (
+              property.label
+            )}
           </Chip>
         );
       })}
@@ -428,19 +462,17 @@ function Face({ name, src }: { name: string; src?: string }) {
 
 /**
  * The values one can filter a property by, each with what it shows in the menu. A rating's
- * „under one star“ is offered only where a record has it or the filter asks for it already, and so
- * are a number in no band and each word for one nobody knows.
+ * „under one star“ is offered only where a record has it or the filter asks for it already. A
+ * number's come from `numberFilter`.
  */
 function choicesOf(
-  property: DatabaseProperty,
+  property: Exclude<DatabaseProperty, { type: "number" }>,
   items: readonly DatabaseItem[],
   held: DatabaseFilter["values"],
   messages: GroupWords,
   look: OptionChipLook,
 ): { value: string | boolean | null; label: ReactNode }[] {
   const words = messages.databaseView;
-  /** The keys the records hold, with those the filter asks for. */
-  const inUse = () => new Set([...held, ...items.flatMap((item) => heldKeys(property, item))]);
   if (property.type === "checkbox") {
     return [
       { value: true, label: words.yes },
@@ -475,22 +507,12 @@ function choicesOf(
   if (property.type === "rating") {
     // What is chosen here are values, not the view's groups: the most stars first, whatever way
     // the view goes, so the list does not turn round under a hand that knows it.
+    const none = held.includes("0") || items.some((item) => heldKeys(property, item)[0] === "0");
     return [
       ...starChoices(property).map(({ id, label }) => ({ value: id, label })),
-      ...(inUse().has("0")
-        ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }]
-        : []),
+      ...(none ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }] : []),
       empty,
     ];
-  }
-  if (property.type === "number") {
-    const keys = inUse();
-    return groupsOf(property, null, unknownWords(keys))
-      .filter(({ key, onlyHeld }) => !onlyHeld || keys.has(key))
-      .map((group) => ({
-        value: group.key === NO_VALUE ? null : group.key,
-        label: <BandChoice section={group} property={property} />,
-      }));
   }
   return [];
 }
@@ -501,16 +523,28 @@ function choicesOf(
  */
 function FilterChoices({
   property,
-  held,
+  asked,
   onChange,
 }: {
   property: DatabaseProperty;
-  held: DatabaseFilter["values"];
+  asked: DatabaseFilter["values"];
   onChange: (values: DatabaseFilter["values"]) => void;
 }) {
-  const { items, look } = useDatabaseView("DatabaseViewFilter");
+  const { items, loading, look } = useDatabaseView("DatabaseViewFilter");
   const { messages } = useLocale();
-  return choicesOf(property, items, held, messages, look.chips).map((choice) => (
+  let held = asked;
+  let choices: ReturnType<typeof choicesOf>;
+  if (property.type === "number") {
+    const waiting = onTheirWay(property, items, loading);
+    const numbers = numberFilter(property, items, asked, waiting);
+    // A value kept by a word that has an `id` by now is the `id`'s, and with a change kept as that.
+    held = numbers.asked;
+    choices = numbers.groups.map((group) => ({
+      value: group.key === NO_VALUE ? null : group.key,
+      label: <BandChoice section={group} property={property} />,
+    }));
+  } else choices = choicesOf(property, items, asked, messages, look.chips);
+  return choices.map((choice) => (
     <MenuCheckboxItem
       key={String(choice.value)}
       checked={held.includes(choice.value)}
@@ -558,7 +592,7 @@ export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilte
               <MenuSubContent>
                 <FilterChoices
                   property={property}
-                  held={held}
+                  asked={held}
                   onChange={(values) => setFilter(property.id, values)}
                 />
               </MenuSubContent>
@@ -632,6 +666,37 @@ export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortPro
 
 const NO_GROUPS = "__none__";
 
+/** The hidden groups of the view in „Ansicht“: pressed, one is shown again. */
+function HiddenGroups({ group }: { group: DatabaseProperty | undefined }) {
+  const { view, items, loading, updateView, hiddenSections } =
+    useDatabaseView("DatabaseViewOptions");
+  const { messages } = useLocale();
+  const said = group?.type === "number" ? unknownsOf(group, items) : [];
+  const waiting = group !== undefined && onTheirWay(group, items, loading);
+  const hidden = hiddenSections.filter(({ key }) => !(waiting && unnamed(key, said)));
+  if (hidden.length === 0) return null;
+  return (
+    <>
+      <MenuSeparator />
+      <MenuGroup>
+        <MenuGroupLabel>{messages.databaseView.hiddenGroups}</MenuGroupLabel>
+        {hidden.map((section) => (
+          <MenuCheckboxItem
+            key={section.key}
+            checked={false}
+            onCheckedChange={() =>
+              updateView({ hiddenGroups: withoutHidden(view.hiddenGroups, section.key, said) })
+            }
+          >
+            {sectionName(section, group, messages)}
+            <span className="ms-auto ps-3 text-fg-muted tabular-nums">{section.items.length}</span>
+          </MenuCheckboxItem>
+        ))}
+      </MenuGroup>
+    </>
+  );
+}
+
 /**
  * „Ansicht“: how the view is laid out (list, board or table, in a submenu that shows the one it
  * is now), what the records are grouped by (a board's columns), which properties a row or a card
@@ -640,8 +705,7 @@ const NO_GROUPS = "__none__";
  * way to them where the switch stands in a card's corner).
  */
 export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOptionsProps) {
-  const { view, properties, updateView, hiddenSections, can } =
-    useDatabaseView("DatabaseViewOptions");
+  const { view, properties, updateView, can } = useDatabaseView("DatabaseViewOptions");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -784,32 +848,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
               </MenuCheckboxItem>
             ))}
           </MenuGroup>
-          {hiddenSections.length > 0 && !calendar && (
-            <>
-              <MenuSeparator />
-              <MenuGroup>
-                <MenuGroupLabel>{words.hiddenGroups}</MenuGroupLabel>
-                {hiddenSections.map((section) => (
-                  <MenuCheckboxItem
-                    key={section.key}
-                    checked={false}
-                    onCheckedChange={() =>
-                      updateView({
-                        hiddenGroups: (view.hiddenGroups ?? []).filter(
-                          (key) => key !== section.key,
-                        ),
-                      })
-                    }
-                  >
-                    {sectionName(section, group, messages)}
-                    <span className="ms-auto ps-3 text-fg-muted tabular-nums">
-                      {section.items.length}
-                    </span>
-                  </MenuCheckboxItem>
-                ))}
-              </MenuGroup>
-            </>
-          )}
+          {!calendar && <HiddenGroups group={group} />}
           {can.views && (
             <>
               <MenuSeparator />

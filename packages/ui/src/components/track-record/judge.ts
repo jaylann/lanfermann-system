@@ -39,6 +39,17 @@ export type TrackRecordKind = {
   icon?: IconSvgElement;
   /** In any order. */
   tries: readonly TrackRecordTry[];
+  /**
+   * What all of it came to, with its sign: it stands under the count, written as the tries are, and is
+   * hidden with them. The caller's to say, since values of tries don't always add up. Null where nobody
+   * knows it, which is no 0.
+   */
+  sum?: number | null;
+  /**
+   * It stands under all others, whatever its tries say: for what is no kind of its own („Alles
+   * andere“).
+   */
+  last?: boolean;
 };
 
 /** What came of a try. `worked` and `worse` lie beyond chance, on the good and on the bad side. */
@@ -118,7 +129,8 @@ export function likelyShare(k: number, n: number): [low: number, high: number] {
  * The kinds, judged and in the order of how sure one can be that they work: by the lowest share that
  * is still likely, so 11 of 13 stands before 3 of 3, and of two that never worked the one tried more
  * often is last. Those with fewer than `minTries` tries that could be judged follow, in the
- * same order: one try says nothing about its kind. Those of which nothing was judged are last.
+ * same order: one try says nothing about its kind. Those of which nothing was judged are last, and
+ * under them what is no kind of its own (`last`).
  */
 export function judge(data: readonly TrackRecordKind[], options: JudgeOptions): JudgedKind[] {
   return data
@@ -140,10 +152,12 @@ export function judge(data: readonly TrackRecordKind[], options: JudgeOptions): 
       };
     })
     .sort((a, b) => {
+      const [one, other] = [a, b].map(({ kind }) => Number(kind.last ?? false));
+      if (one !== other) return one! - other!;
       if (a.sure !== b.sure) return a.sure ? -1 : 1;
       if (a.judged === 0 || b.judged === 0)
         return b.judged - a.judged || Number(b.tries.some(placed)) - Number(a.tries.some(placed));
-      const [one, other] = [likelyShare(a.worked, a.judged), likelyShare(b.worked, b.judged)];
-      return other[0] - one[0] || other[1] - one[1];
+      const [first, second] = [likelyShare(a.worked, a.judged), likelyShare(b.worked, b.judged)];
+      return second[0] - first[0] || second[1] - first[1];
     });
 }

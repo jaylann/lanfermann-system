@@ -7,6 +7,7 @@ import {
   atLeastAQuarter,
   branchArgs,
   courseArgs,
+  feeArgs,
   kinds,
   landingArgs,
   longNames,
@@ -144,6 +145,41 @@ export const LeastDistance: Story = {
 /** Hidden amounts: the rates stay, and so does who differs. */
 export const Masked: Story = { args: { masked: true } };
 
+/**
+ * Only what the parts are worth is private here, as it is money. With `maskCount={false}` how many seats
+ * there were is read as ever.
+ */
+export const MaskedWorth: Story = {
+  name: "Masked worth",
+  args: { ...feeArgs, masked: true, maskCount: false },
+};
+
+/**
+ * With `maskScale` nothing is left that the drawing could be measured by: no scale and no rate, which
+ * give a hidden count away to whoever works it out. Who differs and to which side stays.
+ */
+export const MaskedScale: Story = {
+  name: "Masked scale",
+  args: { masked: true, maskScale: true },
+};
+
+/**
+ * Of something rare. The ground would stop at a rate of nought, and that place alone is a scale: with
+ * `maskScale` it goes on there as on the other side. The parts without any case still stand there, one
+ * under the other, so of rare things the counts are not safe.
+ */
+export const MaskedScaleRare: Story = {
+  name: "Masked scale, rare",
+  args: { ...manyArgs, masked: true, maskScale: true },
+};
+
+/** The same on a phone, with some of each kind unfolded. */
+export const MaskedScalePhone: Story = {
+  name: "Masked scale, phone",
+  args: { data: kinds, masked: true, maskScale: true, defaultOpen: true },
+  parameters: { visual: { viewport: { width: 390, height: 1120 } } },
+};
+
 /** On a phone the names are small, and the list under the plot has all of it. */
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 1200 } } },
@@ -154,4 +190,22 @@ export const PhoneList: Story = {
   name: "Phone list",
   args: { plotFrom: "@md" },
   parameters: { visual: { viewport: { width: 390, height: 960 } } },
+};
+
+/**
+ * In the column beside a list, 310px wide, there is still room for the plot (`plotFrom="@2xs"`); a pane
+ * that leaves it less makes it the list.
+ */
+export const Narrow: Story = {
+  args: { plotFrom: "@2xs" },
+  render: ({ title, period: _period, ...args }) => (
+    <div className="flex items-start gap-10">
+      {[310, 280].map((width) => (
+        <div key={width} style={{ width }}>
+          <OutlierPlot label={title} {...args} />
+        </div>
+      ))}
+    </div>
+  ),
+  parameters: { visual: { viewport: { width: 700, height: 1040 } } },
 };

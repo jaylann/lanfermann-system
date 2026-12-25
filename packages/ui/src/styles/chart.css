@@ -234,13 +234,15 @@
 
 /*
  * The x-axis of a chart drops its finer marks as the chart narrows: every mark carries the
- * width it needs (`data-level`, see `src/internal/chart/time.ts`). A container query, not a
- * measurement, so the server draws the right marks and nothing changes on load.
+ * width it needs (`data-level`, see `src/internal/chart/time.ts`), and the wider ones at which others
+ * stand in its place (`data-skips`). A container query, not a measurement, so the server draws the
+ * right marks and nothing changes on load.
  */
 @utility chart-ticks {
   container-type: inline-size;
   & [data-level="1"],
-  & [data-level="2"] {
+  & [data-level="2"],
+  & [data-level="3"] {
     display: none;
   }
   @container (width >= 22rem) {
@@ -251,6 +253,26 @@
   @container (width >= 36rem) {
     & [data-level="2"] {
       display: block;
+    }
+  }
+  @container (width >= 48rem) {
+    & [data-level="3"] {
+      display: block;
+    }
+  }
+  @container (width >= 22rem) and (width < 36rem) {
+    & [data-skips~="1"] {
+      display: none;
+    }
+  }
+  @container (width >= 36rem) and (width < 48rem) {
+    & [data-skips~="2"] {
+      display: none;
+    }
+  }
+  @container (width >= 48rem) {
+    & [data-skips~="3"] {
+      display: none;
     }
   }
 }
@@ -597,6 +619,19 @@
   }
 }
 
+/*
+ * What stands over a column (the dots for a part nobody counted) comes up once it has risen there:
+ * before, it would hang in the air at the column's last height. `--chart-grow-index` is the column's.
+ */
+@utility chart-risen {
+  animation: chart-mark-fade var(--transition-duration-spring-settle) var(--ease-spring-settle)
+    backwards;
+  animation-delay: calc(560ms + var(--chart-grow-index, 0) * 30ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* A bar of a list: set `--chart-grow-index` on it for its place in the queue. */
 @utility chart-grow {
   animation: chart-grow 560ms cubic-bezier(0.25, 0.6, 0.3, 1) backwards;
@@ -673,7 +708,11 @@
    * has its dates over the list.
    */
   &[data-stretched] {
-    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+    /* The keyboard follows the order on the page too, where the browser knows how. */
+    reading-flow: grid-order;
+    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"],
+    /* A row of the caller's own (`TimeSeriesChartRow`) comes after the last chart, wherever that is. */
+    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart-row"] {
       order: 3;
     }
     & > .chart-group-foot {
@@ -690,6 +729,9 @@
       margin-top: 16px;
     }
     &:not(:has(> [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"])) {
+      & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart-row"] {
+        order: 0;
+      }
       & > .chart-group-foot {
         order: 1;
       }

@@ -16,10 +16,11 @@ import {
 
 import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
+import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import { fieldText } from "@/internal/field";
 import { CloseGlyph } from "@/internal/glyphs";
 import { pointAt } from "@/internal/point-at";
-import { listScroll } from "@/internal/popup";
+import { listScroll, sheetFades } from "@/internal/popup";
 import { cn } from "@/lib/cn";
 import { useLocale, useProvidedTag } from "@/locale/locale";
 
@@ -203,6 +204,7 @@ export function SelectSearchSheet({ label, placeholder, empty, children }: Selec
   const before = useRef(query);
   /** Whether the sheet has only just opened, and its list has not been put in place yet. */
   const fresh = useRef(true);
+  useScrollEdges(list, "y");
   const positioner = () =>
     line.current?.closest<HTMLElement>('[data-slot="select-positioner"]') ?? null;
 
@@ -332,8 +334,11 @@ export function SelectSearchSheet({ label, placeholder, empty, children }: Selec
           ref={list}
           data-slot="select-list"
           aria-label={words.list}
+          {...sheetFades}
           className={cn(
             listScroll,
+            // A row that is marked keeps clear of the fade, not only of the padding.
+            "scroll-py-10",
             // 20rem of rows and the padding around them, and never past the room beside the key.
             "max-h-[min(20.5rem,calc(var(--available-height)-var(--control-lg)))] p-1 outline-none",
             // Nothing found: the words stand alone.

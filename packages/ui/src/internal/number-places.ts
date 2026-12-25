@@ -10,6 +10,8 @@
  * Pure and server-safe; the rolling itself is CSS (`rolling-number.css`).
  */
 
+import { numberFormatter } from "@/lib/format";
+
 export type Place =
   { key: string; kind: "digit"; digit: number } | { key: string; kind: "symbol"; text: string };
 
@@ -34,7 +36,68 @@ const BODY = new Set(["integer", "group", "decimal", "fraction"]);
 export { numberFormatter as numberFormat } from "@/lib/format";
 
 export function toPlaces(format: Intl.NumberFormat, value: number): NumberPlaces {
-  const parts = format.formatToParts(value);
+  return placesOf(format.formatToParts(value), zeroOf(format));
+}
+
+/** A sign before the digits, not the hyphen of a word. */
+const SIGN = /(?<![\p{L}\p{N}])[-\u2212+]/u;
+
+/**
+ * The same of a figure somebody else has written as text („2,48 s“, „12 min 34 s“): from its first
+ * digit to its last it is the number, with what stands between two of its digits as a separator, so
+ * the digits of a span in two units roll as well.
+ */
+export function textPlaces(text: string, locale?: Intl.LocalesArgument): NumberPlaces {
+  const first = text.search(/\d/);
+  if (first === -1) return placesOf([{ type: "literal", value: text }]);
+  const last = text.search(/\d\D*$/) + 1;
+  const parts: Intl.NumberFormatPart[] = [];
+  const around = (value: string) => value && parts.push({ type: "literal", value });
+
+  const before = text.slice(0, first);
+  const sign = SIGN.exec(before);
+  around(before.slice(0, sign?.index));
+  if (sign) {
+    parts.push({ type: sign[0] === "+" ? "plusSign" : "minusSign", value: sign[0] });
+    around(before.slice(sign.index + 1));
+  }
+
+  const runs = text.slice(first, last).match(/\d+|\D+/g) ?? [];
+  const mark = numberFormatter(locale)
+    .formatToParts(1.5)
+    .find(({ type }) => type === "decimal")?.value;
+  // One before another separator belongs to one of several numbers, and counts nothing.
+  const decimal = runs.at(-2) === mark ? runs.length - 2 : runs.length;
+  runs.forEach((value, index) => {
+    if (index === decimal) parts.push({ type: "decimal", value });
+    else if (index % 2 === 1) parts.push({ type: "group", value });
+    else parts.push({ type: index > decimal ? "fraction" : "integer", value });
+  });
+  around(text.slice(last));
+  return placesOf(parts);
+}
+
+/** What stands around the digits of a figure and says what kind it is. */
+export const unitPlaces = ({ places }: NumberPlaces): (Place & { kind: "symbol" })[] =>
+  places.filter(
+    (place): place is Place & { kind: "symbol" } =>
+      place.kind === "symbol" && ["pre", "pre2", "post"].includes(place.key),
+  );
+
+/** One number and nothing else with digits. */
+const ONE_NUMBER = /^\D*\d+(?:[.,:]\d+)*\D*$/;
+
+/**
+ * The same of nought as somebody else has written it. None where it says nought in words, or where the
+ * unit has a digit of its own („0 l/100 km“): nobody can tell that from the number.
+ */
+export const textUnit = (nought: string, locale?: Intl.LocalesArgument) =>
+  /\d/.test(nought) && (ONE_NUMBER.test(nought) || !/[1-9]/.test(nought))
+    ? unitPlaces(textPlaces(nought, locale))
+    : [];
+
+/** The places of a written number, whose digits are counted from the character of its nought. */
+function placesOf(parts: readonly Intl.NumberFormatPart[], zero = 48): NumberPlaces {
   const text = parts.map((part) => part.value).join("");
   const first = parts.findIndex((part) => BODY.has(part.type));
   if (first === -1) {
@@ -51,7 +114,7 @@ export function toPlaces(format: Intl.NumberFormat, value: number): NumberPlaces
 
   // Before the digits: a sign is a place of its own (it comes and goes, and a change that
   // crosses zero turns + into −, which must not make the figure a different kind); the rest is
-  // a run.
+  // a run. Its key says on which side of the first run it stands: „-$7.50“, but „CHF-7.50“.
   let run = "";
   let runs = 0;
   const flush = () => {
@@ -63,7 +126,7 @@ export function toPlaces(format: Intl.NumberFormat, value: number): NumberPlaces
     if (part.type === "minusSign" || part.type === "plusSign") {
       flush();
       const key = part.type === "minusSign" ? "minus" : "plus";
-      places.push({ key, kind: "symbol", text: part.value });
+      places.push({ key: runs === 0 ? key : `${key}2`, kind: "symbol", text: part.value });
     } else {
       run += part.value;
     }
@@ -71,7 +134,6 @@ export function toPlaces(format: Intl.NumberFormat, value: number): NumberPlaces
   flush();
 
   // The digits, counted from the decimal point, in the format's own numbering system.
-  const zero = zeroOf(format);
   const digitOf = (character: string) => (character.codePointAt(0) ?? zero) - zero;
   const body = parts.slice(first, last + 1);
   let integers = body
@@ -148,9 +210,10 @@ export type ShownPlace = Place & { leaving: boolean };
 
 /** Left to right: what comes before, the integer places from the highest, the fraction. */
 function rank(key: string): number {
-  if (key === "pre") return 0;
-  if (key === "minus" || key === "plus") return 1;
-  if (key === "pre2") return 2;
+  if (key === "minus" || key === "plus") return 0;
+  if (key === "pre") return 1;
+  if (key === "minus2" || key === "plus2") return 2;
+  if (key === "pre2") return 3;
   if (key === "decimal") return 50_000;
   if (key === "post") return 90_000;
   const n = Number(key.slice(1));

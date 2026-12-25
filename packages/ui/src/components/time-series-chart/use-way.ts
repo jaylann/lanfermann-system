@@ -15,15 +15,18 @@ import { type DrawnWay, drawWay } from "./way-marks";
 export function useWay(
   held: readonly { row: unknown }[],
   /** The fields of a row that say something of the way (`ahead`, `lift`, `passing`). */
-  { value, ahead, low, high, next, without }: Record<keyof WayRow, string | undefined>,
+  { value, ahead, low, high, next, without, risen }: Record<keyof WayRow, string | undefined>,
   {
     target,
     better,
     lift,
+    ranks,
   }: {
     target: number | undefined;
     better: UsualBetter | undefined;
     lift: number | undefined;
+    /** Its values are places in a ranking: the best is 1. */
+    ranks: boolean;
   },
   read: (row: unknown, key: string) => number | null,
 ): Way | undefined {
@@ -38,9 +41,11 @@ export function useWay(
       high: of(row, high),
       next: of(row, next),
       without: of(row, without),
+      risen: of(row, risen),
     }));
-    return readWay(rows, { target, side: better === "less" ? "less" : "more", lift });
-  }, [held, value, ahead, low, high, next, without, target, better, lift, read]);
+    const side = ranks || better === "less" ? "less" : "more";
+    return readWay(rows, { target, side, lift, ranks });
+  }, [held, value, ahead, low, high, next, without, risen, target, better, lift, ranks, read]);
 }
 
 /** The way as it is drawn, and every shape of the chart that moves with it. */

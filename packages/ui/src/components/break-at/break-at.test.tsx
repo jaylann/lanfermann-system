@@ -76,8 +76,9 @@ describe("BreakAt", () => {
   it("allows a line break between the pieces and keeps the text whole", () => {
     const html = renderToStaticMarkup(<BreakAt text="go.lanfermann.dev/kornprobst" at="url" />);
     expect(html).toContain('data-slot="break-at"');
-    expect(html).toContain("go.lanfermann.dev/<wbr/>kornprobst");
-    expect(html.replaceAll("<wbr/>", "")).toContain("go.lanfermann.dev/kornprobst");
+    // Hidden from assistive tech: a bare `<wbr>` is a space in the name of what it stands in.
+    expect(html).toContain('go.lanfermann.dev/<wbr aria-hidden="true"/>kornprobst');
+    expect(html.replace(/<wbr[^>]*>/g, "")).toContain("go.lanfermann.dev/kornprobst");
   });
 
   it("adds no break where none matches", () => {

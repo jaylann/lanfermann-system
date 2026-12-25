@@ -21,6 +21,7 @@ import { Grow } from "@/components/grow/grow";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { Shortcut, useShortcut } from "@/components/shortcut/shortcut";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { overlayBackdrop } from "@/internal/overlay";
 import { pointAt } from "@/internal/point-at";
@@ -312,6 +313,7 @@ export function CommandContent({ className, children, ...props }: CommandContent
   );
   const rows = useRef<HTMLDivElement>(null);
   const highlightFirstEnabled = useFirstEnabledHighlight(rows);
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop data-slot="command-backdrop" className={overlayBackdrop} />
@@ -336,6 +338,7 @@ export function CommandContent({ className, children, ...props }: CommandContent
             className,
           )}
           {...props}
+          ref={popupRef}
         >
           <AutocompletePrimitive.Root
             // The list is part of the sheet, not a popup of its own, and it always shows.

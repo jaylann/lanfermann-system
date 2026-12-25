@@ -55,7 +55,8 @@ export type SliderProps<Value extends number | readonly number[] = number | read
      * The places on the scale that mean something: where it stands today, what it would take,
      * what is usual. They stand under the trough with their values, tied to the exact place, and
      * the thumb stops on them: a pull rests on one it comes near, the arrows stop there, the page
-     * keys go from one to the next, and a press on its words goes there.
+     * keys go from one to the next, and a press on its words goes there. One past the end of the
+     * scale stands at the end with an arrow, and can be read but not pressed.
      *
      * For a slider with one value, not for a range. Give an empty list while the marks are still
      * loading: a slider that gets the prop only later starts anew.
@@ -451,7 +452,7 @@ export function SliderThumb({
         marks
           ? (formatted, value, at) => {
               const text = getAriaValueText?.(formatted, value, at) ?? said ?? formatted;
-              const names = marks.marks.filter((mark, i) => marks.reached[i] && !mark.beyond);
+              const names = marks.marks.filter((_, i) => marks.reached[i]);
               return [text, ...names.flatMap(({ word }) => word || [])].join(", ");
             }
           : getAriaValueText

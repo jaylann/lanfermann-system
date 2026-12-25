@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
+import { de } from "@/locale/messages";
 
-import { RateChart, type RateChartProps } from "./rate-chart";
+import { RateChart, type RateChartProps, type RateChartWords } from "./rate-chart";
 import { events, holes, months, parcels, parcelsBefore, repairs, shop, sparse } from "./story-data";
 
 const draw = (props: Partial<RateChartProps> = {}, wrap = (node: ReactNode) => node) =>
@@ -252,6 +253,71 @@ describe("a rate with little to say", () => {
     // As high as the chart, also with a usual that could be held against something.
     const none = [1, 2].map((month) => ({ from: `2026-0${month}-01`, part: 0, whole: 0 }));
     expect(draw({ data: none, usual: 0.06, height: 220 })).toContain("--chart-height:220px");
+  });
+});
+
+describe("a usual known on about how many", () => {
+  const usual = { rate: 0.078, about: 1200 };
+  /** All that is seen, said or read out by an attribute. */
+  const all = (html: string) =>
+    [plain(html), ...[...html.matchAll(/ (?:title|aria-label)="([^"]*)"/g)].map(([, one]) => one)]
+      .join(" ")
+      .replace(/[\u00a0\u202f]/g, " ");
+  const english = (node: ReactNode) => <LocaleProvider locale="en">{node}</LocaleProvider>;
+
+  it("is never written as a count, and as an estimate where it is written at all", () => {
+    const few = { data: sparse, usual };
+    expect(plain(draw(few))).toContain(
+      "Zu wenige für eine Aussage5 von 84 Besuchen7,8 % von etwa 1.200 üblich",
+    );
+    expect(plain(draw({ ...few, of: "visits" }, english))).toContain(
+      "5 of 84 visits7.8% of about 1,200 usual",
+    );
+    expect(plain(draw({ ...few, words: { usual: "laut Umfrage", about: "rund" } }))).toContain(
+      "7,8 % von rund 1.200 laut Umfrage",
+    );
+    const wheels = { data: repairs.map((one) => ({ ...one, part: 1, whole: 2 })), share: false };
+    expect(plain(draw({ ...wheels, of: "Rädern", usual: { rate: 1.2, about: 3 } }))).toContain(
+      "120,0 % bei etwa 3 üblich",
+    );
+    for (const props of [few, { usual }, { usual, markers: events, incomplete: true }]) {
+      for (const wrap of [undefined, english]) {
+        // Neither the cases it would have been nor how many there were, as if somebody had counted.
+        const said = all(draw(props, wrap));
+        expect(said).not.toMatch(/93[.,]6|\b9[34] (?:von|of) /);
+        expect(said).not.toMatch(/(?<!etwa |about )1[.,]200/);
+      }
+    }
+  });
+
+  it("is written in whole cases, as they come", () => {
+    const some = (about: number) => plain(draw({ data: sparse, usual: { rate: 0.078, about } }));
+    expect(some(1200.5)).toContain("von etwa 1.201 üblich");
+    expect(some(1200.4)).toContain("von etwa 1.200 üblich");
+    // On none there is no such rate: the usual is what the stretches make together.
+    expect(some(0)).not.toMatch(/etwa|7,8/);
+  });
+
+  it("needs no word of its own from a page that words the whole chart", () => {
+    // As it was written before there was one: this has to go on being all of them.
+    const { rate, chart, hintValues: hint, details, markers } = de.charts;
+    const { tooFew } = de.ofHundred;
+    const words: RateChartWords = { ...rate, tooFew, chart, hint, details, markers };
+    expect(plain(draw({ data: sparse, usual, words }))).toContain("7,8 % von etwa 1.200 üblich");
+  });
+
+  it("is hidden with the other figures", () => {
+    for (const data of [shop, sparse]) {
+      const said = all(draw({ data, usual, masked: true }));
+      expect(said).not.toMatch(/1\.200|etwa|7,8/);
+    }
+  });
+
+  it("is drawn as so many counts would be", () => {
+    const paths = (html: string) => html.match(/ d="[^"]+"/g);
+    const about = paths(draw({ usual: { rate: 0.08, about: 500 } }));
+    expect(about).toEqual(paths(draw({ usual: { part: 40, whole: 500 } })));
+    expect(about).not.toEqual(paths(draw({ usual: 0.08 })));
   });
 });
 

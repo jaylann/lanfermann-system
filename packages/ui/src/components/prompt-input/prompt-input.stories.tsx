@@ -221,6 +221,76 @@ export const GrowingNarrow: Story = {
   },
 };
 
+/** With many an „a“, which at 15px is wider in italics than upright. */
+const LONG_PLACEHOLDER = "Was braucht das Haus noch? Lege auch passende Fotos an";
+
+const WithPlaceholder = () => (
+  <PromptInput>
+    <PromptInputTextarea label="Beschreibung" placeholder={LONG_PLACEHOLDER} />
+    <PromptInputActions>
+      <PromptInputSubmit />
+    </PromptInputActions>
+  </PromptInput>
+);
+
+/** A placeholder that needs a second line has it: the field is as tall as the words in italics. */
+export const PlaceholderOnTwoLines: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 380 } } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {[384, 374, 364].map((width) => (
+        <div key={width} style={{ width }}>
+          <WithPlaceholder />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * As a test, pixel by pixel past the width at which it breaks, in the type of a mouse and in the
+ * larger one of a finger: the field is as high as its placeholder, neither cut nor a line too high.
+ * Italics run wider than upright words or narrower, by their letters and by whether a screen sets
+ * those on whole pixels. What is typed is measured upright again.
+ */
+export const PlaceholderBreaks: Story = {
+  render: () => (
+    <div data-walk>
+      <WithPlaceholder />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    const area = canvas.getByRole<HTMLTextAreaElement>("textbox");
+    const copy = canvasElement.querySelector<HTMLElement>('[data-slot="prompt-input-measure"]')!;
+    const { fontFamily } = getComputedStyle(area);
+    for (const style of ["", "italic "])
+      await document.fonts.load(`${style}1rem ${fontFamily}`, LONG_PLACEHOLDER);
+    await document.fonts.ready;
+    const measured = () => copy.getBoundingClientRect().height;
+    for (const fontSize of ["", "1rem"]) {
+      // One line high, the field says how high the browser's own drawing of the words is.
+      Object.assign(area.style, { fontSize, height: "40px" });
+      copy.style.fontSize = fontSize;
+      const heights = new Set<number>();
+      let apart = 0;
+      for (let width = 480; width >= 320; width--) {
+        holder.style.width = `${width}px`;
+        await expect(measured(), `${fontSize} at ${width}px`).toBe(area.scrollHeight);
+        heights.add(area.scrollHeight);
+        copy.style.fontStyle = "normal";
+        if (measured() !== area.scrollHeight) apart++;
+        copy.style.fontStyle = "";
+      }
+      await expect([...heights]).toEqual([40, 64]);
+      // Else this proves nothing.
+      await expect(apart, fontSize).toBeGreaterThan(0);
+    }
+    await userEvent.type(area, "Werkbank");
+    await expect(getComputedStyle(copy).fontStyle).toBe("normal");
+  },
+};
+
 /** A file hangs over the field: it wears the halo, the sign that it takes what is let go. */
 function HangingOverField() {
   const box = useRef<HTMLDivElement>(null);

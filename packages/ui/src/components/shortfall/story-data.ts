@@ -27,6 +27,17 @@ export const stepsOf = (values: readonly (number | null)[]): ShortfallStep[] =>
     value,
   }));
 
+/** A dozen, half of them small, and one nobody can size: more than any width has chips for. */
+export const dozen = stepsOf([420, 310, 240, 180, 150, 120, 60, 24, 12, 9, 4, null]);
+
+/** Two that are only estimated, one of them with a name in another language than the page's. */
+export const estimated: ShortfallStep[] = [
+  { key: "e1", name: "Warteliste des Samstagskurses anschreiben", value: 480 },
+  { key: "e2", name: "Open studio on the first Friday", lang: "en", value: 320, kind: "about" },
+  { key: "e3", name: "Gutscheine auf die Startseite setzen", value: 260 },
+  { key: "e4", name: "Mit dem Café nebenan gemeinsam werben", value: 140, kind: "about" },
+];
+
 export const usual = stepsOf([148, 96, 61, 44, 28, 19, 9, 4, 2, 0]);
 
 /** Where the month ends without a step, and the goal. */

@@ -11,6 +11,7 @@ import {
 } from "@/components/button-group/button-group-variants";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import type { IconSvgElement } from "@/components/icon/icon";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { ListMark, listTint } from "@/internal/list-mark";
 import { pictureColumn, Pictures } from "@/internal/list-pictures";
@@ -21,7 +22,11 @@ import {
   listSeparator,
   listSheet,
   popupMotion,
+  sheetFades,
+  sheetRoom,
+  sheetScrolls,
 } from "@/internal/popup";
+import { SheetGround } from "@/internal/sheet-ground";
 import { cn, mergeClassName } from "@/lib/cn";
 
 import {
@@ -368,7 +373,8 @@ export type SelectContentProps = SelectPrimitive.Popup.Props &
 
 /**
  * The list, as a sheet that grows out of the trigger and is at least as wide. It opens below the
- * trigger like a menu (`alignItemWithTrigger` is off by default, unlike in Base UI).
+ * trigger like a menu (`alignItemWithTrigger` is off by default, unlike in Base UI). It is never taller
+ * than the room on its side, and its rows fade where they go on.
  *
  * Without children it lists the root's `items` itself: a `SelectItem` per option, in order, and
  * each group under its `SelectGroupLabel`. Write the rows out instead where a row needs more than
@@ -393,6 +399,7 @@ export function SelectContent({
   const rows = children ?? (items === undefined ? null : listedRows(items));
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -403,25 +410,30 @@ export function SelectContent({
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
-        className={cn("z-50 outline-none", placement.className)}
+        className={cn("z-50 outline-none", searched ? placement.className : sheetRoom)}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
           data-theme={ground}
           data-mode={groundMode}
+          {...(searched ? undefined : sheetFades)}
           className={mergeClassName(
             [
               listSheet,
               popupMotion,
               searched
                 ? searchSheet
-                : "max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto",
+                : [
+                    sheetScrolls,
+                    "max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto",
+                  ],
               // Laid over the trigger there is nothing to grow out of: appear in place.
               "data-[side=none]:transition-none",
             ],
             className,
           )}
           {...props}
+          ref={popupRef}
         >
           {searched ? (
             <SelectSearchSheet label={searchLabel} placeholder={searchPlaceholder} empty={empty}>
@@ -431,6 +443,7 @@ export function SelectContent({
             rows
           )}
         </SelectPrimitive.Popup>
+        {!searched && <SheetGround list />}
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
   );

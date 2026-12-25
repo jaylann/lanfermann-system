@@ -660,9 +660,15 @@ export {
   type IconTileImageProps,
   type IconTileProps,
 } from "./components/icon-tile/icon-tile";
-export { type ImpactDay, type ImpactEvent, type ImpactResult } from "./components/impact/impact";
+export {
+  type ImpactActive,
+  type ImpactDay,
+  type ImpactEvent,
+  type ImpactResult,
+} from "./components/impact/impact";
 export { ImpactFan, type ImpactFanProps } from "./components/impact/impact-fan";
 export { ImpactStairs, type ImpactStairsProps } from "./components/impact/impact-stairs";
+export type { ImpactWords } from "./components/impact/impact-words";
 export { Input, type InputProps } from "./components/input/input";
 export {
   InputGroup,
@@ -893,6 +899,7 @@ export {
 export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
 export type { ScoreRingChange } from "./components/score-ring/score-change";
 export { ScoreRing, type ScoreRingProps } from "./components/score-ring/score-ring";
+export { keepInView, type KeepInViewOptions } from "./components/scroll-fade/clear-of-fade";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
@@ -1208,6 +1215,12 @@ export {
   type TimeSeriesChartGroupProps,
   type TimeSeriesChartStretch,
 } from "./components/time-series-chart/time-series-chart-group";
+export {
+  TimeSeriesChartRow,
+  TimeSeriesChartRowItem,
+  type TimeSeriesChartRowItemProps,
+  type TimeSeriesChartRowProps,
+} from "./components/time-series-chart/time-series-chart-row";
 export { type TimeSeriesChartWayWords } from "./components/time-series-chart/way-text";
 export {
   Timeline,
@@ -1289,6 +1302,7 @@ export {
 export {
   WithinLimits,
   type WithinLimitsArea,
+  type WithinLimitsBySource,
   type WithinLimitsFormat,
   type WithinLimitsItem,
   type WithinLimitsProps,
@@ -1322,7 +1336,11 @@ export {
   type ZoneGridZone,
 } from "./components/zone-grid/zone-grid";
 export { type ChartDetail } from "./internal/chart/details";
-export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
+export {
+  type ChartFormatBand,
+  type ChartFormatFunction,
+  type ChartNumberFormat,
+} from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { type UsualBetter, type UsualColors } from "./internal/chart/usual";
 export { readClipboard, writeClipboard } from "./internal/clipboard";

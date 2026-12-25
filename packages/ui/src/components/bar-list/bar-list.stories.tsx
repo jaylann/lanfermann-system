@@ -15,6 +15,7 @@ import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 import { Link } from "@/components/link/link";
+import { formatDuration } from "@/lib/format";
 
 import { BarList, type BarListItem } from "./bar-list";
 
@@ -101,6 +102,34 @@ export const AmountsInBands: Story = {
         { options: { ...dollar, minimumFractionDigits: 2 } },
       ]}
     />
+  ),
+};
+
+/**
+ * How long the tasks of a night take, from under a second to minutes: `format` is a function that
+ * writes one amount as text, the kit's `formatDuration` as it stands.
+ */
+export const FormatAsAFunction: Story = {
+  name: "Format as a function",
+  parameters: { visual: { viewport: { width: 560, height: 460 } } },
+  render: () => (
+    <div className="grid w-[30rem] max-w-full gap-8">
+      {[false, true].map((masked) => (
+        <BarList
+          key={String(masked)}
+          aria-label={masked ? "Dauer der Aufgaben, ausgeblendet" : "Dauer der Aufgaben"}
+          data={[
+            { name: "Sicherung", value: 754 },
+            { name: "Verzeichnis der Bücher", value: 338 },
+            { name: "Erinnerungen verschicken", value: 41 },
+            { name: "Kleine Bilder", value: 8.6 },
+            { name: "Ausleihen zählen", value: 0.85 },
+          ]}
+          format={formatDuration}
+          masked={masked}
+        />
+      ))}
+    </div>
   ),
 };
 

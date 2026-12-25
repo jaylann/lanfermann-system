@@ -32,6 +32,17 @@ export type TableProps = Omit<ComponentProps<"table">, "aria-label" | "aria-labe
      * tech.
      */
     stack?: boolean;
+    /**
+     * How close the cells stand. `pane` sets them closer, and lets the headings wrap, wherever the
+     * table's own box is as narrow as a pane (under 36rem, 576px): beside a page and on a phone
+     * alike, where the regular room between four columns is a third of the width. A wider box keeps
+     * the regular rhythm, so a table that stands in both is given it once. A heading of several
+     * words then stands over its figures in lines, and of words only a very long one is hyphenated,
+     * where the browser can: the page has to name its language (`lang`), Safari does not do it, and
+     * Chromium leaves an English word with a capital whole. Where such a word makes the table
+     * scroll, say where it may break with a soft hyphen (`Recommen\u00addations`).
+     */
+    density?: "regular" | "pane";
   };
 
 /**
@@ -54,6 +65,10 @@ export type TableProps = Omit<ComponentProps<"table">, "aria-label" | "aria-labe
  * `LabeledPart`, a `CardBar`) the table takes the same name, and the page's outline says it
  * once. Give the table a `min-w-*` if its columns must not squeeze.
  *
+ * Where every column matters, in a pane or on a phone, `density="pane"` sets them closer and lets
+ * the headings wrap: about four stand in 340px. Give the column of names `className="w-full"`, so
+ * it has the room the figures leave.
+ *
  * A column that matters less can leave instead: `showFrom` on its `TableHead` and on each of its
  * `TableCell`s (see `TableShowFrom`). `"sm"` to `"2xl"` go by the screen; `"@sm"` to `"@4xl"` by
  * the table's own box, which is a size container, so the column follows the card or pane the
@@ -72,7 +87,7 @@ export type TableSkeletonProps = Omit<
   ComponentProps<"table">,
   "aria-label" | "aria-labelledby" | "aria-hidden"
 > &
-  Pick<TableProps, "containerClassName" | "content" | "stack">;
+  Pick<TableProps, "containerClassName" | "content" | "stack" | "density">;
 
 /**
  * The shape of a table that is still loading: the same box, rule and cells, with `Skeleton`s in
@@ -89,12 +104,15 @@ function TableBox({
   containerClassName,
   content = "data",
   stack = false,
+  density = "regular",
   skeleton = false,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   ...props
 }: Omit<ComponentProps<"table">, "aria-hidden"> &
-  Pick<TableProps, "containerClassName" | "content" | "stack"> & { skeleton?: boolean }) {
+  Pick<TableProps, "containerClassName" | "content" | "stack" | "density"> & {
+    skeleton?: boolean;
+  }) {
   return (
     <div
       data-slot="table-container"
@@ -144,6 +162,7 @@ function TableBox({
           data-slot="table"
           data-content={content}
           data-stack={stack ? "" : undefined}
+          data-rhythm={density === "pane" ? "pane" : undefined}
           // The roles are written out because a stacked table is no longer laid out as one, and
           // some browsers then stop telling assistive tech that it is a table.
           role="table"
@@ -151,6 +170,7 @@ function TableBox({
             "w-full caption-bottom border-collapse text-left text-fg-body",
             content === "data" ? "text-control" : "text-base",
             "data-stack:max-sm:block",
+            paneRhythm,
             className,
           )}
           {...props}
@@ -159,6 +179,46 @@ function TableBox({
     </div>
   );
 }
+
+/*
+ * The closer rhythm (`density="pane"`), where the table's box is under 36rem. What the cells keep
+ * beside and above them are variables the table sets, so a stacked table, which has none beside
+ * them, needs no word about it; only wrapping has to be said again on the headings.
+ */
+const paneRhythm = [
+  "data-[rhythm=pane]:@max-xl:[--table-cell-x:0.375rem]",
+  "data-[rhythm=pane]:@max-xl:[--table-cell-y:0.375rem]",
+  "data-[rhythm=pane]:@max-xl:[--table-row:var(--control-md)]",
+].join(" ");
+/**
+ * A word of 14 letters or more is hyphenated rather than wider than its column, where the browser
+ * can. Not only in a pane: right above its limit the regular rhythm would else have no room for one.
+ */
+const longWords =
+  "in-data-[rhythm=pane]:break-words in-data-[rhythm=pane]:[hyphenate-limit-chars:14_5_5] in-data-[rhythm=pane]:supports-[hyphenate-limit-chars:14]:hyphens-auto";
+const paneHead = [
+  // Words over figures end on one line, right above them.
+  "in-data-[rhythm=pane]:@max-xl:whitespace-normal in-data-[rhythm=pane]:@max-xl:align-bottom",
+  "in-data-[rhythm=pane]:@max-xl:py-1.5 in-data-[rhythm=pane]:@max-xl:leading-snug",
+].join(" ");
+/**
+ * As high as its lines and what a small control has around one. That room is given back to the
+ * heading, so the words of a sortable column end on the line of the others. Its arrow stands in the
+ * cell's own room, or two sortable columns would cost a word its width: after the words, and before
+ * them in a column of figures (`numericHead`), where the words end right over the figures. Its place
+ * is kept in every column, so none changes its width when the order does.
+ */
+const paneSort = [
+  "in-data-[rhythm=pane]:@max-xl:h-auto in-data-[rhythm=pane]:@max-xl:leading-snug in-data-[rhythm=pane]:@max-xl:[text-align:inherit]",
+  // Its baseline would be that of what comes first in it, which may be the arrow.
+  "in-data-[rhythm=pane]:@max-xl:align-bottom",
+  "in-data-[rhythm=pane]:@max-xl:[--sort-room:calc((var(--control-sm)-1lh)/2)]",
+  "in-data-[rhythm=pane]:@max-xl:-my-(--sort-room) in-data-[rhythm=pane]:@max-xl:py-(--sort-room)",
+  "in-data-[rhythm=pane]:@max-xl:gap-0.5 in-data-[rhythm=pane]:@max-xl:pl-[var(--sort-before,0.375rem)] in-data-[rhythm=pane]:@max-xl:pr-[var(--sort-after,0rem)]",
+].join(" ");
+const paneSortArrow = "in-data-[rhythm=pane]:@max-xl:order-(--sort-arrow)";
+/** What a heading over figures says to the sort button in it, read in a pane only. */
+const numericHead = "text-right [--sort-after:0.375rem] [--sort-arrow:-1] [--sort-before:0rem]";
 
 /*
  * The stacked layout, below `sm`: the column names leave the screen (they stay for assistive
@@ -322,8 +382,9 @@ export function TableRow({ className, interactive, selected, ...props }: TableRo
 // In a card the outer cells keep the card's own 20px, so the text stands under its bar.
 // In a table of text the cells start at the row's top.
 const cell = [
-  "px-3 text-left align-middle in-data-[content=text]:align-top",
+  "px-[var(--table-cell-x,0.75rem)] text-left align-middle in-data-[content=text]:align-top",
   "in-data-[slot=card]:first:pl-5 in-data-[slot=card]:last:pr-5",
+  longWords,
 ].join(" ");
 const numeric = "text-right tabular-nums whitespace-nowrap";
 
@@ -370,7 +431,8 @@ export function TableHead({
         "in-data-[content=data]:h-(--control-md) in-data-[slot=card]:bg-well",
         // A column name over sentences stands at the top as well, in its own small line.
         "in-data-[content=text]:pb-2 in-data-[content=text]:align-bottom",
-        isNumeric && "text-right",
+        paneHead,
+        isNumeric && numericHead,
         tableShowFromClass(showFrom),
         className,
       )}
@@ -414,11 +476,11 @@ export function TableCell({
         cell,
         // Only the style of wrapping: `text-pretty` would also switch wrapping back on, and a
         // `nowrap` cell would wrap again.
-        "py-3 in-data-[content=text]:[text-wrap-style:pretty]",
+        "py-[var(--table-cell-y,0.75rem)] in-data-[content=text]:[text-wrap-style:pretty]",
         // Rows of data: 8px above and below, at least a large control high. What stands inline in
         // the cell (a badge, avatars, a checkbox) is centred on the text's x-height instead of
         // standing on its baseline, which made a row with a picture taller than one with initials.
-        "in-data-[content=data]:h-(--control-lg) in-data-[content=data]:py-2 in-data-[content=data]:*:align-middle",
+        "in-data-[content=data]:h-[var(--table-row,var(--control-lg))] in-data-[content=data]:py-[var(--table-cell-y,0.5rem)] in-data-[content=data]:*:align-middle",
         isNumeric && numeric,
         // A figure is what is compared: in the text colour, not the body's grey.
         isNumeric && "in-data-[content=data]:text-fg",
@@ -459,6 +521,7 @@ const sortButton = [
   "group/sort touch-target relative -mx-1.5 inline-flex h-(--control-sm) items-center gap-1 rounded-sm px-1.5 text-sm text-fg-muted select-none",
   "hover:bg-hover hover:text-fg data-direction:text-fg",
   "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
+  paneSort,
 ];
 
 /**
@@ -490,6 +553,7 @@ export function TableSortButton({
         <ArrowUpGlyph
           className={cn(
             "transition-[rotate,opacity] spring-seat",
+            paneSortArrow,
             direction ? "opacity-100" : "opacity-0 group-hover/sort:opacity-50",
             direction === "descending" && "rotate-180",
           )}

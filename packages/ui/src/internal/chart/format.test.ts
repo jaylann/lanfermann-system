@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { formatDuration, formatNumber } from "@/lib/format";
 
 import {
   axisDigits,
   axisOptions,
   chartFormat,
+  type ChartFormatFunction,
   type ChartNumberFormat,
   writesWhole,
 } from "./format";
@@ -264,5 +267,175 @@ describe("whole numbers by their format", () => {
 
   it("are not whole percents, which are hundredths", () => {
     expect(writesWhole({ ...percent, maximumFractionDigits: 0 })).toBe(false);
+  });
+});
+
+describe("a value read back", () => {
+  const read = (value: number, format?: Parameters<typeof chartFormat>[1], locale = "de-DE") =>
+    chartFormat(locale, format).written(value);
+
+  it("is the number that was written", () => {
+    expect(read(127.6, { maximumFractionDigits: 0 })).toBe(128);
+    expect(read(-1234.5678)).toBe(-1234.568);
+    expect(read(19.999, { style: "currency", currency: "EUR" })).toBe(20);
+    expect(read(1234.4, { style: "currency", currency: "JPY" }, "ja-JP")).toBe(1234);
+    expect(read(0.12345, { style: "percent", maximumFractionDigits: 1 })).toBeCloseTo(0.123, 10);
+    expect(read(1234.5, { maximumSignificantDigits: 2 })).toBe(1200);
+    expect(read(12.34, { style: "unit", unit: "hour", maximumFractionDigits: 1 })).toBe(12.3);
+  });
+
+  it("does not depend on the language, nor on how a loss is written", () => {
+    const loss = { style: "currency", currency: "USD", currencySign: "accounting" } as const;
+    expect(read(-3100.004, loss, "en-US")).toBe(-3100);
+    expect(read(1234.56, { maximumFractionDigits: 1 }, "ar-EG")).toBe(1234.6);
+  });
+
+  it("is the value itself where a short form is written, or none", () => {
+    expect(read(1_234_567, { notation: "compact" })).toBe(1_234_567);
+    expect(read(Number.NaN)).toBeNaN();
+  });
+
+  it("takes the band the value is written in", () => {
+    const bands = [
+      { below: 1, options: { maximumFractionDigits: 2 } },
+      { options: { maximumFractionDigits: 0 } },
+    ];
+    expect([read(0.456, bands), read(12.4, bands)]).toEqual([0.46, 12]);
+  });
+});
+
+describe("a format that is a function", () => {
+  /** Two decimals for a value, and as many as it is told for a line of the axis. */
+  const exact: ChartFormatFunction = (seconds, { locale, decimals = 2 }) =>
+    formatDuration(seconds, { locale, decimals });
+  const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
+  const lines = (ticks: readonly number[], format: ChartFormatFunction, locale = "de-DE") => {
+    const label = chartFormat(locale, format).axisFor(ticks);
+    return ticks.map((tick) => plain(label(tick)));
+  };
+
+  it("writes a value as it is called, in the chart's language", () => {
+    const write = vi.fn(() => "so");
+    expect(chartFormat("en-US", write).value(2.48)).toBe("so");
+    expect(write.mock.calls).toEqual([[2.48, { locale: "en-US" }]]);
+    expect(plain(chartFormat("de-DE", formatDuration).value(2.48))).toBe("2,5 s");
+    expect(plain(chartFormat("en-US", formatDuration).value(754))).toBe("12 min 34 s");
+    expect(plain(chartFormat("de-DE", exact).value(2.48))).toBe("2,48 s");
+  });
+
+  it("is told on an axis how many decimals the number of a line has", () => {
+    expect(lines([0, 0.5, 1, 1.5], formatDuration)).toEqual(["0 s", "0,5 s", "1 s", "1,5 s"]);
+    expect(lines([0, 0.25, 0.5], formatDuration, "en-US")).toEqual(["0 s", "0.25 s", "0.5 s"]);
+    expect(lines([0, 2, 4], exact)).toEqual(["0 s", "2 s", "4 s"]);
+    expect(lines([0, 0.1, 0.2, 0.1 + 0.2], exact)).toEqual(["0 s", "0,1 s", "0,2 s", "0,3 s"]);
+    expect(lines([0, 60, 120, 180], formatDuration)).toEqual(["0 s", "1 min", "2 min", "3 min"]);
+  });
+
+  it("tells the lines of a function that counts in another unit apart", () => {
+    const ms: ChartFormatFunction = (amount, options) => formatDuration(amount / 1000, options);
+    expect(lines([0, 500, 1000, 1500, 2000], ms)).toEqual(["0 s", "0,5 s", "1 s", "1,5 s", "2 s"]);
+    const megabytes: ChartFormatFunction = (bytes, { decimals = 1 }) =>
+      `${(bytes / 1e6).toFixed(decimals)} MB`;
+    expect(lines([0, 500_000, 1_000_000, 1_500_000], megabytes)).toEqual([
+      "0 MB",
+      "0.5 MB",
+      "1 MB",
+      "1.5 MB",
+    ]);
+    // Apart, but not where they stand: three seconds after five, and two after three.
+    expect(lines([0, 2500, 5000, 7500], ms)).toEqual(["0 s", "2,5 s", "5 s", "7,5 s"]);
+    expect(lines([2000, 2020, 2040], ms)).toEqual(["2 s", "2,02 s", "2,04 s"]);
+    expect(lines([-1500, 0, 1500], ms)).toEqual(["-1,5 s", "0 s", "1,5 s"]);
+    // With a digit in its unit as well.
+    const rate: ChartFormatFunction = (ml, { decimals = 1 }) =>
+      `${(ml / 1000).toFixed(decimals)} l/100 km`;
+    expect(lines([0, 2500, 5000], rate)).toEqual(["0 l/100 km", "2.5 l/100 km", "5 l/100 km"]);
+  });
+
+  it("writes no decimals a smaller unit has no use for", () => {
+    const minutes: ChartFormatFunction = (amount, options) => formatDuration(amount * 60, options);
+    expect(lines([0, 0.5, 1], minutes)).toEqual(["0 s", "30 s", "1 min"]);
+    const percent: ChartFormatFunction = (share, { decimals }) =>
+      `${(share * 100).toFixed(decimals).replace(".", ",")} %`;
+    expect(lines([0, 0.25, 0.5, 0.75, 1], percent)).toEqual([
+      "0 %",
+      "25 %",
+      "50 %",
+      "75 %",
+      "100 %",
+    ]);
+  });
+
+  it("writes lines no decimals end with one, or as many as keep them apart", () => {
+    const inMinutes: ChartFormatFunction = (seconds, { decimals = 1 }) =>
+      `${(seconds / 60).toFixed(decimals)} min`;
+    expect(lines([0, 20, 40, 60], inMinutes)).toEqual(["0 min", "0.3 min", "0.7 min", "1 min"]);
+    expect(lines([0, 1, 2, 3], inMinutes)).toEqual(["0 min", "0.02 min", "0.03 min", "0.05 min"]);
+    // One that rounds as it likes writes the same whatever it is told, and is not asked without end.
+    const write = vi.fn(() => "1 h");
+    expect(lines([3601, 3602, 3603], write)).toEqual(["1 h", "1 h", "1 h"]);
+    expect(write.mock.calls.length).toBeLessThan(30);
+  });
+
+  it("writes a line that is a value's own as that value", () => {
+    const label = chartFormat("de-DE", exact).axisFor([0, 1, 12.3476], 12.3476);
+    expect([0, 1, 12.3476].map((tick) => plain(label(tick)))).toEqual(["0 s", "1 s", "12,35 s"]);
+  });
+
+  it("is handed no float noise, no minus before nought and nothing that is no number", () => {
+    const write = vi.fn((amount: number) => String(amount));
+    const { value } = chartFormat("de-DE", write);
+    expect([value(0.1 + 0.2), value(-0), value(Number.NaN)]).toEqual(["0.3", "0", "NaN"]);
+    expect(write.mock.calls.map(([amount]) => amount)).toEqual([0.3, 0]);
+  });
+
+  it("does not write an amount below nought as nought", () => {
+    // A span of time has none, and the function says „0 s“ for it.
+    expect(formatDuration(-3)).toBe(formatDuration(0));
+    expect(plain(chartFormat("de-DE", formatDuration).value(-3))).toBe("-3 s");
+    expect(lines([-2, -1, 0, 1], formatDuration)).toEqual(["-2 s", "-1 s", "0 s", "1 s"]);
+    // One that knows them says them itself, a size that rounds to nought too.
+    const degrees: ChartFormatFunction = (celsius) => `${Math.round(celsius * 1.8 + 32)} °F`;
+    expect(chartFormat("de-DE", degrees).value(-10)).toBe("14 °F");
+    const whole: ChartFormatFunction = (amount) => `${Math.trunc(amount) + 0} Std.`;
+    expect(chartFormat("de-DE", whole).value(-0.4)).toBe("0 Std.");
+    // So little that it has no size in another unit either, or only a bound.
+    expect(plain(chartFormat("de-DE", formatDuration).value(-0.0001))).toBe("0 s");
+    expect(plain(chartFormat("de-DE", exact).value(-0.001))).toBe("0,00 s");
+  });
+
+  it("is not read back: a figure is worked out from the values themselves", () => {
+    const { written } = chartFormat("de-DE", formatDuration);
+    expect(written(2.4837)).toBe(2.4837);
+    // Without what adding floats leaves, or two sums that are the same would lie apart.
+    expect(written(0.1 + 0.2) - written(0.15 + 0.15)).toBe(0);
+  });
+
+  it("is one writer per function and language, and never another one's", () => {
+    const own = chartFormat("de-DE", exact);
+    expect(chartFormat("de-DE", exact)).toBe(own);
+    expect(chartFormat("en-US", exact)).not.toBe(own);
+    // Neither has a key of its own as text.
+    expect(plain(chartFormat("de-DE", formatDuration).value(2.48))).toBe("2,5 s");
+    expect(plain(chartFormat("de-DE", (amount) => `${amount}!`).value(2.48))).toBe("2.48!");
+  });
+
+  it("counts whole numbers where it writes no other", () => {
+    expect(writesWhole((amount) => `${Math.round(amount)} Paar`)).toBe(true);
+    expect(
+      writesWhole((amount, { locale }) =>
+        formatNumber(amount, { locale, maximumFractionDigits: 0 }),
+      ),
+    ).toBe(true);
+    expect(writesWhole(formatDuration)).toBe(false);
+    expect(writesWhole(exact)).toBe(false);
+    expect(writesWhole((share) => `${Math.round(share * 100)} %`)).toBe(false);
+  });
+
+  it("is asked for that in the chart's language", () => {
+    const words: Record<string, string> = { "en-US": "pairs" };
+    const pairs: ChartFormatFunction = (amount, { locale }) =>
+      `${Math.round(amount)} ${words[locale]!.toLowerCase()}`;
+    expect(writesWhole(pairs, "en-US")).toBe(true);
   });
 });

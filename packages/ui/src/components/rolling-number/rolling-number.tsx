@@ -22,7 +22,10 @@ import {
   numberFormat,
   type Place,
   type ShownPlace,
+  textPlaces,
+  textUnit,
   toPlaces,
+  unitPlaces,
 } from "@/internal/number-places";
 import { useLive } from "@/internal/presence";
 import { useReducedMotion } from "@/internal/reduced-motion";
@@ -116,16 +119,14 @@ function withGlyphs(places: Drawn[], glyphs: Drawn[]): Drawn[] {
 }
 
 /**
- * A masked figure: what stands around the digits of this format (read off a zero, so nothing
- * of the value is in it; a compact suffix is no unit) and the glyphs.
+ * A masked figure: what stands `around` the digits of this format (read off a zero, so nothing of
+ * the value is in it; a compact suffix is no unit) and the glyphs.
  */
 function hiddenModel(
-  format: Intl.NumberFormat,
+  around: readonly (Place & { kind: "symbol" })[],
   count: number,
-  unit: boolean,
   swaps: number,
 ): Model {
-  const around = unit ? toPlaces(format, 0).places.filter((place) => isUnit(place.key)) : [];
   const glyphs: Drawn[] = Array.from({ length: count }, (_, slot) => ({
     key: `m${slot}`,
     kind: "glyph",
@@ -136,7 +137,7 @@ function hiddenModel(
   return {
     value: Number.NaN,
     text: "",
-    unit: `masked:${count}:${around.map((place) => (place.kind === "symbol" ? place.text : "")).join("|")}`,
+    unit: `masked:${count}:${around.map((place) => place.text).join("|")}`,
     shown: withGlyphs(
       around.map((place) => ({ ...place, leaving: false, still: true })),
       glyphs,
@@ -209,7 +210,9 @@ function hiding(shown: readonly Drawn[], count: number, unit: boolean): Drawn[] 
  * It does not count up on page load: what shows first is the plain number, and it rolls only
  * when the value changes afterwards. Assistive tech reads the formatted value, not the columns;
  * announce a change with a live region around it where the change is the news. Under reduced
- * motion the digits change at once.
+ * motion the digits change at once. It is never narrower than its text: in a row of tabs without
+ * room the row scrolls, and the figure stays whole. In a `StatValue` it draws together a little
+ * before it would run over the stat's edge.
  *
  * Masked (`masked`, or a `MaskProvider` above it), its digits turn into a row of made-up letters from the
  * left and roll back out when it is shown again; the glyphs are always as many, so their width
@@ -217,7 +220,15 @@ function hiding(shown: readonly Drawn[], count: number, unit: boolean): Drawn[] 
  *
  * German by default; `format` takes `Intl.NumberFormat` options.
  */
-export function RollingNumber({
+export function RollingNumber(props: RollingNumberProps) {
+  return <RollingFigure {...props} />;
+}
+
+/**
+ * A `RollingNumber` whose `format` may also be a function that writes the number as text, as a
+ * chart's may: the digits of what it writes roll. Within the kit only.
+ */
+export function RollingFigure({
   value,
   locale,
   format,
@@ -229,14 +240,19 @@ export function RollingNumber({
   style,
   ref,
   ...props
-}: RollingNumberProps) {
+}: Omit<RollingNumberProps, "format"> & {
+  format?: Intl.NumberFormatOptions | ((value: number) => string);
+}) {
   const { tag, messages } = useLocale();
   const masked = useMasked(maskedProp);
   const reduced = useReducedMotion();
   const seed = useMaskSeed();
   // Cached by what it is (`lib/format.ts`), so a `format` written inline costs nothing.
-  const formatter = numberFormat(locale ?? tag, format);
-  const parts = toPlaces(formatter, value);
+  const placesOf = (amount: number) =>
+    typeof format === "function"
+      ? textPlaces(format(amount), locale ?? tag)
+      : toPlaces(numberFormat(locale ?? tag, format), amount);
+  const parts = placesOf(value);
 
   // The plain number first (as the server wrote it), the columns from the next frame, and only
   // a frame later may a place animate its entrance: what shows on load stands still.
@@ -257,7 +273,9 @@ export function RollingNumber({
     swaps,
     mask: "open",
   });
-  const hidden = (swaps: number) => hiddenModel(formatter, maskLength, !maskUnit, swaps);
+  const unitOf = () =>
+    typeof format === "function" ? textUnit(format(0), locale ?? tag) : unitPlaces(placesOf(0));
+  const hidden = (swaps: number) => hiddenModel(maskUnit ? [] : unitOf(), maskLength, swaps);
 
   // The places follow the value, worked out while rendering (state that follows a prop). A
   // masked figure's model holds no value: nothing of it can reach the page.
@@ -366,14 +384,17 @@ export function RollingNumber({
     setModel((current) => drop(current, (place) => place.key === key));
   };
 
-  const digits = digitsOf(formatter);
+  // Text is read in the digits 0 to 9.
+  const digits =
+    typeof format === "function" ? undefined : digitsOf(numberFormat(locale ?? tag, format));
   return (
+    // `min-w-max`: its places can close to nothing, so in a row without room they would.
     <span
       ref={mergeRefs(root, ref)}
       data-slot="rolling-number"
       data-live={live ? "" : undefined}
       data-masked={model.mask === "open" ? undefined : ""}
-      className={cn("inline-flex tabular-nums", className)}
+      className={cn("inline-flex min-w-max tabular-nums", className)}
       style={digits ? ({ "--rolling-digits": digits, ...style } as CSSProperties) : style}
       {...props}
     >

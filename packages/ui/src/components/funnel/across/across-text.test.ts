@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { linesOf, longestWord, lossWide, textWide, TYPE, wordsHigh } from "./across-text";
+import {
+  dropWide,
+  linesOf,
+  longestIn,
+  longestWord,
+  lossWide,
+  noteWide,
+  stackedWide,
+  stackHigh,
+  textWide,
+  TYPE,
+  wordsHigh,
+} from "./across-text";
 
 describe("how much room words take", () => {
   it("goes by the letters, not by how many there are", () => {
@@ -36,5 +48,34 @@ describe("how much room words take", () => {
     }
     expect(lossWide({ ...loss, of }, 7)).toBeLessThan(lossWide({ ...loss, of }, 2));
     expect(lossWide({ ...loss, of: null }, 4)).toBe(44);
+  });
+
+  it("has a closer form's words on more lines, and none of them broken", () => {
+    const loss = { key: "", count: "\u2212236", remark: undefined, tone: undefined };
+    const of = { name: "Instrument nicht im Angebot" };
+    expect(dropWide({ ...loss, of })).toBeGreaterThan(longestWord(of.name));
+    expect(dropWide({ ...loss, of }) * 2).toBeGreaterThan(textWide(`\u2212236 ${of.name}`));
+    expect(dropWide({ ...loss, of: null })).toBe(44);
+  });
+
+  it("leaves none of a remark's words broken there either", () => {
+    const remark = "auch Mehrfachbestellungen";
+    const long = textWide("Mehrfachbestellungen", TYPE.small);
+    const loss = { key: "", of: { name: "doppelt" }, count: "\u221238", remark };
+    expect(dropWide(loss)).toBeGreaterThanOrEqual(long + 4);
+    expect(longestIn(loss)).toBe(long);
+    expect(longestIn({ of: loss.of, apart: remark })).toBe(long);
+    expect(noteWide({ key: "remark", words: remark })).toBe(long);
+    // A mark's label stands before what it says, with a colon.
+    const mark = { step: "Bestellt", label: "Mehrfachbestellungen" };
+    expect(noteWide({ key: "mark", words: "seit Mai", mark })).toBeGreaterThan(long);
+  });
+
+  it("stacks a name over its count there, and what it is worth beside that", () => {
+    const end = { key: "", of: { name: "Taschen" }, count: "241", remark: undefined };
+    expect(stackHigh(end, 92)).toBe(40);
+    expect(stackHigh({ ...end, remark: "meist im Winter", apart: "nur blaue" }, 92)).toBe(72);
+    expect(stackedWide({ ...end, figure: "3 Tage" })).toBeGreaterThan(stackedWide(end) + 30);
+    expect(longestIn({ of: end.of, tone: "warning" })).toBeGreaterThan(longestIn(end));
   });
 });

@@ -16,6 +16,8 @@ export type SourceColumn = {
   verdicts: readonly string[];
   /** What stands where nobody knows a figure. */
   missing: readonly string[];
+  /** Why a figure is not judged, under it and after a symbol: it breaks as `missing` does. */
+  reasons?: readonly string[];
 };
 
 /** A ring and the gap after it, before a head; a symbol and its gap, before a verdict. In px. */
@@ -64,7 +66,7 @@ export function leastNames(names: readonly string[], under: readonly string[]): 
  * The most each head may take: all it needs while the names of the rows keep theirs, else what two
  * lines of it need. `var(--heads)` is what the names leave for both columns, `var(--column)` the
  * least one of them is wide, `var(--missing)` the most of what stands for a figure nobody knows,
- * `var(--head)` the least a head has.
+ * `var(--reason)` of why one is not judged, `var(--head)` the least a head has.
  */
 export function headWidths(
   columns: readonly [SourceColumn, SourceColumn],
@@ -75,7 +77,7 @@ export function headWidths(
 
 type Widths = Record<"whole" | "broken" | "column", string>;
 
-const widthsOf = ({ head, figures, verdicts, missing }: SourceColumn): Widths => ({
+const widthsOf = ({ head, figures, verdicts, missing, reasons = [] }: SourceColumn): Widths => ({
   whole: `${inRem(head, RING).toFixed(2)}rem`,
   broken: `${onTwoLines(head).toFixed(2)}rem`,
   // The column is never narrower than what stands in it.
@@ -84,6 +86,9 @@ const widthsOf = ({ head, figures, verdicts, missing }: SourceColumn): Widths =>
     `${widest(figures.map(tabular), inEm)}em`,
     `${widest(verdicts, (verdict) => inRem(verdict, SYMBOL))}rem`,
     `min(var(--missing), ${widest(missing, inEm)}em)`,
+    ...(reasons.length > 0
+      ? [`min(var(--reason), ${widest(reasons, (reason) => inRem(reason, SYMBOL))}rem)`]
+      : []),
   ].join(", "),
 });
 

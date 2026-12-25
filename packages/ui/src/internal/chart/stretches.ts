@@ -109,6 +109,10 @@ export function stretchAt<S extends PlacedStretch>(
 /** What a point is held against: null where nobody measured, or knows what is usual. */
 export type HeldPoint = { value: number | null; usual: number | null; unusual: boolean };
 
+/** Whether a point has both: a value, and somebody who knows what is usual there. */
+export const isCompared = ({ value, usual }: HeldPoint): boolean =>
+  value !== null && usual !== null;
+
 /** How far a point the caller calls unusual lies from its usual; nothing where it is not known. */
 export const beyondAt = (point: HeldPoint | undefined): number =>
   point?.unusual && point.value !== null && point.usual !== null ? point.value - point.usual : 0;
@@ -128,18 +132,25 @@ export function unusualRuns(points: readonly HeldPoint[]): Stretch[] {
 }
 
 /**
- * How much a line lies beyond its usual level from one point to another, as a sum of the points that
- * are unusual: null where none is, and undefined where there is nothing to hold against anything.
+ * How much a line lies beyond its usual level from one point to another, over the points that are
+ * unusual: null where none is, and undefined where there is nothing to hold against anything.
+ *
+ * It is what they came to less what is usual for them, each as it is `written`: 520 against a usual
+ * 127.6 is 392, since 520 and 128 are what a reader sees of them.
  */
 export function beyondUsual(
   points: readonly HeldPoint[],
   from: number,
   to: number,
+  written: (value: number) => number = (value) => value,
 ): { sum: number } | null | undefined {
   const inside = points.slice(from, to + 1);
   if (!inside.some(({ value, usual }) => value !== null && usual !== null)) return undefined;
-  const parts = inside.map(beyondAt).filter((off) => off !== 0);
-  return parts.length === 0 ? null : { sum: parts.reduce((sum, off) => sum + off, 0) };
+  const parts = inside.filter((point) => beyondAt(point) !== 0);
+  if (parts.length === 0) return null;
+  const all = (of: (point: HeldPoint) => number | null) =>
+    written(parts.reduce((sum, point) => sum + of(point)!, 0));
+  return { sum: all(({ value }) => value) - all(({ usual }) => usual) };
 }
 
 /**

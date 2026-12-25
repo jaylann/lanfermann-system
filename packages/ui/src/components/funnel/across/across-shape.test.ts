@@ -18,6 +18,7 @@ import {
   seamShape,
   stripShape,
   tongueOf,
+  waitingDrop,
   waitingLine,
 } from "./across-shape";
 
@@ -257,6 +258,21 @@ describe("a stream that turns off", () => {
     expect(Math.max(...outline.map(([, y]) => y))).toBeCloseTo(pieceBox.over + 200);
   });
 
+  it("lands at the lower end of its cell where it hangs from its words, however high that is", () => {
+    for (const high of [120, 200, 260]) {
+      const box = boxOf([cell[0], high]);
+      const hung = falling({ to: 0, hangs: true });
+      const outline = trace(fallShape(hung, 0), box);
+      expect(Math.max(...outline.map(([, y]) => y))).toBeCloseTo(pieceBox.over + high);
+      // All of it but its foot stays where the river is.
+      expect(outline.slice(0, 26)).toEqual(
+        trace(fallShape(falling({ to: high }), 0), box).slice(0, 26),
+      );
+      const corners = trace(fallCorners(hung), box);
+      expect(Math.max(...corners.map(([, y]) => y))).toBeCloseTo(pieceBox.over + high);
+    }
+  });
+
   it("has a face inside its edge", () => {
     const box = boxOf(cell);
     const edge = trace(fallShape(falling(), 0), box);
@@ -297,6 +313,36 @@ describe("a stream that turns off", () => {
     const { d } = waitingLine({ from: [38, 43], wide: 5, to: 200, inner: 12 }, 4);
     // Two quarters of a circle that meet in the middle, and none that runs past the other.
     expect(d).toContain("L4.5 197.5A2 2 0 0 1 2.5 199.5L2.5 199.5A2 2 0 0 1 0.5 197.5");
+  });
+});
+
+describe("a dashed stream that hangs from its words", () => {
+  const all = (drop: ReturnType<typeof waitingDrop>) => drop.bends.map(({ d }) => d);
+
+  it("bends out of the river, falls straight and closes at its foot", () => {
+    const drop = waitingDrop({ from: [38, 58], wide: 20, inner: 12 }, 4);
+    // Both of its banks begin at the line and lead to where they run straight down.
+    expect(all(drop).map((d) => d.split("L")[0])).toEqual(["M-4 38.5", "M-4 57.5"]);
+    expect(drop.falls).toEqual([
+      { x: 19.5, y: 70 },
+      { x: 0.5, y: 70 },
+    ]);
+    for (const [at, { x, y }] of drop.falls.entries())
+      expect(all(drop)[at]!.endsWith(`${x} ${y}`)).toBe(true);
+    expect(drop.foot!.d.startsWith("M19.5 0")).toBe(true);
+    expect(drop.foot!.d.endsWith("0.5 0")).toBe(true);
+  });
+
+  it("is one line down the middle where its two edges would touch, and has no foot", () => {
+    const drop = waitingDrop({ from: [38, 40], wide: 2, inner: 12 }, 4);
+    expect(all(drop)).toEqual(["M-4 39L-12 39A13 13 0 0 1 1 52"]);
+    expect(drop.falls).toEqual([{ x: 1, y: 52 }]);
+    expect(drop.foot).toBeNull();
+  });
+
+  it("begins where it has left another dashed line that runs along it", () => {
+    const [outer] = all(waitingDrop({ from: [38, 58], wide: 20, inner: 12 }, 4, true));
+    expect(/^M(-?[\d.]+) 39.5A/.exec(outer!)?.[1]).toBeDefined();
   });
 });
 

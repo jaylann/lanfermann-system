@@ -381,11 +381,16 @@ export function PromptInputTextarea({
       {/*
         The copy the field is measured by: the same text in the same look, unseen. Its height,
         up to the limit, is the field's; a last empty line needs a character to have a height.
+        Standing for the placeholder it is in italics as well: those break elsewhere than upright words.
       */}
       <div
         aria-hidden
         data-slot="prompt-input-measure"
-        className={cn(textLook, "invisible max-h-60 overflow-hidden text-fg")}
+        className={cn(
+          textLook,
+          "invisible max-h-60 overflow-hidden text-fg",
+          prompt.value === "" && "italic",
+        )}
       >
         {prompt.value || placeholder || " "}
         {"​"}
@@ -410,8 +415,9 @@ export type PromptInputActionsProps = ComponentProps<"div"> & {
  * its end what it costs (`PromptInputNote`) and send.
  *
  * Where it gets tight, things give way by the room there is, in this order: the words of the note,
- * the names on the chips, the keys' chevrons, the chips themselves (into the + menu, which counts
- * them), the settings from their last part to their first, and last the model's name. All of it is
+ * the names on the chips, the keys' chevrons, the picture before the settings, the chips themselves
+ * (into the + menu, which counts them), the settings from their last part down to two, the model's
+ * name down to a width it can be told by, those two, and last the rest of the name. All of it is
  * still read out. A key or a text of your own counts at its full width, and the parts above give
  * way for it: keep it short, or let a text take what is left (`w-0 min-w-16 flex-1 truncate`).
  */
@@ -463,7 +469,7 @@ const onServer = () => true;
 
 /**
  * The fittings in the row give way instead of pushing send out: each by its first key alone (the
- * model), whose words are cut last of all, down to its picture; the keys after it stay whole. A
+ * model), whose words are cut to the room there is, down to its picture; the keys after it stay whole. A
  * select in the row is as wide as its words. In a tight row the keys lose their chevrons and some
  * padding. (The first key is asked for as button-group.css does: an open popup puts hidden siblings
  * beside its key, so `:first-child` would change with it. A select's key is asked for by the value

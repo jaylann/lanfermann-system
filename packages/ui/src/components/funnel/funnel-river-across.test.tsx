@@ -1,22 +1,36 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { Masked } from "@/components/masked/masked";
 import { LocaleProvider } from "@/locale/locale";
 
 import { FunnelRiver, type FunnelRiverProps } from "./funnel-river";
-import { choir, lost, tools, trees, usual } from "./river-across-data";
+import { choir, lessons, lost, tools, trees, usual } from "./river-across-data";
 
 const html = (props: Partial<FunnelRiverProps> = {}) =>
   renderToStaticMarkup(
     <FunnelRiver direction="across" aria-label="Fundsachen" {...lost} {...props} />,
   );
-/** One of the two figures in the markup: the one that runs across, or the one in its place. */
-const figure = (markup: string, which: "wide" | "down") => {
-  const [, wide = "", down = ""] =
-    /(<div data-slot="funnel-river-wide".*)(<div data-slot="funnel-river-down".*)/s.exec(markup) ??
-    [];
-  return which === "wide" ? wide : down;
-};
+/**
+ * One of the figures in the markup: the one that runs across, the one that does so in a narrower
+ * place, or the one that runs down.
+ */
+const all = ["wide", "close", "down"] as const;
+type Figure = (typeof all)[number];
+const figure = (markup: string, which: Figure) =>
+  markup
+    .split(/(?=<div data-slot="funnel-river-(?:wide|close|down)")/)
+    .find((part) => part.startsWith(`<div data-slot="funnel-river-${which}"`)) ?? "";
+/** Those that are shown in a place so many px wide, as CSS reads their classes. */
+const shownAt = (markup: string, wide: number) =>
+  all.filter((which) => {
+    const [, own = ""] = /class="([^"]*)"/.exec(figure(markup, which)) ?? [];
+    const turns = [...own.matchAll(/@min-\[([\d.]+)rem\]\/river:(grid|hidden)/g)]
+      .map(([, from, is]) => ({ from: Number(from) * 16, is }))
+      .toSorted((a, b) => a.from - b.from);
+    const last = turns.findLast(({ from }) => from <= wide);
+    return own !== "" && (last ? last.is === "grid" : !own.split(" ").includes("hidden"));
+  });
 /** The words of the markup, as they are read one after the other. */
 const words = (markup: string) =>
   markup
@@ -24,14 +38,13 @@ const words = (markup: string) =>
     .replace(/[\s\u00a0\u202f]+/g, " ")
     .trim();
 const count = (markup: string, slot: string) => markup.split(`data-slot="${slot}"`).length - 1;
-const both = ["wide", "down"] as const;
 
 describe("a river that runs across", () => {
   it("is a group with a list of doors, one of steps and one of what the last falls into", () => {
     const markup = html();
     expect(markup).toContain('role="group"');
     expect(markup).toContain('aria-label="Fundsachen"');
-    for (const which of both) {
+    for (const which of all) {
       const one = figure(markup, which);
       expect(one).toContain('aria-label="Eingänge"');
       expect(count(one, "funnel-river-door")).toBe(5);
@@ -41,33 +54,75 @@ describe("a river that runs across", () => {
     }
   });
 
-  it("has both figures in the page, and no id twice", () => {
+  it("has every figure in the page, and no id twice", () => {
     const ids = [...html().matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
     for (const [, id] of html().matchAll(/aria-labelledby="([^"]+)"/g)) expect(ids).toContain(id);
   });
 
-  it("turns at one width: where the one is hidden the other is shown", () => {
-    const markup = html();
-    const [, from] = /hidden @min-\[([\d.]+)rem\]\/river:grid/.exec(markup)!;
-    expect(markup).toContain(`@min-[${from}rem]/river:hidden`);
+  it("shows one figure at a time, whatever its place is", () => {
+    for (const flow of [lost, trees, tools, choir, usual, lessons]) {
+      const markup = html({ doors: [], ends: undefined, ...flow });
+      const shown = Array.from({ length: 110 }, (_, at) => shownAt(markup, 200 + at * 16));
+      expect(shown.every((figures) => figures.length === 1)).toBe(true);
+      // Wider, it never goes back to the one for a narrower place.
+      expect([...new Set(shown.flat())]).toEqual(["down", "close", "wide"]);
+    }
+  });
+
+  it("still runs across beside an opened pane, closer than on a page", () => {
+    // Five steps with reasons and notes; four with a door for each district and what they fall into.
+    for (const flow of [{ ...lessons, doors: [], ends: undefined }, lost]) {
+      const markup = html(flow);
+      expect(shownAt(markup, 1280)).toEqual(["wide"]);
+      expect(shownAt(markup, 1000)).toEqual(["close"]);
+      expect(shownAt(markup, 700)).toEqual(["close"]);
+      expect(shownAt(html({ ...flow, defaultSelected: null }), 700)).toEqual(["close"]);
+      expect(shownAt(markup, 390)).toEqual(["down"]);
+    }
+  });
+
+  it("does so with its amounts hidden as well, which are elements and no text", () => {
+    const hidden = <Masked masked>3 Tage</Masked>;
+    const ends = {
+      ...lost.ends,
+      figure: hidden,
+      data: lost.ends!.data.map((end) => ({ ...end, figure: hidden })),
+    };
+    expect(shownAt(html({ ends, defaultSelected: null }), 710)).toEqual(["close"]);
+  });
+
+  it("runs across as before from the width its words have room at", () => {
+    // What each needed before there was a closer form.
+    for (const [flow, from] of [
+      [lost, 1080],
+      [trees, 1080],
+      [tools, 960],
+      [choir, 800],
+      [usual, 480],
+    ] as const) {
+      const markup = html({ doors: [], ends: undefined, ...flow, defaultSelected: null });
+      expect(shownAt(markup, from)).toEqual(["wide"]);
+      expect(shownAt(markup, from - 1)).toEqual(["close"]);
+    }
   });
 
   it("always runs down where its words need more room than any page has", () => {
-    const steps = Array.from({ length: 9 }, (_, at) => ({
+    const steps = Array.from({ length: 24 }, (_, at) => ({
       name: `Zwischenstand ${at + 1}`,
-      value: 900 - at * 90,
-      left: ["zurückgezogen", "nicht erreichbar", "abgelehnt"].map((name) => ({ name, value: 30 })),
+      value: 900 - at * 30,
+      left: ["zurückgezogen", "nicht erreichbar", "abgelehnt"].map((name) => ({ name, value: 10 })),
     }));
     const markup = html({ data: steps, doors: [], ends: undefined });
     expect(markup).not.toContain("funnel-river-wide");
+    expect(markup).not.toContain("funnel-river-close");
     expect(markup).not.toContain("/river:hidden");
     expect(count(markup, "funnel-river-down")).toBe(1);
   });
 
   it("says who left as what is missing, and who waits as a count", () => {
-    for (const which of both) {
+    for (const which of all) {
       const said = words(figure(html(), which));
       expect(said).toMatch(/\u22122\.030.*ohne Hinweis|ohne Hinweis.*\u22122\.030/);
       expect(said).not.toContain("\u221230");
@@ -76,7 +131,8 @@ describe("a river that runs across", () => {
   });
 
   it("says a share with the step it is the share until", () => {
-    expect(words(figure(html(), "wide"))).toContain("38 % bis „Besitzer gefunden“");
+    for (const which of ["wide", "close"] as const)
+      expect(words(figure(html(), which))).toContain("38 % bis „Besitzer gefunden“");
     expect(words(figure(html(), "down"))).toContain("38 % weiter bis „Besitzer gefunden“");
     expect(words(html({ rate: "first" }))).toContain("23 % vom ersten Schritt bis „Abgeholt“");
   });
@@ -107,7 +163,7 @@ describe("a step nobody has counted, across", () => {
   });
 
   it("says over it what share of the step before came out behind", () => {
-    for (const which of both) {
+    for (const which of all) {
       expect(words(figure(html(trees), which))).toContain("85 % von „Bestellt“");
     }
   });
@@ -118,7 +174,7 @@ describe("a step nobody has counted, across", () => {
       { name: "Geöffnet", value: null, rate: 0.7, rateChange: "+3" },
       { name: "Geantwortet", value: 60 },
     ];
-    for (const which of both) {
+    for (const which of all) {
       const said = words(figure(html({ data, doors: [], ends: undefined }), which));
       expect(said).toMatch(/70 %.*\+3.*30 % von „Verschickt“/);
     }
@@ -172,7 +228,7 @@ describe("a step nobody has counted, across", () => {
       { name: "Gesetzt", value: 60, left: [{ name: "vertrocknet", value: 20 }] },
       { name: "Geerntet", value: 50 },
     ];
-    for (const which of both) {
+    for (const which of all) {
       const one = figure(html({ data, doors: [], ends: undefined }), which);
       expect(count(one, "funnel-river-losses")).toBe(2);
       expect(count(one, "funnel-river-loss")).toBe(4);
@@ -232,14 +288,14 @@ describe("the ways that can be chosen", () => {
       { onSelectedChange: () => {} },
     ]) {
       const markup = html(props);
-      // Three ways, in each of the two figures.
-      expect(pressed(markup, true) + pressed(markup, false)).toBe(6);
+      // Three ways, in each of the three figures.
+      expect(pressed(markup, true) + pressed(markup, false)).toBe(9);
     }
   });
 
   it("light the one chosen, by the step it leads into", () => {
     const markup = html({ selected: "owner" });
-    expect(pressed(markup, true)).toBe(2);
+    expect(pressed(markup, true)).toBe(3);
     expect(markup).toMatch(/data-step="step 0"[^>]*data-chosen="true"/);
     expect(pressed(html({ selected: "nowhere" }), true)).toBe(0);
   });
@@ -259,8 +315,7 @@ describe("what else a river across says", () => {
 
   it("draws a seam only between streams that have water", () => {
     // Of the four doors one is not known and one does not join: two streams meet once.
-    for (const which of both)
-      expect(count(figure(html(choir), which), "funnel-river-seam")).toBe(1);
+    for (const which of all) expect(count(figure(html(choir), which), "funnel-river-seam")).toBe(1);
   });
 
   it("opens a last step whose width is no count into parts of that width", () => {
@@ -269,7 +324,7 @@ describe("what else a river across says", () => {
       { name: "Geöffnet", value: 1480, width: 1 },
       { name: "Gekauft", value: 133, width: 0.35 },
     ];
-    for (const which of both) {
+    for (const which of all) {
       const one = figure(html({ data, doors: [], ends }), which);
       expect(one.match(/funnel-river-section" data-step="end/g)).toHaveLength(2);
     }

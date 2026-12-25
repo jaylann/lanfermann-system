@@ -98,7 +98,8 @@ describe("the scale", () => {
 describe("the streams of a river", () => {
   it("add up: what a step has less is what falls out before it", () => {
     for (const full of [24, 82, 120, 200, 320]) {
-      for (const turned of [false, true]) expectWhole(planRiver(office, full, turned));
+      for (const form of ["across", "close", "down"] as const)
+        expectWhole(planRiver(office, full, form));
     }
   });
 
@@ -156,8 +157,8 @@ describe("the streams of a river", () => {
       step(940, { isFresh: true }),
       step(872, { left: [loss(45), loss(23)] }),
     ];
-    for (const isDown of [false, true]) {
-      const { wide, falls } = planRiver(flow(steps), 82, isDown);
+    for (const form of ["across", "close", "down"] as const) {
+      const { wide, falls } = planRiver(flow(steps), 82, form);
       const from = falls[0]!.falls.map(({ fall }) => fall.from);
       for (const [a, b] of from)
         expect(Math.min(b, wide[1]!) - Math.max(a, wide[2]!)).toBeGreaterThan(0);
@@ -171,7 +172,7 @@ describe("the streams of a river", () => {
   it("opens the last step into its parts, turned from the words inwards", () => {
     const { opens, wide } = planRiver(office, 200);
     expect([opens[0]![0], opens.at(-1)![1]]).toEqual([0, wide[3]]);
-    const down = planRiver(office, 82, true);
+    const down = planRiver(office, 82, "down");
     expect(down.opens[0]![1]).toBe(down.wide[3]);
     expect(down.opens.at(-1)![0]).toBe(0);
   });
@@ -219,6 +220,24 @@ describe("the streams of a river", () => {
     const [first, second] = plan.falls[0]!.falls;
     expect(second!.fall.at[1] - first!.fall.at[1]).toBe(70 + BESIDE);
     expect(second!.room).toBe(90);
+  });
+
+  it("lands them one under another where it stands closer, clear of the words behind", () => {
+    const steps = [step(900), step(700, { left: [loss(120), loss(20), loss(60)] })];
+    const [closer, beside] = (["close", "across"] as const).map(
+      (form) => planRiver(flow(steps), 160, form).falls[0]!.falls,
+    );
+    closer!.forEach(({ fall }, at) => {
+      expect(fall.hangs).toBe(true);
+      // The words of the next one begin past the water of this one, which goes on down beside them.
+      const next = closer![at + 1];
+      if (next) expect(next.fall.at[1]).toBeGreaterThan(fall.at[1] + fall.wide);
+    });
+    // However many they are, the column is little wider than the words of one.
+    const reach = (falls: typeof closer) => falls!.at(-1)!.fall.at[1] + falls!.at(-1)!.room;
+    expect(reach(closer)).toBeLessThan(reach(beside) - 60);
+    // The same people leave from the same places, whatever they land on.
+    expect(closer!.map(({ fall }) => fall.from)).toEqual(beside!.map(({ fall }) => fall.from));
   });
 });
 

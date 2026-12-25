@@ -15,9 +15,6 @@ export const loose = ({ share, px }: Place) => `calc(${fixed(share * 100)}% + ${
 /** The same on the nearest pixel of the screen (`--shortfall-pixel`), for an edge that has to be sharp. */
 export const css = (place: Place) => `round(${loose(place)}, var(--shortfall-pixel))`;
 
-/** A place `more` away from another, by a length in CSS. */
-export const beside = (place: Place, more: string) => `calc(${css(place)} + ${more})`;
-
 export const px = (value: number): Place => ({ share: 0, px: value });
 
 /** The way a bar runs: along x with its bands down, or up y with its bands to the right. */
@@ -96,43 +93,4 @@ export function bentOf(part: number, width: number): number {
   if (width <= 2 * BENT.least) return part;
   const counted = (wide: number) => Math.min(BENT.most, Math.max(BENT.least, wide));
   return part > 0 ? Math.min(1, Math.max(part, counted(part * width) / counted(width))) : 0;
-}
-
-/** An edge of a band: where it leaves the bar, where it meets the chip, and how late it bends. */
-export type Edge = { bar: string; chip: string; late: number };
-
-/**
- * A band from a stretch of the bar to its chip: it leaves the bar level, bends once, arrives level and
- * runs on under the chip's round. `reach` is how far it runs in px, up to the chip's edge, and `past`
- * how far under it. In a browser without `shape()` it is `straight`.
- */
-export function band(
-  first: Edge,
-  second: Edge,
-  { reach, past, way }: { reach: number; past: number; way: Way },
-): { bent: string; straight: string } {
-  const point = (along: string, across: number) =>
-    way === "along" ? `${along} ${fixed(across)}px` : `${fixed(across)}px ${along}`;
-  // Two curves that turn a little past the middle: gentle at both ends, and clear of each other.
-  const out = reach * 0.55;
-  const back = reach * 0.45;
-  return {
-    bent: [
-      `shape(from ${point(first.bar, 0)}`,
-      `curve to ${point(first.chip, reach)} with ${point(first.bar, out + first.late)} / ${point(first.chip, back + first.late)}`,
-      `line to ${point(first.chip, reach + past)}`,
-      `line to ${point(second.chip, reach + past)}`,
-      `line to ${point(second.chip, reach)}`,
-      `curve to ${point(second.bar, 0)} with ${point(second.chip, back + second.late)} / ${point(second.bar, out + second.late)}`,
-      "close)",
-    ].join(", "),
-    straight: `polygon(${[
-      point(first.bar, 0),
-      point(first.chip, reach),
-      point(first.chip, reach + past),
-      point(second.chip, reach + past),
-      point(second.chip, reach),
-      point(second.bar, 0),
-    ].join(", ")})`,
-  };
 }

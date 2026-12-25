@@ -254,3 +254,104 @@ export const usual: Flow = {
     { name: "Gekommen", value: 121, width: 0.4 },
   ],
 };
+
+/**
+ * A music school: five steps with long names, every one but the first with reasons, and notes. It has
+ * room across a page and none beside an opened pane, where it stands closer.
+ */
+export const lessons: Flow = {
+  data: [
+    { key: "asked", name: "Probestunde angefragt", value: 1_460, remark: "auch am Telefon" },
+    {
+      key: "booked",
+      name: "Termin vereinbart",
+      value: 1_022,
+      left: [
+        { name: "Instrument nicht im Angebot", value: 236 },
+        { name: "kein Termin gefunden", value: 202 },
+      ],
+    },
+    {
+      key: "came",
+      name: "Zur Probestunde gekommen",
+      value: 871,
+      left: [
+        { name: "nicht erschienen", value: 87 },
+        { name: "kurzfristig abgesagt", value: 64 },
+      ],
+    },
+    {
+      key: "signed",
+      name: "Unterricht begonnen",
+      value: 468,
+      remark: "ohne Leihinstrumente",
+      left: [
+        { name: "noch in Bedenkzeit", value: 171, waits: true },
+        { name: "zu weit entfernt", value: 118 },
+        { name: "Beitrag zu hoch", value: 114, tone: "warning" },
+      ],
+    },
+    {
+      key: "stayed",
+      name: "Nach einem Jahr dabei",
+      value: 391,
+      left: [{ name: "Unterricht gekündigt", value: 77 }],
+    },
+  ],
+};
+
+/** The same with where they come from, and what the last step falls into. */
+export const lessonsWhole: Flow = {
+  doors: [door("Tag der offenen Tür", 702), door("Website", 540), door("Empfehlung", 218)],
+  data: lessons.data.slice(0, 4),
+  ends: {
+    data: [
+      { name: "Klavier und Orgel", value: 192 },
+      { name: "Gitarre", value: 141 },
+      { name: "Geige", value: 88 },
+      { name: "Gesang", value: 47 },
+    ],
+  },
+};
+
+/**
+ * A bicycle workshop: under the names and the counts stand notes whose words are longer than any of
+ * them, and what is written over the end is wider than its parts.
+ */
+export const notes: Flow = {
+  doors: [
+    {
+      ...door("Laden", 412, 301),
+      data: [{ name: "Anfragen", value: 412, remark: "samt Samstagssprechstunden" }],
+    },
+    door("Telefon", 268, 154),
+  ],
+  data: [
+    { name: "Gefragt", value: 680, remark: "mit Vorbestellungen" },
+    {
+      name: "Geprüft",
+      value: 455,
+      remark: "ohne Ratenzahlungen",
+      left: [{ name: "zu teuer", value: 225 }],
+    },
+    {
+      name: "Bestellt",
+      value: 390,
+      remark: "ohne Selbstabholer",
+      left: [{ name: "kein Teil", value: 65 }],
+    },
+    {
+      name: "Fertig",
+      value: 352,
+      left: [{ name: "doppelt angefragt", value: 38, remark: "auch Doppelbestellungen" }],
+    },
+  ],
+  ends: {
+    name: "Zusage",
+    figure: "12 Monate 14 Tage",
+    data: [
+      { name: "Bremsen", value: 214 },
+      { name: "Licht", value: 138, remark: "samt Nabendynamowechsel" },
+    ],
+  },
+};

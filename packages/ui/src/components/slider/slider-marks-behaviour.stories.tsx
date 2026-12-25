@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
@@ -14,6 +15,7 @@ import {
   hour,
   loudness,
   Marked,
+  past,
   quality,
   roof,
   type Setting,
@@ -33,6 +35,11 @@ const thumbOf = (root: HTMLElement, name = roof.name) => within(root).getByRole(
 /** The words of a mark: of its layouts one shows, and only that one is in the page's tree. */
 const markOf = (root: HTMLElement, name: string | RegExp) =>
   within(root).getByRole("button", { name });
+/** The words that show, those of a mark that takes no press among them. */
+const wordsIn = (root: Element) =>
+  [...root.querySelectorAll<HTMLElement>('[data-slot="slider-mark"]')].filter((words) =>
+    words.checkVisibility(),
+  );
 const middle = (element: Element) => {
   const { left, width, top, height } = element.getBoundingClientRect();
   return { x: left + width / 2, y: top + height / 2 };
@@ -198,15 +205,14 @@ export const Pull: Story = {
 
 /**
  * A press on a mark's words goes there, as a change like any other, and the arrows go on from
- * there. Where the thumb stands the mark says so. One past the end goes as far as the scale does.
+ * there. Where the thumb stands the mark says so.
  */
 export const Press: Story = {
   ...heard,
   render: () => (
-    <Column className="w-[560px]">
+    <div className="w-[560px]">
       <Marked {...listening(roof)} />
-      <Marked {...listening(courses)} />
-    </Column>
+    </div>
   ),
   play: async ({ canvasElement, userEvent, step }) => {
     const thumb = thumbOf(canvasElement);
@@ -233,14 +239,176 @@ export const Press: Story = {
       await userEvent.click(markOf(canvasElement, "8 cm heute"));
       await expect(changed).not.toHaveBeenCalled();
     });
-    await step("A mark past the end goes to the end, which is not that mark", async () => {
-      const far = thumbOf(canvasElement, courses.name);
+  },
+};
+
+/** What a press on words would hit: the mouse, a finger, and a screen reader's own press. */
+const pressAll = async (words: HTMLElement) => {
+  const { x, y } = middle(words);
+  const under = document.elementFromPoint(x, y) ?? words;
+  for (const target of [under, words])
+    for (const pointerType of ["mouse", "touch"]) {
+      const at = { clientX: x, clientY: y, pointerType, isPrimary: true, button: 0 };
+      await fireEvent.pointerDown(target, { ...at, buttons: 1 });
+      await fireEvent.pointerUp(target, at);
+      await fireEvent.click(target, at);
+    }
+  words.click();
+};
+
+/**
+ * A mark past the end takes no press: it would go to the scale's end, and the thumb on the arrow
+ * would read as if the goal were reached. Its words are text, without a link's line, in every
+ * layout: beside each other, as a stair, as a list. The others keep their press.
+ */
+export const PastTheEnd: Story = {
+  ...heard,
+  render: () => (
+    <Column>
+      {past.map((setting) => (
+        <Marked key={setting.name} {...listening(setting)} />
+      ))}
+    </Column>
+  ),
+  play: async ({ canvasElement, step }) => {
+    await document.fonts.ready;
+    const column = canvasElement.querySelector<HTMLElement>(".flex-col")!;
+    const forms = new Set<string>();
+    for (const width of [130, 200, 342, 560])
+      await step(`${width}px wide`, async () => {
+        column.style.width = `${width}px`;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        for (const { name, marks, max = 100, min = 0 } of past) {
+          const slider = thumbOf(canvasElement, name).closest<HTMLElement>('[data-slot="slider"]')!;
+          const words = wordsIn(slider);
+          await expect(words).toHaveLength(marks.length);
+          const on = marks.filter(({ value }) => value >= min && value <= max);
+          await expect(within(slider).queryAllByRole("button")).toHaveLength(on.length);
+          for (const { label } of marks.filter((mark) => !on.includes(mark))) {
+            const one = words.find((each) => each.textContent.includes(label!.split(" ")[0]!))!;
+            const tops = new Set(words.map((each) => each.getBoundingClientRect().top));
+            const rows = tops.size > 1 ? "stair" : "fan";
+            forms.add(getComputedStyle(one).position === "relative" ? "list" : rows);
+            for (const part of [one, ...one.querySelectorAll("*")])
+              await expect(getComputedStyle(part).textDecorationLine).toBe("none");
+            await expect(one).not.toHaveAttribute("tabindex");
+            await pressAll(one);
+          }
+          await expect(changed).not.toHaveBeenCalled();
+          await expect(committed).not.toHaveBeenCalled();
+        }
+      });
+    await expect([...forms].toSorted()).toEqual(["fan", "list", "stair"]);
+  },
+};
+
+/**
+ * Whether a mark can be pressed is the page's to say (`press`): one past the end, where the page
+ * lets the scale go on to there and hears the mark's own value, also with the thumb at the end
+ * already; and one on the scale that is only to be read.
+ */
+export const PressChosen: Story = {
+  ...heard,
+  render: function Render() {
+    const [value, setValue] = useState(30);
+    return (
+      <Column className="w-[560px]">
+        <Slider
+          value={value}
+          max={Math.max(40, value)}
+          marks={[
+            { value: 20, label: "üblich", press: false },
+            { value: 64, label: "decken die Miete", goal: true, press: true },
+          ]}
+          onValueChange={(next) => {
+            changed(next);
+            setValue(next);
+          }}
+          onValueCommitted={(next) => committed(next)}
+        >
+          <SliderLabel>{courses.name}</SliderLabel>
+          <SliderControl />
+        </Slider>
+      </Column>
+    );
+  },
+  play: async ({ canvasElement, userEvent, step }) => {
+    const thumb = thumbOf(canvasElement, courses.name);
+    await step(
+      "One on the scale that takes no press is text, and the thumb stops there",
+      async () => {
+        await expect(within(canvasElement).getAllByRole("button")).toHaveLength(1);
+        await pressAll(wordsIn(canvasElement)[0]!);
+        await expect(changed).not.toHaveBeenCalled();
+        thumb.focus();
+        await userEvent.keyboard("{PageDown}");
+        await expect(thumb).toHaveAttribute("aria-valuetext", "20, üblich");
+        await expect(wordsIn(canvasElement)[0]).toHaveAttribute("aria-current", "true");
+      },
+    );
+    await step("With the thumb at the end the press still says the mark's value", async () => {
+      await userEvent.keyboard("{End}");
+      await expect(thumb).toHaveAttribute("aria-valuetext", "40");
+      changed.mockClear();
+      committed.mockClear();
       await userEvent.click(markOf(canvasElement, "64 decken die Miete"));
-      await expect(far).toHaveAttribute("aria-valuetext", "40");
-      await expect(markOf(canvasElement, "64 decken die Miete")).not.toHaveAttribute(
-        "aria-current",
-      );
+      await expect(changed.mock.calls).toEqual([[64]]);
+      await expect(committed.mock.calls).toEqual([[64]]);
+      await expect(thumb).toHaveAttribute("aria-valuetext", "64, decken die Miete");
+      await expect(thumb).toHaveValue("64");
+      await expect(thumb).toHaveFocus();
     });
+    await step(
+      "By the keyboard it is a stop of its own, since the arrows end before it",
+      async () => {
+        await userEvent.keyboard("{Home}");
+        await expect(thumb).toHaveAttribute("aria-valuetext", "0");
+        changed.mockClear();
+        committed.mockClear();
+        await userEvent.tab();
+        const goal = () => markOf(canvasElement, "64 decken die Miete");
+        await expect(goal()).toHaveFocus();
+        await userEvent.keyboard("{Enter}");
+        await expect(changed.mock.calls).toEqual([[64]]);
+        await expect(committed.mock.calls).toEqual([[64]]);
+        // On the scale by now, it is the arrows' again, and the ring is where the focus went.
+        await expect(goal()).toHaveAttribute("tabindex", "-1");
+        await expect(thumb).toHaveFocus();
+        await expect(thumb.matches(":focus-visible")).toBe(true);
+      },
+    );
+  },
+};
+
+/**
+ * What adding floats leaves over does not put a mark past the end: `0.1 + 0.2` on a scale that ends
+ * at 0.3 stands on it. It takes its press, and the page hears the end itself.
+ */
+export const OnTheEnd: Story = {
+  ...heard,
+  render: () => (
+    <Column className="w-[560px]">
+      <Marked
+        {...listening({
+          name: "Rabatt",
+          defaultValue: 0.1,
+          max: 0.3,
+          step: 0.1,
+          marks: [
+            { value: 0.1, label: "heute", origin: true },
+            { value: 0.1 + 0.2, label: "höchstens", goal: true },
+          ],
+        })}
+      />
+    </Column>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(markOf(canvasElement, "0,3 höchstens"));
+    await expect(changed.mock.calls).toEqual([[0.3]]);
+    await expect(committed.mock.calls).toEqual([[0.3]]);
+    const thumb = thumbOf(canvasElement, "Rabatt");
+    await expect(thumb).toHaveAttribute("aria-valuetext", "0,3, höchstens");
+    await expect(markOf(canvasElement, "0,3 höchstens")).toHaveAttribute("aria-current", "true");
   },
 };
 
@@ -295,7 +463,7 @@ export const BetweenSteps: Story = {
 
 /**
  * The end of the scale where the last step to it is a short one, with a mark on it and without: it
- * can be pulled to, pressed and sent.
+ * can be pulled to and sent, and pressed where a mark stands there.
  */
 export const ShortLastStep: Story = {
   render: () => (
@@ -315,17 +483,22 @@ export const ShortLastStep: Story = {
     const sentAs = (name: string) => new FormData(canvasElement.querySelector("form")!).get(name);
     for (const [name, words] of [
       ["Karton", "1.310 voller Karton"],
-      ["Palette", "1.700 ganze Palette"],
+      ["Palette", null],
     ] as const)
       await step(name, async () => {
         const thumb = thumbOf(canvasElement, name);
-        await userEvent.click(markOf(canvasElement, words));
+        const toTheEnd = () =>
+          words
+            ? userEvent.click(markOf(canvasElement, words))
+            : userEvent.type(thumb, "{End}", { skipClick: true });
+        thumb.focus();
+        await toTheEnd();
         await expect(thumb).toHaveValue("1310");
         await expect(sentAs(name)).toBe("1310");
         await userEvent.keyboard("{ArrowLeft}");
         await expect(thumb).toHaveValue("1300");
         // Again, from the step the input would have rounded it to.
-        await userEvent.click(markOf(canvasElement, words));
+        await toTheEnd();
         await expect(thumb).toHaveValue("1310");
         await userEvent.keyboard("{Home}{End}");
         await expect(sentAs(name)).toBe("1310");
@@ -425,7 +598,7 @@ export const OwnWords: Story = {
   },
 };
 
-const hard = [roof, quality, equity, hour, courses];
+const hard = [roof, quality, equity, hour, ...past];
 
 /**
  * Nothing measures the words, so this does: in every width the real font is as wide as it was
@@ -450,7 +623,7 @@ export const Placed: Story = {
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         for (const slider of column.querySelectorAll('[data-slot="slider"]')) {
           const edge = slider.getBoundingClientRect();
-          const marks = within(slider as HTMLElement).getAllByRole("button");
+          const marks = wordsIn(slider);
           const boxes = marks.map((mark) => mark.getBoundingClientRect());
           for (const [index, mark] of marks.entries()) {
             const box = boxes[index]!;

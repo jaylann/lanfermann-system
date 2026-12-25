@@ -11,12 +11,20 @@ import { share } from "@/internal/chart/scale";
 export type Step = {
   key: string;
   name: string;
-  /** What it brings at most; `null` where nobody knows. */
+  /** What it brings; `null` where nobody knows. */
   value: number | null;
+  /** Whether it brings that at most, as is taken for granted, or about that much. */
+  kind?: "most" | "about";
+  /** The language its name is in, where that is not the page's. */
+  lang?: string;
 };
 
 /** What a step fills: nothing where its value is not known, is nought or is below it. */
 export const amountOf = ({ value }: Step): number => (value === null ? 0 : Math.max(0, value));
+
+/** Whether what steps bring together is an estimate, as at least one of them is said to be. */
+export const isAbout = (steps: readonly Step[]): boolean =>
+  steps.some((step) => step.kind === "about" && amountOf(step) > 0);
 
 export const sumOf = (steps: readonly Step[]): number =>
   steps.reduce((sum, step) => sum + amountOf(step), 0);
@@ -40,16 +48,28 @@ export type Gap = {
   state: GapState;
   /** How far the steps stay under the goal, or how far they go over it. */
   rest: number;
+  /** The amounts are places in a ranking: the goal is the smaller number, and a step climbs. */
+  ranks: boolean;
 };
 
-export function gapOf(from: number, to: number, steps: readonly Step[]): Gap {
-  const missing = Math.max(0, to - from);
+export function gapOf(from: number, to: number, steps: readonly Step[], ranks = false): Gap {
+  const missing = Math.max(0, ranks ? from - to : to - from);
   const total = sumOf(steps);
   // Amounts with decimals do not add up exactly.
   const same = Math.abs(missing - total) <= 1e-9 * Math.max(Math.abs(to), Math.abs(from), total);
   const state = missing <= 0 ? "reached" : same ? "exact" : total > missing ? "over" : "open";
-  return { from, to, missing, total, state, rest: Math.abs(missing - total) };
+  // Over the first place there is none, however much the steps bring.
+  const most = ranks ? Math.min(total, Math.max(missing, from - 1)) : total;
+  const rest = Math.abs(missing - (state === "over" ? most : total));
+  return { from, to, missing, total, state, rest, ranks };
 }
+
+/** Where it ends with so much more: higher up, or on a better place, of which the first is the last. */
+export const endWith = ({ from, ranks }: Pick<Gap, "from" | "ranks">, amount: number): number =>
+  ranks ? Math.min(from, Math.max(1, from - amount)) : from + amount;
+
+/** Whether the goal stands on a bar that begins at the end: not one that was passed without a step. */
+export const isAhead = ({ from, to, ranks }: Gap): boolean => (ranks ? to <= from : to >= from);
 
 /**
  * The same as it is written: what is less than the smallest amount one writes is nothing, so nobody
@@ -83,6 +103,9 @@ function sorted(steps: readonly Step[], least: number): { large: Step[]; small: 
   return { large, small };
 }
 
+/** The key of the piece the small steps share that are not picked. */
+export const SMALL = "small";
+
 /**
  * The steps on top of each other from 0, the picked ones first, so what they bring reads against the
  * whole. Those smaller than `least` share one piece, the picked ones as well as the others: as slivers
@@ -98,7 +121,7 @@ export function pile(steps: readonly Step[], picked: ReadonlySet<string>, least 
     ...first.large.map((step) => ({ steps: [step], lit: true })),
     { steps: first.small, lit: true },
     ...then.large.map((step) => ({ steps: [step], lit: false })),
-    { key: "small", steps: then.small, lit: false },
+    { key: SMALL, steps: then.small, lit: false },
   ];
   let top = 0;
   return groups
@@ -261,7 +284,7 @@ export function standingFan(
   const pitch = PITCH[form];
   const goal = level(gap.to, plot);
   const foot = level(gap.from, plot);
-  const head = level(gap.from + gap.total, plot);
+  const head = level(endWith(gap, gap.total), plot);
   const open = gap.state === "open" && figure;
   // The middles of the highest and the lowest chip there is room for with the figure over the chips or
   // under them, and how far all of it has to move up for two of them: a step, and one for the rest.
@@ -316,8 +339,8 @@ export function standingFan(
   let last = Infinity;
   const placed = drawn.map((branch, index): Placed => {
     // On its level, or on the piece before it, where that is thicker than its amount.
-    const low = Math.min(level(gap.from + branch.from, plot), last) - (index > 0 ? CUT.up : 0);
-    const high = level(gap.from + branch.to, plot);
+    const low = Math.min(level(endWith(gap, branch.from), plot), last) - (index > 0 ? CUT.up : 0);
+    const high = level(endWith(gap, branch.to), plot);
     // Never too thin to be seen.
     const top = Math.min(low - (index === 0 ? 2 : 1), Math.max(high, nearest));
     if (branch.to > branch.from) last = top;
@@ -411,7 +434,7 @@ export function standingMeasure(
   const more = (keyLines - 1) * KEYED;
   const goal = level(gap.to, plot);
   const foot = level(gap.from, plot);
-  const head = level(gap.from + gap.total, plot);
+  const head = level(endWith(gap, gap.total), plot);
   // Both names on their levels; pushed apart where they would stand on each other.
   let upper = Math.min(goal, foot);
   let lower = Math.max(goal, foot);
@@ -481,8 +504,9 @@ export function standingMeasure(
 
 /**
  * The narrowest box of each width step a lying part is laid out for, in px. How many chips fit depends
- * on a width a server does not know, so every different layout is drawn and a container query shows the
- * one for the box (`shortfall-tiers` in `shortfall.css`, with the same steps; a test compares the two).
+ * on a width a server does not know, so all layouts are worked out and drawn as one (`tiers.ts`), of
+ * which a container query shows what is in the one for the box (`shortfall-tiered` in `shortfall.css`,
+ * with the same steps; a test compares the two).
  * Each is worked out for the narrowest box of its step, so what fits there always fits.
  */
 export const TIERS = [152, 208, 264, 320, 392, 472, 552, 680, 860, 1080] as const;
@@ -493,11 +517,11 @@ export const middleOf = (tier: number): number =>
 
 /** The layouts of all steps; steps that lead to the same one share it (`tiers`, for `data-tiers`). */
 export function byTier<Layout>(
-  layoutAt: (width: number) => Layout,
+  layoutAt: (width: number, tier: number) => Layout,
 ): { tiers: string; layout: Layout }[] {
   const found: { tiers: number[]; layout: Layout; key: string }[] = [];
   TIERS.forEach((width, tier) => {
-    const layout = layoutAt(width);
+    const layout = layoutAt(width, tier);
     const key = JSON.stringify(layout);
     const last = found.at(-1);
     if (last?.key === key) last.tiers.push(tier);

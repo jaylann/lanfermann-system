@@ -7,6 +7,7 @@ import { Heading } from "@/components/heading/heading";
 import { Slider, SliderControl, SliderLabel, SliderValue } from "@/components/slider/slider";
 import { shownOf } from "@/components/time-series-chart/story-markers";
 import { cn } from "@/lib/cn";
+import { LocaleProvider } from "@/locale/locale";
 
 import { RateChart, type RateChartProps } from "./rate-chart";
 import {
@@ -156,6 +157,35 @@ export const CountedUsual: Story = {
 };
 
 /**
+ * Held against a rate somebody else tells, with about how many it rests on. The ground is as wide as
+ * with so many counts, and nothing on the page says that they were counted.
+ */
+export const EstimatedUsual: Story = {
+  name: "Estimated usual",
+  render: () => (
+    <Rate
+      title={orderRate}
+      usual={{ rate: 0.078, about: 1200 }}
+      words={{ usual: "laut Umfrage" }}
+    />
+  ),
+};
+
+/** Where no stretch holds enough, both are written: what was counted here, and what is told of there. */
+export const EstimatedUsualTooFew: Story = {
+  name: "Estimated usual, too few",
+  parameters: { visual: { viewport: { width: 832, height: 260 } } },
+  render: () => (
+    <Rate
+      title="Bestellquote, je zwei Wochen"
+      data={sparse}
+      usual={{ rate: 0.078, about: 1200 }}
+      words={{ usual: "laut Umfrage" }}
+    />
+  ),
+};
+
+/**
  * The page has a rule of its own, that everything under a tenth is reported, and says which weeks
  * differ (`unusual`). The ground gives way at the two it would have held.
  */
@@ -240,6 +270,41 @@ export const Empty: Story = {
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 520 } } },
   render: () => <Rate title={orderRate} markers={events} />,
+};
+
+/** As a test: the first days under the plot stand apart at any width, and there is never one alone. */
+export const DatesApart: Story = {
+  render: () => (
+    <div data-testid="box" className="flex flex-col gap-6">
+      {(["de", "en"] as const).map((locale) => (
+        <LocaleProvider key={locale} locale={locale}>
+          <RateChart label={`Bestellquote, ${locale}`} data={shop} of="Besuchen" markers={events} />
+          <RateChart label={`Reklamationsquote, ${locale}`} data={parcels} of="Paketen" />
+        </LocaleProvider>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await document.fonts.ready;
+    const box = canvas.getByTestId("box");
+    const wrong: string[] = [];
+    for (let width = 280; width <= 1300; width += 12) {
+      box.style.width = `${width}px`;
+      for (const row of canvasElement.querySelectorAll(".chart-ticks")) {
+        const days = [...row.querySelectorAll("span")].flatMap((day) => {
+          const { left, right, width: wide } = day.getBoundingClientRect();
+          return wide > 0 ? [{ text: day.textContent, left, right }] : [];
+        });
+        if (days.length < 2) wrong.push(`${width}: only ${days[0]?.text}`);
+        days.slice(1).forEach((day, index) => {
+          const before = days[index]!;
+          // 6px as reckoned from the letters, which the drawn ones may miss by a little.
+          if (day.left < before.right + 4) wrong.push(`${width}: ${before.text} | ${day.text}`);
+        });
+      }
+    }
+    await expect(wrong).toEqual([]);
+  },
 };
 
 /** The list of what happened that is open: it stands at the end of the page. */
@@ -379,6 +444,36 @@ export const TooFewRead: Story = {
     await expect(canvasElement.querySelector('[data-slot="rate-chart-mark"]')).toBeNull();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(getComputedStyle(sentence.parentElement!).opacity).toBe("1"));
+  },
+};
+
+/** What the keys and the pointer read beside an estimated usual says nothing of how many there were. */
+export const EstimatedUsualRead: Story = {
+  name: "Estimated usual, read",
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <Rate title={orderRate} usual={{ rate: 0.078, about: 1200 }} />
+      <Rate title="Ausgeblendet" usual={{ rate: 0.078, about: 1200 }} masked />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const charts = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="rate-chart"]')];
+    await expect(charts).toHaveLength(2);
+    for (const chart of charts) {
+      const said = chart.querySelector('[aria-live="polite"]')!;
+      const readout = () => chart.querySelector('[data-shown] [data-slot="chart-readout"]');
+      await userEvent.tab();
+      await userEvent.keyboard("{Home}");
+      for (let at = 0; at < shop.length; at++) {
+        await waitFor(() => expect(readout()).toHaveTextContent("üblich"));
+        // 93,6 of 1.200 would be the counts it comes to.
+        for (const words of [said, readout()!, chart])
+          await expect(words).not.toHaveTextContent(/1\.200|93,6|\b9[34] von/);
+        await userEvent.keyboard("{ArrowRight}");
+      }
+      await userEvent.keyboard("{Escape}");
+    }
+    await expect(charts[1]).not.toHaveTextContent(/7,8/);
   },
 };
 

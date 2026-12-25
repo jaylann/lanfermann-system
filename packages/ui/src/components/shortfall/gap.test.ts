@@ -8,7 +8,10 @@ import {
   branches,
   byTier,
   CHIP,
+  endWith,
   gapOf,
+  isAbout,
+  isAhead,
   LINE,
   lyingFan,
   pile,
@@ -29,6 +32,14 @@ const none = new Set<string>();
 const studio = usual.map((step) => ({ ...step, key: step.key! }));
 
 describe("how steps and gap compare", () => {
+  it("is an estimate where a step that brings anything is one", () => {
+    const [first, second, third] = steps(40, 20, null) as [Step, Step, Step];
+    expect(isAbout([first, second])).toBe(false);
+    expect(isAbout([first, { ...second, kind: "about" }])).toBe(true);
+    expect(isAbout([first, { ...second, value: 0, kind: "about" }])).toBe(false);
+    expect(isAbout([first, { ...third, kind: "about" }])).toBe(false);
+  });
+
   it("is open, exact, over or reached", () => {
     expect(gapOf(4380, 8400, studio)).toMatchObject({
       missing: 4020,
@@ -48,6 +59,27 @@ describe("how steps and gap compare", () => {
     expect(gapOf(0.7, 1, steps(0.1, 0.2)).state).toBe("exact");
     // A real cent is a real cent.
     expect(gapOf(0, 0.31, steps(0.1, 0.2)).state).toBe("open");
+  });
+
+  it("counts places in a ranking towards the smaller number, and none before the first", () => {
+    const gap = gapOf(7.5, 3, steps(1, 0.5), true);
+    expect(gap).toMatchObject({ missing: 4.5, total: 1.5, state: "open", rest: 3 });
+    expect([endWith(gap, 1.5), endWith(gap, 20), endWith(gap, 0)]).toEqual([6, 1, 7.5]);
+    expect(gapOf(2, 3, steps(1), true)).toMatchObject({ state: "reached", missing: 0 });
+    // Ten places more than there are bring it to the first, which is two over the goal.
+    expect(gapOf(7.5, 3, steps(12), true)).toMatchObject({ state: "over", rest: 2 });
+    expect([isAhead(gap), isAhead(gapOf(2, 3, [], true)), isAhead(gapOf(2, 3, []))]).toEqual([
+      ...[true, false, true],
+    ]);
+  });
+
+  it("stands on a scale turned over as it does on the other one", () => {
+    const list = steps(1, 0.5);
+    const up = standingFan(gapOf(7.5, 12, list), list, new Set(), { domain: [0, 14], height: 280 });
+    const over = standingFan(gapOf(7.5, 3, list, true), list, new Set(), {
+      ...{ domain: [15, 1], height: 280 },
+    });
+    expect(over).toEqual({ ...up, placed: up.placed });
   });
 
   it("takes what is written as nought for nought", () => {
@@ -281,9 +313,12 @@ describe("a standing measure", () => {
 describe("the width steps of a lying part", () => {
   it("are those of the stylesheet, each shown by one container query", () => {
     const css = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
-    const found = [...css.matchAll(/@container \(([^)]*)\) \{\s*&\[data-tiers~="(\d)"\]/g)].map(
-      ([, query, tier]) => [query, Number(tier)],
-    );
+    const steps = [
+      ...css.matchAll(
+        /@container \(([^)]*)\) \{([^{}]*)&\[data-tiers\]:not\(\[data-tiers~="(\d)"\]/g,
+      ),
+    ];
+    const found = steps.map(([, query, , tier]) => [query, Number(tier)]);
     const last = TIERS.length - 1;
     expect(found).toEqual(
       TIERS.map((width, tier) => [
@@ -295,6 +330,36 @@ describe("the width steps of a lying part", () => {
         tier,
       ]),
     );
+  });
+
+  it("each take their own numbers of every property a part may have", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
+    const own = [...css.matchAll(/(--[a-z]+): var\(\1-(\d)\);/g)].map(([, name, tier]) => [
+      name,
+      tier,
+    ]);
+    const names = [...new Set(own.map(([name]) => name))];
+    expect(names).toEqual([
+      "--from",
+      "--to",
+      "--least",
+      "--cut",
+      "--near",
+      "--far",
+      "--late",
+      "--later",
+      "--x",
+    ]);
+    expect(own).toEqual(TIERS.flatMap((_, tier) => names.map((name) => [name, String(tier)])));
+  });
+
+  it("cut a stretch by all of them", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
+    for (const way of ["along", "up"]) {
+      const cut = new RegExp(`@utility shortfall-stretch-${way} \\{([^}]*)\\}`).exec(css)?.[1];
+      for (const name of ["--from", "--to", "--least", "--cut"])
+        expect(cut, `${way} ${name}`).toContain(`var(${name}`);
+    }
   });
 
   it("are each drawn once, equal ones together", () => {

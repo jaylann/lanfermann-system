@@ -1,6 +1,7 @@
 "use client";
 
 import type { useRender } from "@base-ui/react/use-render";
+import { UnavailableIcon } from "@hugeicons/core-free-icons";
 import { type ComponentProps, type CSSProperties, Fragment, type ReactNode } from "react";
 
 import { Icon } from "@/components/icon/icon";
@@ -43,6 +44,7 @@ import {
   Disc,
   Mark,
   OpenDisc,
+  OpenRing,
   pairOf,
   PastArrow,
   percent,
@@ -51,6 +53,9 @@ import {
 } from "./within-limits-marks";
 
 export type { WithinLimitsArea, WithinLimitsFormat };
+
+/** A few words for both figures of a row, or for each source its own. */
+export type WithinLimitsBySource = string | { other?: string; value?: string };
 
 export type WithinLimitsItem = {
   /** What is measured: „Pünktlich zugestellt“. A long name wraps, it is never cut. */
@@ -72,8 +77,21 @@ export type WithinLimitsItem = {
    * place of a verdict, and nothing judges it yet.
    */
   counting?: boolean;
-  /** Why this row has no figure, where it isn't just unknown: „zu wenige Messungen“. */
-  missing?: string;
+  /**
+   * Why this row has no figure, where it isn't just unknown: „zu wenige Messungen“. For each source
+   * its own where they differ, `{ other: "nie gemessen", value: "lädt noch" }`; one that is left out
+   * has the list's word (`words.missing`).
+   */
+  missing?: WithinLimitsBySource;
+  /**
+   * Why a figure is not held against the `limits`, where it was measured in another way than they
+   * were made for: `{ other: "anders gemessen" }`, or one reason for both. It is shown with its
+   * reason, after a mark and in no colour. Nothing judges it, and it is not drawn: a place beside
+   * the band would be a verdict too. The other source's figure keeps its own. It is said in the
+   * place of `counting`. A few short words: a very long one breaks where you put a soft hyphen
+   * (`\u00AD`), without one wherever its column ends.
+   */
+  unrated?: WithinLimitsBySource;
   /** How this row's amounts are written, as the list's `format`; else that one. */
   format?: WithinLimitsFormat;
   /** A unit `Intl` has no word for. It stands once, after the name: „Ferritin, µg/l“. */
@@ -112,7 +130,12 @@ export type WithinLimitsWords = {
   missing: string;
   /** Under a figure that is not final. */
   counting: string;
+  /** Heard before the reason of a figure that is not judged: „nicht bewertet: anders gemessen“. */
+  unrated?: string;
 };
+
+/** The same with every word there is. */
+type Words = Required<WithinLimitsWords>;
 
 export type WithinLimitsProps = Omit<ComponentProps<"div">, "children"> & {
   data: readonly WithinLimitsItem[];
@@ -122,6 +145,12 @@ export type WithinLimitsProps = Omit<ComponentProps<"div">, "children"> & {
    * out, there is one figure per row and no head for it.
    */
   sources?: readonly [other: string, value: string];
+  /**
+   * The mark of the values in a list without `sources`: the disc, or the ring where they come from
+   * the source that is the ring in another list of the page. So a source keeps its mark where it
+   * stands alone. With `sources` both marks are given.
+   */
+  mark?: "disc" | "ring";
   /**
    * How amounts are written: `Intl.NumberFormat` options, bands of them by size
    * (`ChartNumberFormat`), or a function that writes one amount as text. The function gets the
@@ -156,6 +185,9 @@ export type WithinLimitsProps = Omit<ComponentProps<"div">, "children"> & {
   words?: Partial<WithinLimitsWords>;
 };
 
+/** Which of a row's two figures: the one that counts, or the one it is held against. */
+type Source = "value" | "other";
+
 /** A row with where both of its values stand; null for one nobody knows or nothing judges. */
 type Row = {
   item: WithinLimitsItem;
@@ -166,16 +198,34 @@ type Row = {
   otherStands: Stood | null;
 };
 
+/** The words for one source of what a row has for both or for each. */
+const wordsFor = (words: WithinLimitsBySource | undefined, of: Source) =>
+  typeof words === "string" ? words : words?.[of];
+
+/** Why nothing judges a figure of a row; undefined for one that is held against the limits. */
+const reasonOf = ({ unrated }: WithinLimitsItem, of: Source) => wordsFor(unrated, of);
+
 function rowOf(item: WithinLimitsItem, hasOther: boolean): Row {
   const limits = limitsOf(item.limits);
   const value = known(item.value) ? item.value : null;
   const other = hasOther && known(item.other) ? item.other : null;
-  const values = [value, other].filter(known);
+  /** The amount that is held against the limits: the drawing reaches as far as these. */
+  const rated = (amount: number | null, of: Source) =>
+    reasonOf(item, of) === undefined ? amount : null;
+  const [ratedValue, ratedOther] = [rated(value, "value"), rated(other, "other")];
+  const values = [ratedValue, ratedOther].filter(known);
   const stands = (amount: number | null): Stood | null =>
     amount === null || !limits
       ? null
       : { value: amount, ...standingOf(amount, limits, item.max, values) };
-  return { item, limits, value, other, valueStands: stands(value), otherStands: stands(other) };
+  return {
+    item,
+    limits,
+    value,
+    other,
+    valueStands: stands(ratedValue),
+    otherStands: stands(ratedOther),
+  };
 }
 
 /** How the amounts of a row are written. */
@@ -183,7 +233,7 @@ type Written = {
   /** The words about its limits. Masked, every amount in them is `HIDDEN`. */
   say: Say;
   /** Its two figures, empty for one nobody knows; masked, as long as the glyphs in their place. */
-  figures: Record<"value" | "other", string>;
+  figures: Record<Source, string>;
   /** What stands beside the glyphs of a masked figure. */
   unit?: MaskUnit;
 };
@@ -194,7 +244,7 @@ const HIDDEN = "\u0000";
 function writtenOf(
   { value, other, valueStands, otherStands, limits }: Row,
   format: WithinLimitsFormat | undefined,
-  words: WithinLimitsWords,
+  words: Words,
   language: string,
   isMasked: boolean,
 ): Written {
@@ -218,31 +268,22 @@ function writtenOf(
   };
 }
 
-const isCountingAt = ({ item }: Row, of: "value" | "other") =>
-  of === "value" && item.counting === true;
+const isCountingAt = ({ item }: Row, of: Source) =>
+  of === "value" && item.counting === true && reasonOf(item, of) === undefined;
 
 /** How a figure is judged; null for one that is not final, or that nothing judges. */
-const judgedOf = (row: Row, of: "value" | "other"): Stood | null =>
+const judgedOf = (row: Row, of: Source): Stood | null =>
   isCountingAt(row, of) ? null : row[`${of}Stands`];
 
 /** What stands under a figure: its verdict where it is not good, or that it still counts. */
-function noteOf(
-  row: Row,
-  of: "value" | "other",
-  words: WithinLimitsWords,
-  sided: boolean,
-): string | null {
+function noteOf(row: Row, of: Source, words: Words, sided: boolean): string | null {
   if (isCountingAt(row, of)) return words.counting;
   const judged = judgedOf(row, of);
   return judged && judged.verdict !== "good" ? verdictWord(words, judged, sided) : null;
 }
 
 /** „mittel“, or where a list has ranges the end a value left: „etwas zu hoch“, „viel zu hoch“. */
-function verdictWord(
-  words: WithinLimitsWords,
-  { verdict, side, beyond }: Standing,
-  sided: boolean,
-) {
+function verdictWord(words: Words, { verdict, side, beyond }: Standing, sided: boolean) {
   if (!sided || !side) return words[verdict];
   if (verdict === "fair") return `${words.slightly} ${words[side]}`;
   return beyond ? `${words.far} ${words[side]}` : words[side];
@@ -255,8 +296,13 @@ function verdictWord(
  * share: good is one band through every row, and what stands beside it is not good.
  *
  * The disc is the value that counts, the ring the source it is held against, the disc inside the
- * ring the same figure from both. Only what has left good takes a colour, always with a symbol and
- * a word. Narrow, each row keeps its own piece of the band and says its limits in a sentence.
+ * ring the same figure from both. A list of one source has discs, or its ring (`mark`). Only what
+ * has left good takes a colour, always with a symbol and a word. Narrow, each row keeps its own
+ * piece of the band and says its limits in a sentence.
+ *
+ * Where one source has no figure, the row says why, for each source by itself (`missing`). A figure
+ * that was measured in another way than the limits were made for stands there with its reason and is
+ * neither judged nor drawn (`unrated`).
  *
  * A scale is true within good and within each stretch past it, not from one row to the next. For
  * one goal per row on a scale of its own use a `Bullet`, for how many of many are good a
@@ -270,6 +316,7 @@ export function WithinLimits({
   masked: maskedProp,
   words: wordsProp,
   variant = "default",
+  mark = "disc",
   className,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -277,10 +324,11 @@ export function WithinLimits({
 }: WithinLimitsProps) {
   const { tag, messages } = useLocale();
   const masked = useMasked(maskedProp);
-  const words: WithinLimitsWords = {
+  const words: Words = {
     ...messages.withinLimits,
     missing: messages.charts.countUnknown,
     ...wordsProp,
+    unrated: wordsProp?.unrated ?? messages.withinLimits.unrated,
   };
   const language = locale ?? tag;
   const rows = data
@@ -291,16 +339,23 @@ export function WithinLimits({
     }));
   const columns = columnsOf(rows.map(({ limits }) => limits));
   const isCompact = variant === "compact";
+  const isRing = mark === "ring" && !sources;
   const space = SPACE[variant];
 
   /** What stands in the column of a source, which its head has to go with. */
-  const columnOf = (head: string, of: "value" | "other"): SourceColumn => {
+  const columnOf = (head: string, of: Source): SourceColumn => {
     const withFigure = rows.filter((row) => row[of] !== null);
     return {
       head,
       figures: withFigure.map(({ figures }) => figures[of]),
       verdicts: withFigure.flatMap((row) => noteOf(row, of, words, columns.sided) ?? []),
-      missing: rows.flatMap((row) => (row[of] === null ? (row.item.missing ?? words.missing) : [])),
+      missing: rows.flatMap((row) =>
+        row[of] === null ? (wordsFor(row.item.missing, of) ?? words.missing) : [],
+      ),
+      reasons: withFigure.flatMap(({ item }) => {
+        const reason = reasonOf(item, of);
+        return reason === undefined ? [] : reason || words.unrated;
+      }),
     };
   };
   const [otherRoom, valueRoom] = sources
@@ -324,6 +379,8 @@ export function WithinLimits({
           "grid gap-x-3 @[40rem]:gap-x-5",
           // How wide a word in the place of a figure gets before it breaks.
           "[--missing:4.5rem] @[37rem]:[--missing:6.5rem] @[48rem]:[--missing:100cqi]",
+          // And a reason under one, which has its mark before it where the names can spare the room.
+          "[--reason:4.5rem] @[37rem]:[--reason:7.5rem] @[48rem]:[--reason:100cqi]",
           space.list,
           sources
             ? "grid-cols-[minmax(0,1fr)_auto_auto] @[40rem]:grid-cols-[fit-content(13rem)_minmax(var(--plot),1fr)_minmax(5rem,auto)_minmax(5rem,auto)]"
@@ -371,7 +428,7 @@ export function WithinLimits({
             : masked
               ? ""
               : `, ${limitsSentence(limits, columns.sided, say)}`;
-          const amount = { row, words, sided: columns.sided, isMasked: masked };
+          const amount = { row, words, sided: columns.sided, isMasked: masked, isRing };
           return (
             <li
               key={item.key ?? item.name}
@@ -444,7 +501,13 @@ export function WithinLimits({
                       isLast={!rows[index + 1]?.limits}
                       className={space.band}
                     />
-                    <Marks row={row} limits={limits} columns={columns} className={space.marks} />
+                    <Marks
+                      row={row}
+                      limits={limits}
+                      columns={columns}
+                      isRing={isRing}
+                      className={space.marks}
+                    />
                     <Captions limits={limits} columns={columns} say={say} isMasked={masked} />
                     {!isCompact && (
                       <Phrases limits={limits} columns={columns} say={say} isMasked={masked} />
@@ -525,41 +588,62 @@ function SourceHead({
   style: CSSProperties | undefined;
   className?: string;
 }) {
-  const before = markWidth + 6;
   return (
     <span data-slot="within-limits-source" className={cn("ml-auto w-fit", className)} style={style}>
       <span
         // Beside the verdicts its last line stands on theirs, which are 20px high.
         className="block text-right text-xs text-balance wrap-break-word text-fg-muted @[40rem]:pb-[calc((1.25rem-1lh)/2)]"
       >
-        {name.split(" ").map((word, index) => (
-          <Fragment key={index}>
-            {index > 0 && " "}
-            <span
-              // Inside a word only where it is long, or the list too narrow for it.
-              className={isLongWord(word) ? "hyphens-auto" : "@max-[19rem]:hyphens-auto"}
-              style={index === 0 ? { paddingLeft: before } : undefined}
-            >
-              {index === 0 && (
-                // Out of the line, or the line could break after it.
-                <span
-                  className="absolute inline-flex h-lh items-center"
-                  style={{ marginLeft: -before }}
-                >
-                  {mark}
-                </span>
-              )}
-              {word}
-            </span>
-          </Fragment>
-        ))}
+        <MarkedWords
+          words={name}
+          mark={mark}
+          before={markWidth + 6}
+          // Inside a word only where it is long, or the list too narrow for it.
+          classOf={(word) => (isLongWord(word) ? "hyphens-auto" : "@max-[19rem]:hyphens-auto")}
+        />
       </span>
     </span>
   );
 }
 
+/**
+ * Words that may break, after a mark that never stands alone at the end of a line: it lies in the
+ * room the first word keeps before it, so that word breaks as any other does.
+ */
+const MarkedWords = ({
+  words,
+  mark,
+  before,
+  classOf,
+}: {
+  words: string;
+  mark: ReactNode;
+  /** How wide the mark is with the gap after it, in px. */
+  before: number;
+  /** Where a word may break inside. */
+  classOf: (word: string) => string | undefined;
+}) =>
+  words.split(" ").map((word, index) => (
+    <Fragment key={index}>
+      {index > 0 && " "}
+      <span
+        className={cn(index === 0 && "relative", classOf(word))}
+        style={index === 0 ? { paddingLeft: before } : undefined}
+      >
+        {index === 0 && (
+          // Out of the line, or the line could break after it, and held by its word: by the page it
+          // would stand still while a box around the list scrolls.
+          <span className="absolute inline-flex h-lh items-center" style={{ marginLeft: -before }}>
+            {mark}
+          </span>
+        )}
+        {word}
+      </span>
+    </Fragment>
+  ));
+
 /** The verdicts over their columns, each at the line what stands under it begins at. */
-function Heads({ columns, words }: { columns: Columns; words: WithinLimitsWords }) {
+function Heads({ columns, words }: { columns: Columns; words: Words }) {
   const { sided, hasFair, poorTo, goodFrom, goodTo, fairTo } = columns;
   const good = (
     <span
@@ -652,32 +736,39 @@ function Marks({
   row: { item, valueStands, otherStands },
   limits,
   columns,
+  isRing,
   className,
 }: {
   row: Row;
   limits: Limits;
   columns: Columns;
+  /** Whether the row's one value is the ring. */
+  isRing: boolean;
   className: string;
 }) {
-  const { ring, disc, isJoined } = pairOf(otherStands, valueStands, limits, columns);
-  const past = [valueStands, otherStands].flatMap((one) => (one?.beyond ? [one] : []));
+  const [ringStands, discStands] = isRing ? [valueStands, null] : [otherStands, valueStands];
+  const isRingOpen = isRing && item.counting === true;
+  const { ring, disc, isJoined } = pairOf(ringStands, discStands, limits, columns);
+  const past = [discStands, ringStands].flatMap((one) => (one?.beyond ? [one] : []));
   return (
     <span className={cn("relative block", className)}>
       {ring && disc && isJoined && (
         <Between ring={ring} disc={disc} open={item.counting === true} />
       )}
-      {ring && otherStands && (
+      {ring && ringStands && (
         <Mark
           at={ring}
           className={
-            otherStands.verdict === "good" ? "text-fg-muted" : verdictInk[otherStands.verdict]
+            isRingOpen || ringStands.verdict === "good"
+              ? "text-fg-muted"
+              : verdictInk[ringStands.verdict]
           }
         >
-          <Ring />
+          {isRingOpen ? <OpenRing /> : <Ring />}
         </Mark>
       )}
-      {disc && valueStands && (
-        <Mark at={disc} className={item.counting ? "text-fg" : verdictInk[valueStands.verdict]}>
+      {disc && discStands && (
+        <Mark at={disc} className={item.counting ? "text-fg" : verdictInk[discStands.verdict]}>
           {item.counting ? <OpenDisc /> : <Disc />}
         </Mark>
       )}
@@ -861,13 +952,16 @@ function Amount({
   words,
   sided,
   isMasked,
+  isRing,
   missingClassName,
 }: {
   row: Row & Written;
-  of: "value" | "other";
-  words: WithinLimitsWords;
+  of: Source;
+  words: Words;
   sided: boolean;
   isMasked: boolean;
+  /** Whether the row's one value is the ring. */
+  isRing: boolean;
   missingClassName: string;
 }) {
   const { messages } = useLocale();
@@ -880,13 +974,14 @@ function Amount({
           missingClassName,
         )}
       >
-        {item.missing ?? words.missing}
+        {wordsFor(item.missing, of) ?? words.missing}
       </span>
     );
   }
   const isCounting = isCountingAt(row, of);
   const judged = judgedOf(row, of);
   const note = noteOf(row, of, words, sided);
+  const reason = reasonOf(item, of);
   return (
     <span className="flex flex-col items-end">
       <span
@@ -904,10 +999,10 @@ function Amount({
           figures[of]
         )}
       </span>
-      {(isCounting || judged) && <span className={heard}>, </span>}
+      {(isCounting || judged || reason !== undefined) && <span className={heard}>, </span>}
       {isCounting && (
         <Said className="text-fg-muted">
-          <OpenDisc />
+          {isRing ? <OpenRing /> : <OpenDisc />}
           {note}
         </Said>
       )}
@@ -922,9 +1017,30 @@ function Amount({
           {note}
         </Said>
       )}
+      {reason !== undefined && <Unrated reason={reason} words={words} />}
     </span>
   );
 }
+
+/**
+ * Why a figure is not judged: a struck ring, which is neither a source's mark nor a verdict's, and
+ * the reason. That may be longer than a verdict, so it breaks as a word for a missing figure does,
+ * and a long word of it breaks too: the names of the rows and the other source keep their room.
+ */
+const Unrated = ({ reason, words }: { reason: string; words: Words }) => (
+  <span
+    data-slot="within-limits-unrated"
+    className="block w-fit max-w-(--reason) min-w-min text-xs leading-4 text-fg-muted"
+  >
+    {reason && <span className={heard}>{`${words.unrated}: `}</span>}
+    <MarkedWords
+      words={reason || words.unrated}
+      mark={<Icon icon={UnavailableIcon} size={12} className={forcedInk} />}
+      before={16}
+      classOf={(word) => (isLongWord(word) ? "wrap-anywhere hyphens-auto" : undefined)}
+    />
+  </span>
+);
 
 /** What stands under a figure: a small mark and a word. */
 const Said = ({ className, children }: { className: string; children: ReactNode }) => (

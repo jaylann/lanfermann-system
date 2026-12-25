@@ -1,7 +1,7 @@
 import { Image01Icon, Location01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card } from "@/components/card/card";
@@ -468,5 +468,26 @@ export const MarkedLabelInRow: Story = {
   play: async ({ canvas }) => {
     const row = canvas.getByTestId("row");
     await expect(row.scrollWidth).toBe(row.clientWidth);
+  },
+};
+
+/** As a test: in half of a small phone a rolling figure draws together, and stays in its stat. */
+export const RollingInHalfAPhone: Story = {
+  render: () => (
+    <Stat className="w-28">
+      <StatLabel>Umsatz</StatLabel>
+      <StatValue>
+        <RollingNumber value={12480} format={euro} />
+      </StatValue>
+    </Stat>
+  ),
+  play: async ({ canvasElement }) => {
+    const box = (slot: string) => canvasElement.querySelector(`[data-slot="${slot}"]`)!;
+    // The columns stand in the place of the plain text once the script runs.
+    await waitFor(() => expect(box("rolling-number")).toHaveAttribute("data-live"));
+    const [stat, figure] = [box("stat"), box("rolling-number")].map((part) =>
+      part.getBoundingClientRect(),
+    );
+    await expect(figure!.right).toBeLessThanOrEqual(stat!.right + 0.5);
   },
 };

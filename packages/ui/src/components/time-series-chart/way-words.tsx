@@ -3,7 +3,7 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
-import { RollingNumber } from "@/components/rolling-number/rolling-number";
+import { RollingFigure } from "@/components/rolling-number/rolling-number";
 import { type LaneTier, laneTier, linesOf, placeWords } from "@/internal/chart/way";
 import { cn } from "@/lib/cn";
 
@@ -52,14 +52,22 @@ const laneFrom: Record<LaneTier, { over: string; among: string }> = {
   76: { over: "@min-[76rem]/way:flex", among: "@min-[76rem]/way:hidden" },
 };
 
-/** Where the rise is named: over the plot from some width of the chart on, if anywhere. */
-export const riseTier = (texts: WayTexts, x: number, distance: boolean): LaneTier | undefined =>
+/**
+ * Where the rise is named: over the plot from some width of the chart on, if anywhere. `beside` is what
+ * a part beside the plot takes of that width, in px; with a `distance` it is the chart's own words.
+ */
+export const riseTier = (
+  texts: WayTexts,
+  x: number,
+  distance: boolean,
+  beside = 0,
+): LaneTier | undefined =>
   texts.rise &&
   laneTier({
     text: `${texts.rise.label} ${wideAs(texts.rise)}`,
     now: `${texts.today.label} ${wideAs(texts.today)}`,
     today: x,
-    beside: distance ? BESIDE : 0,
+    beside: distance ? BESIDE : beside,
   });
 
 /** In the room kept over the plot and over any marks on it, at the head of the chart's grid. */
@@ -149,24 +157,28 @@ export function WayKeys({ texts, tier }: { texts: WayTexts; tier: LaneTier | und
       data-slot="time-series-chart-way-keys"
       className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm leading-5 text-fg-body"
     >
-      {items.map(({ mark, label, figure, paint }) => (
-        <li
-          key={mark}
-          className={cn(
-            "inline-flex items-center gap-2",
-            mark === "rise" && tier && laneFrom[tier].among,
-          )}
-        >
-          <WaySwatch mark={mark} paint={paint} />
-          {label}
-          {/* What it makes today stands nowhere else; the figures of the others are the part's beside. */}
-          {mark === "rise" && (
-            <span className={cn("-ml-1 font-medium", paint?.text)}>
-              <Written figure={figure} />
-            </span>
-          )}
-        </li>
-      ))}
+      {items.map((item) => {
+        const { mark, label, figure, paint } = item;
+        return (
+          <li
+            key={mark}
+            className={cn(
+              "inline-flex items-center gap-2",
+              mark === "rise" && tier && laneFrom[tier].among,
+            )}
+          >
+            <WaySwatch mark={mark} paint={paint} />
+            {label}
+            {/* What it makes today stands nowhere else, nor what a step adds that is too small to be
+              seen; the figures of the others are the part's beside. */}
+            {(mark === "rise" || item === texts.next) && (
+              <span className={cn("-ml-1 font-medium", paint?.text)}>
+                <Written figure={figure} />
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -311,7 +323,8 @@ type WayAsideProps = {
   /** Marks stand between the plot and the marks of time: one row more. */
   under: boolean;
   locale: Intl.LocalesArgument;
-  format: Intl.NumberFormatOptions | undefined;
+  /** How its answer is written, a function given the value alone (`ChartFormat.value`). */
+  format: Intl.NumberFormatOptions | ((value: number) => string) | undefined;
   masked: boolean;
 };
 
@@ -376,7 +389,8 @@ export function WayAside({
             answer.good?.text ?? "text-fg",
           )}
         >
-          <RollingNumber value={answer.value} locale={locale} format={format} masked={masked} />
+          <RollingFigure value={answer.value} locale={locale} format={format} masked={masked} />
+          {answer.counted && <span className="text-base tracking-normal"> {answer.counted}</span>}
         </span>
       </p>
       <ul>

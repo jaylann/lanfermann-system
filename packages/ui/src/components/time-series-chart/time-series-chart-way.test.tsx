@@ -16,6 +16,7 @@ type Day = {
   tief?: number;
   hoch?: number;
   mit?: number;
+  rest?: number;
 };
 
 /** Four measured days, the last two on a level they will leave, and three ahead. */
@@ -123,9 +124,24 @@ describe("a TimeSeriesChart on the way to its target", () => {
     const markup = html({ lift: { label: "mit dem Schritt", value: 20 } });
     expect(said(markup)).toHaveProperty("next");
     expect(said(markup)).not.toHaveProperty("fork");
-    // With no measure nothing of it is drawn, so nothing of it is named.
-    const alone = html({ lift: { label: "mit dem Schritt", value: 20 }, distance: false });
-    expect(alone.slice(0, alone.indexOf("<table"))).not.toContain("mit dem Schritt");
+  });
+
+  it("names a step too small to be seen in the key all the same, with its amount", () => {
+    const keys = (props: Partial<TimeSeriesChartProps<Day>>) =>
+      /<ul data-slot="time-series-chart-way-keys".*?<\/ul>/
+        .exec(html({ distance: false, ...props }))![0]
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ");
+    expect(keys({ lift: { label: "mit dem Schritt", value: 3 } })).toContain(
+      "mit dem Schritt +3 €",
+    );
+    const close = days.map((day) => (day.weiter ? { ...day, mit: day.weiter + 3 } : day));
+    expect(keys({ data: close, lift: { label: "mit dem Schritt", key: "mit" } })).toContain(
+      "mit dem Schritt +3 €",
+    );
+    // The figure does not go once the line comes.
+    expect(keys({ lift: { label: "mit dem Schritt", value: 400 } })).toContain("+400 €");
+    expect(keys({ lift: null })).not.toContain("Schritt");
   });
 
   it("measures from today, and says so, while nobody can say where it goes", () => {
@@ -255,6 +271,190 @@ describe("a TimeSeriesChart on the way to its target", () => {
   });
 });
 
+/** Where the plot's line of a name begins: its height, 0 at the head and 1000 at the foot. */
+const startOf = (markup: string, name: string, shape = "line") =>
+  Number(
+    new RegExp(
+      `data-series=" way ${name}" data-shape="${shape}"[^>]* d="M[\\d.]+[, ]([\\d.]+)`,
+    ).exec(markup)?.[1],
+  );
+
+describe("a rise that is still in today's figure", () => {
+  const passing = { key: "ohne", label: "nach dem Beitrag" } as const;
+  /** The estimate is of the level without it: 780 today, and not the 1.100 that were measured. */
+  const level = days.map((day) =>
+    day.weiter
+      ? { ...day, weiter: { 19: 775, 20: 770, 21: 760 }[Number(day.tag.slice(-2))]! }
+      : day,
+  );
+  // Of an axis to 3.000 €.
+  const at = (value: number) => 1000 - (value / 3000) * 1000;
+
+  it("lets an estimate of the level set off from the level, not from today's figure", () => {
+    expect(startOf(html({ data: level, passing }), "ahead")).toBeCloseTo(at(780), 0);
+    // One that has the rise in it goes on from what was measured, as one without a rise does.
+    expect(startOf(html({ passing }), "ahead")).toBeCloseTo(at(1100), 0);
+    expect(startOf(html({ data: level }), "ahead")).toBeCloseTo(at(1100), 0);
+  });
+
+  it("closes over the days the rows say it still has, and says what is left on each", () => {
+    const rest = level.map((day) =>
+      day.weiter
+        ? { ...day, rest: { 19: 1000, 20: 820, 21: 760 }[Number(day.tag.slice(-2))]! }
+        : day,
+    );
+    const markup = html({ data: rest, passing: { ...passing, ahead: "rest" } });
+    expect(startOf(markup, "ahead")).toBeCloseTo(at(780), 0);
+    expect(startOf(markup, "left", "line-0")).toBeCloseTo(at(1100), 0);
+    const rise = table(markup).map((cells) => cells.at(-1));
+    expect(rise).toEqual([
+      "nach dem Beitrag",
+      "–",
+      "–",
+      "+240 €",
+      "+320 €",
+      "+225 €",
+      "+50 €",
+      "–",
+    ]);
+    // Without the field it ends today.
+    expect(html({ data: rest, passing })).not.toContain('" way left"');
+  });
+});
+
+describe("a place in a ranking", () => {
+  /** From place 9 to 7,5 today, and on to 5 or so. */
+  const places: Day[] = [
+    { tag: "2026-11-15", umsatz: 9 },
+    { tag: "2026-11-16", umsatz: 8.6, ohne: 8.6 },
+    { tag: "2026-11-17", umsatz: 8, ohne: 9 },
+    { tag: "2026-11-18", umsatz: 7.5, ohne: 9.5 },
+    { tag: "2026-11-19", umsatz: null, weiter: 7, tief: 6.4, hoch: 7.8 },
+    { tag: "2026-11-20", umsatz: null, weiter: 6, tief: 4.8, hoch: 7.4 },
+    { tag: "2026-11-21", umsatz: null, weiter: 5, tief: 3.4, hoch: 7.2 },
+  ];
+  const ranked = (props: Partial<TimeSeriesChartProps<Day>> = {}) =>
+    html({
+      data: places,
+      reversed: true,
+      format: { maximumFractionDigits: 1 },
+      target: { value: 3, label: "Ziel" },
+      ...props,
+    });
+  /** A rolling figure stands there twice, once to be heard. */
+  const words = (markup: string) =>
+    markup
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/ (\S+) \1 (?=Pl|pl)/g, " $1 ");
+
+  it("says where it goes and how many places are missing", () => {
+    const markup = ranked();
+    expect(said(markup)).toEqual({
+      target: "Ziel bis 21. November 3",
+      ahead: "etwa 5 wenn nichts dazukommt",
+      range: "3,4 bis 7,2 möglich",
+    });
+    expect(words(markup)).toMatch(/Heute 7,5/);
+    expect(words(markup)).toMatch(/Es fehlen voraussichtlich 2 Plätze/);
+    expect(words(markup)).not.toContain("zu viel");
+    expect(slots(markup)).toContain("time-series-chart-distance");
+  });
+
+  it("gives a step the sign its line goes in, whichever way it is said", () => {
+    const lift = { label: "mit dem Schritt", value: 1.5 };
+    const markup = ranked({ lift });
+    expect(said(markup).fork).toBe(
+      "+1,5 Plätze mit dem Schritt dann fehlen noch dann fehlen noch 0,5 Plätze",
+    );
+    const own = places.map((day) => (day.weiter ? { ...day, mit: day.weiter - 1.5 } : day));
+    expect(said(ranked({ data: own, lift: { label: "mit dem Schritt", key: "mit" } })).fork).toBe(
+      said(markup).fork,
+    );
+    expect(said(ranked({ lift: { ...lift, value: -1 } })).fork).toContain(
+      "−1 Platz mit dem Schritt",
+    );
+    // Nobody climbs past the first place.
+    expect(said(ranked({ lift: { ...lift, value: 9 } })).fork).toContain("+4 Plätze");
+  });
+
+  it("says one place in the singular", () => {
+    expect(words(ranked({ target: { value: 4, label: "Ziel" } }))).toContain(
+      "Es fehlt voraussichtlich 1 Platz",
+    );
+  });
+
+  it("calls a climb that will pass good news, with a plus", () => {
+    const markup = ranked({ passing: { key: "ohne", label: "nach der Erwähnung" } });
+    expect(said(markup).rise).toBe("nach der Erwähnung heute +2 Plätze");
+    expect(markup).toContain("text-success");
+    expect(markup).not.toContain("text-danger");
+    // Whoever writes that less is better means the same.
+    expect(ranked({ passing: { key: "ohne", label: "nach der Erwähnung" }, better: "less" })).toBe(
+      markup,
+    );
+  });
+
+  it("reaches its aim at that place or above, and stays there", () => {
+    const reached = ranked({ target: { value: 6, label: "Ziel" } });
+    expect(said(reached).reached).toBe("erreicht etwa am 20. November");
+    expect(words(reached)).toMatch(/Voraussichtlich über dem Ziel 1 Platz/);
+    // The poorer end of what is possible is under it.
+    expect(reached).not.toMatch(/way-answer"[^>]*text-success/);
+    expect(ranked({ target: { value: 7.4, label: "Ziel" } })).toMatch(
+      /way-answer"[^>]*text-success/,
+    );
+  });
+
+  it("measures from today without an estimate, and hides how many places it is", () => {
+    const today = ranked({ data: places.slice(0, 4) });
+    expect(words(today)).toMatch(/Heute fehlen 4,5 Plätze/);
+    const masked = ranked({ masked: true, lift: { label: "mit dem Schritt", value: 1 } });
+    expect(words(masked)).not.toMatch(/7,5|2 Plätze|1 Platz/);
+    expect(words(masked)).toContain("Plätze");
+    // Nor that it is a single one that is missing.
+    const one = words(ranked({ masked: true, target: { value: 4, label: "Ziel" } }));
+    expect(one).toContain("Es fehlen voraussichtlich");
+    expect(one).not.toMatch(/fehlt|Platz /);
+  });
+
+  it("speaks English", () => {
+    const english = draw(
+      <LocaleProvider locale="en">
+        {chart({ data: places, reversed: true, format: {}, target: { value: 4, label: "Goal" } })}
+      </LocaleProvider>,
+    );
+    expect(words(english)).toContain("Expected to be short by 1 place");
+  });
+});
+
+describe("the highest value there can be", () => {
+  const ratings: Day[] = [
+    { tag: "2026-11-15", umsatz: 4.1 },
+    { tag: "2026-11-16", umsatz: 4.4 },
+    { tag: "2026-11-17", umsatz: 4.6 },
+  ];
+  const ticks = (props: Partial<TimeSeriesChartProps<Day>>) => {
+    const markup = html({ data: ratings, format: {}, distance: false, ahead: undefined, ...props });
+    return markup.match(/>(\d,?\d*)<\/span>/g)?.map((tick) => tick.slice(1, -7)) ?? [];
+  };
+
+  it("is the last line of the axis, though the target needs room over it", () => {
+    const target = { value: 4.9, label: "Ziel" };
+    expect(ticks({ target, distance: true, zero: false })).toContain("5,5");
+    const limited = ticks({ target, distance: true, zero: false, max: 5 });
+    expect(limited).toContain("5");
+    expect(limited).not.toContain("5,5");
+  });
+
+  it("is no goal, and gives way to a value past it", () => {
+    expect(ticks({ target: undefined, zero: false, max: 50 })).toEqual(
+      ticks({ target: undefined, zero: false }),
+    );
+    expect(ticks({ target: undefined, max: 4 })).toEqual(ticks({ target: undefined }));
+  });
+});
+
 describe("the range of an estimate", () => {
   it("writes a unit once after both ends, and before each where it leads", () => {
     const usd = { style: "currency", currency: "USD", maximumFractionDigits: 0 } as const;
@@ -281,7 +481,7 @@ describe("a TimeSeriesChart without a way", () => {
       { key: "umsatz", label: "Umsatz" },
       { key: "ohne", label: "Ohne" },
     ] as const;
-    for (const other of [{ series: two }, { reversed: true }]) {
+    for (const other of [{ series: two }, { series: two, reversed: true }]) {
       // With the days ahead, which hold no value: they stay, as they always have.
       const without = html({ ...plain, ...other, data: days });
       const withProps = html({
@@ -325,5 +525,19 @@ describe("a TimeSeriesChart without a way", () => {
     expect(slots(beside)).toContain("time-series-chart-way-keys");
     // By when is still the chart's to say.
     expect(beside).toContain("21. November");
+  });
+
+  it("names a rise over the plot only where the plot itself has the room, not the whole part", () => {
+    const passing = { key: "ohne", label: "nach dem Fernsehbeitrag im Herbst" } as const;
+    const from = (markup: string) => /@min-\[(\d+)rem\]\/way:flex/.exec(markup)?.[1];
+    const alone = from(html({ distance: false, passing }));
+    const beside = from(
+      draw(
+        <Shortfall label="Bis zum Ziel" from={780} to={2000} steps={[]} orientation="vertical">
+          {chart({ passing })}
+        </Shortfall>,
+      ),
+    );
+    expect(Number(alone)).toBeLessThan(Number(beside));
   });
 });
