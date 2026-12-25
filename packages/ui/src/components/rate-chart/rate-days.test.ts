@@ -67,16 +67,23 @@ describe("the first days under a rate", () => {
 
 describe("the room between the first days", () => {
   const DAY = 86_400_000;
-  /** So many stretches of so many days each, the last of them (or the first) cut short. */
-  const lasting = (start: string, count: number, days: number, short?: "first" | "last") => {
+  /** Stretches of so many days each, one after the other. */
+  const spans = (start: string, lengths: readonly number[]) => {
     let from = Date.parse(`${start}T00:00Z`);
-    return Array.from({ length: count }, (_, index) => {
-      const cut = short === (index === 0 ? "first" : index === count - 1 ? "last" : undefined);
-      const [day, end] = [from, from + (short && cut ? Math.ceil(days / 6) : days) * DAY];
+    return lengths.map((days) => {
+      const [day, end] = [from, from + days * DAY];
       from = end;
       const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
       return { from: iso(day), to: iso(end - DAY), part: 9, whole: 200 };
     });
+  };
+  /** So many stretches of so many days each, the last of them (or the first) cut short. */
+  const lasting = (start: string, count: number, days: number, short?: "first" | "last") => {
+    const cut = short === "first" ? 0 : short === "last" ? count - 1 : -1;
+    const lengths = Array.from({ length: count }, (_, index) =>
+      index === cut ? Math.ceil(days / 6) : days,
+    );
+    return spans(start, lengths);
   };
   const datesOf = (data: Parameters<typeof courseOf>[0], locale = "de-DE", first: number[] = []) =>
     daysUnder(courseOf(data, { zone: "Europe/Berlin" }), first, locale);
@@ -119,6 +126,48 @@ describe("the room between the first days", () => {
           }
         }
     expect(wrong).toEqual([]);
+  });
+
+  it("is there between stretches of any length, with two days at the least and each new year", () => {
+    const wrong: string[] = [];
+    // Lengths of 1 to 80 days that follow no order, the same at every run.
+    let seed = 7;
+    const next = (most: number) => (seed = (seed * 48271) % 2147483647) % most;
+    for (let course = 0; course < 600; course++) {
+      const lengths = Array.from({ length: 2 + next(13) }, () => 1 + next(course % 2 ? 80 : 30));
+      const start = new Date(Date.UTC(2026, next(12), 1 + next(28))).toISOString().slice(0, 10);
+      const first = [...lengths.keys()].filter(() => next(4) === 0);
+      const data = spans(start, lengths);
+      const days = datesOf(data, "de-DE", first);
+      const turns = data.filter(
+        ({ from }, index) => index > 0 && from.slice(0, 4) !== data[index - 1]!.from.slice(0, 4),
+      );
+      const name = `${lengths.join(" ")} from ${start}, ${first.join(" ")} first`;
+      for (const width of [220, 260, 304, 352, 416, 480, 576, 640, 768, 1024, 1290]) {
+        const some = shown(days, width);
+        if (room(some, width) < 6) wrong.push(`${name} at ${width}: too near`);
+        if (some.length < 2) wrong.push(`${name} at ${width}: one`);
+        // A second one in the same plot can be too near to the first.
+        if (turns.length === 1 && !some.some(({ text }) => /27$/.test(text)))
+          wrong.push(`${name} at ${width}: no year`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("goes to what happened and to a new year before the days beside them", () => {
+    const texts = (data: ReturnType<typeof spans>, first: number[], width: number) =>
+      shown(datesOf(data, "de-DE", first), width).map(({ text }) => text);
+    const begun = spans("2026-01-19", [14, 14, 2]);
+    expect(texts(begun, [2], 220)).toEqual(["19. Jan.", "16. Feb."]);
+    const quarters = spans("2026-01-19", [90, 90, 90, 90, 90, 45]);
+    expect(texts(quarters, [5], 352)).toEqual([
+      "19. Jan.",
+      "19. Apr.",
+      "18. Juli",
+      "16. Okt.",
+      "14. Jan. 27",
+    ]);
   });
 
   it("changes nothing where the days had it", () => {

@@ -84,14 +84,16 @@ export type RateDay = {
 /**
  * From which width on each day is written, so that no two meet: a level waits until its days have room.
  * It does not wait for a single one, as beside a stretch that has only begun: that one waits alone, the
- * one of the finer level or the later. Undefined for a day that has room at no width.
+ * one of the finer level, else one that is not among `first`, else the later. Two show at every width,
+ * whatever their levels. Undefined for a day that has room at no width.
  */
 function roomFrom(
   days: readonly Pick<RateDay, "x" | "text">[],
   levels: readonly number[],
+  first: readonly number[],
 ): (DateWidth | undefined)[] {
   const from = days.map((): DateWidth | undefined => undefined);
-  const order = days.map((_, index) => index).sort((a, b) => levels[a]! - levels[b]! || a - b);
+  const order = [...new Set([...first, ...days.keys()])].sort((a, b) => levels[a]! - levels[b]!);
   const labels = {
     at: (index: number) => days[index]!.x,
     write: ({ time: index }: TimeTick) => days[index]!.text,
@@ -112,6 +114,7 @@ function roomFrom(
         return !clear;
       });
       if (left.length > 1 && level > 0 && width < WIDE) continue;
+      if (kept.length === 1) kept.push(...order.filter((one) => apart(one, kept[0]!)).slice(0, 1));
       for (const index of kept) from[index] ??= width;
       break;
     }
@@ -132,10 +135,10 @@ export function daysUnder(
     const day = unitStart(start, "day", zone);
     return start === day || (before !== undefined && before.start < day);
   });
-  const levels = dateLevels(stretches.length, [
-    ...first,
-    ...turns.flatMap((turn, index) => (turn ? [index] : [])),
-  ]);
+  const turned = turns.flatMap((turn, index) => (turn ? [index] : []));
+  // A new year before what happened, or the days on both sides of it would read as one year's.
+  const named = interval === "hour" ? [...first, ...turned] : [...turned, ...first];
+  const levels = dateLevels(stretches.length, named);
   const days = stretches.map(({ index, start, x }) => {
     const turn = turns[index]!;
     // One that begins within its month begins on a day.
@@ -155,7 +158,7 @@ export function daysUnder(
           : tickLabel({ time: start, level: 0, unit, turn }, locale, zone),
     };
   });
-  const widths = roomFrom(days, levels);
+  const widths = roomFrom(days, levels, named);
   return days.flatMap((day, index) => {
     const from = widths[index];
     return from === undefined ? [] : [{ ...day, from }];
