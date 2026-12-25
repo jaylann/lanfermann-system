@@ -15,6 +15,7 @@ import {
   type Fall,
   fallCorners,
   fallShape,
+  FOOT,
   insetOf,
   isLine,
   lightShape,
@@ -25,6 +26,7 @@ import {
   type Reach,
   seamShape,
   stripShape,
+  waitingDrop,
   waitingLine,
   wholeDashes,
 } from "./across-shape";
@@ -249,6 +251,33 @@ export function Waiting({ of, along = false, ...look }: Look & { of: Fall; along
         </>
       ) : (
         <path d={d} pathLength={long} transform={`translate(${at} 0)`} />
+      )}
+    </Dashes>
+  );
+}
+
+/** The same where it lands on a row of its own, however far that is (`Fall.hangs`). */
+export function WaitingDrop({ of, along = false, ...look }: Look & { of: Fall; along?: boolean }) {
+  const [, at] = of.at;
+  const { bends, falls, foot } = waitingDrop(of, at - 1, along);
+  const place = `translate(${at} 0)`;
+  return (
+    // As high as it is down to its foot, which lies under it.
+    <Dashes
+      className={cn("inset-x-0 top-0 w-full", dashed(look))}
+      style={{ height: `calc(100% - ${FOOT}px)` }}
+      strokeWidth={isLine(of.wide) ? 2 : 1}
+    >
+      {bends.map(({ d, long }) => (
+        <path key={d} d={d} pathLength={long} transform={place} />
+      ))}
+      {falls.map(({ x, y }) => (
+        <line key={x} x1={x} x2={x} y1="100%" y2={y} strokeDashoffset={DASH} transform={place} />
+      ))}
+      {foot && (
+        <svg y="100%" className="overflow-visible">
+          <path d={foot.d} pathLength={foot.long} transform={place} />
+        </svg>
       )}
     </Dashes>
   );

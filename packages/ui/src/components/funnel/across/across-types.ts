@@ -60,8 +60,9 @@ export type FunnelRiverAcrossProps = {
    */
   ends?: FunnelRiverEnds;
   /**
-   * How high the river is where the most of it runs, in px (200). The falls and the words under it
-   * come on top. Read only with `direction="across"`.
+   * How high the river is where the most of it runs, in px (200), or four fifths of that in a narrower
+   * place, where its words need more. The falls and the words under it come on top. Read only with
+   * `direction="across"`.
    */
   height?: number;
   /**
