@@ -60,11 +60,8 @@ export function TimelineRun({
   const words = useLocale().messages.timeline;
   const count = entriesIn(children);
   if (count < 2) return <>{children}</>;
-  // It never starts a line alone: it keeps to the last letter before it, also where a long word is
-  // cut.
   const chevron = (
-    <span className="whitespace-nowrap">
-      <LineGlue />
+    <LineGlue>
       <ChevronRightGlyph
         data-slot="timeline-run-chevron"
         className={cn(
@@ -72,7 +69,7 @@ export function TimelineRun({
           "ms-1 inline-block align-[-0.15em] [--lean:var(--motion-lean)_0] group-data-panel-open:rotate-90 group-data-panel-open:[--lean:0_var(--motion-lean)]",
         )}
       />
-    </span>
+    </LineGlue>
   );
   return (
     <li

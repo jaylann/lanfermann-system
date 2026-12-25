@@ -49,17 +49,13 @@ export function Link({
     >
       {children}
       {external && (
-        // The glue holds the arrow to the last letter and the nowrap holds it to the glue, so it
-        // never starts a line alone. That works only while this span is inline: before a box of
-        // its own the line may break. An underline ends with the words all the same, because none
-        // is drawn under an `<svg>`.
-        <span data-slot="link-external" className="whitespace-nowrap">
-          <LineGlue />
+        // An underline ends with the words, because none is drawn under an `<svg>`.
+        <LineGlue data-slot="link-external">
           <ExternalArrow />
           <span className="sr-only">
             , {externalLabel ?? <Localized ns="link" name="external" />}
           </span>
-        </span>
+        </LineGlue>
       )}
     </a>
   );
