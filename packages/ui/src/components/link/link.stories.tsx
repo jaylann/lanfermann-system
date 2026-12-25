@@ -176,6 +176,13 @@ const SENTENCES = [
     </Link>
     .
   </>,
+  // Ends in a hyphen, after which a line may break.
+  <>
+    Der Befehl nimmt die Angabe{" "}
+    <Link external href="https://example.com/befehl">
+      Vorsilbe <Code>angebot-</Code>
+    </Link>
+  </>,
 ];
 
 /** A word longer than its line, which is cut where the line ends. */
@@ -254,7 +261,7 @@ export const ExternalAtAnyWidth: Story = {
         if (box.scrollWidth > box.clientWidth) scrolls.push(`text ${index} at ${width}px`);
       });
     }
-    await expect(links).toHaveLength(8);
+    await expect(links).toHaveLength(9);
     await expect(alone).toEqual([]);
     await expect(scrolls).toEqual([]);
   },

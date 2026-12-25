@@ -12,6 +12,10 @@ export type LinkProps = ComponentProps<"a"> &
      * The link leaves the site (another site, a provider's dashboard, a repository): it opens in
      * a new tab without handing on where it came from, an arrow that points out stands after its
      * last word, and assistive tech hears that a new tab opens. `target` and `rel` still win.
+     *
+     * End the link's words without a space, or the arrow can start a line alone. Chromium does
+     * not hyphenate the last word by itself (`hyphens: auto`, so `variant="title"` too), because
+     * the arrow is held to it: write the places a long one may break as soft hyphens (`\u00ad`).
      */
     external?: boolean;
     /** What assistive tech hears after the link's words when it is `external`. */
