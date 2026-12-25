@@ -84,7 +84,9 @@ export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   active?: string | null;
   /**
-   * Told which event is read, by the pointer, a finger or the keys, and null when none is any longer.
+   * Told which event is read and by what (`by`: the mouse, a finger or the keys), and null when none is
+   * any longer, whatever it was read by. It is told again where the same event is read in another way:
+   * a finger that presses what the mouse was on, or the mouse gone from what the keys had led to.
    * Two figures may share one state through this and `active`: then only one of them is read at a time.
    */
   onActiveChange?: (active: ImpactActive | null) => void;

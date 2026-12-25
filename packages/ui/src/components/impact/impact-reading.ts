@@ -19,7 +19,7 @@ import { calledOf, type ImpactActive, type PlacedEvent } from "./impact";
 import type { View } from "./impact-parts";
 
 /** What is read: an event that moved the figure, or those that share a mark, by their `id`. */
-export type Reading = { key: string; ids: readonly string[]; by: "mouse" | "touch" | "keys" };
+export type Reading = { key: string; ids: readonly string[]; by: ImpactActive["by"] };
 
 /** What the pointer or a finger is on, and what the keys led to. */
 type Pointing = { pointed: Reading | null; led: Reading | null };
@@ -91,7 +91,7 @@ export function useReading(
   const activeOf = (one: Reading): ImpactActive => {
     const [first, ...more] = eventsOf(view, one);
     const events = [first!, ...more].map(({ own }) => own);
-    return { key: calledOf(first!), event: first!.own, events };
+    return { key: calledOf(first!), event: first!.own, events, by: one.by };
   };
   const tellLost = useEffectEvent(() => onActiveChange?.(read && activeOf(read)));
   useEffect(() => {
@@ -115,7 +115,10 @@ export function useReading(
   useLayoutEffect(() => {
     latest.current = { pointed, led };
   });
-  /** Reads what the pointer or a finger is on, or what the keys led to, and tells of another one. */
+  /**
+   * Reads what the pointer or a finger is on, or what the keys led to, and tells of another one, and
+   * of the same one read in another way.
+   */
   const turn = (to: Partial<Pointing>) => {
     const was = latest.current;
     const now = { ...was, ...to };
@@ -123,7 +126,8 @@ export function useReading(
     setPointed(now.pointed);
     setLed(now.led);
     const next = now.pointed ?? now.led;
-    if (next?.key === (was.pointed ?? was.led)?.key) return;
+    const last = was.pointed ?? was.led;
+    if (next?.key === last?.key && next?.by === last?.by) return;
     setShared(false);
     onActiveChange?.(next && activeOf(next));
   };

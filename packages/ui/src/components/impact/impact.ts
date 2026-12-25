@@ -94,6 +94,12 @@ export type ImpactActive = {
    * that happened on it.
    */
   events: readonly ImpactEvent[];
+  /**
+   * What reads it: the mouse, a finger or a pen (`touch`), or the keys. For a page that lights more than
+   * the figure while the mouse passes over it, and leaves the rest alone for a finger, whose reading
+   * stays until it presses somewhere else.
+   */
+  by: "mouse" | "touch" | "keys";
 };
 
 /** An event in its place among the days. */

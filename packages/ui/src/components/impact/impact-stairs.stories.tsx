@@ -575,6 +575,97 @@ export const TouchRows: Story = {
   },
 };
 
+/**
+ * As a test: what is told says by what the event is read, in the stair, the fan and their lists. It is
+ * told again where the same event is read in another way, and never twice for the same one.
+ */
+export const ToldByWhat: Story = {
+  args: { onActiveChange: fn() },
+  render: (args) => (
+    <div className="flex flex-col gap-10">
+      <div style={{ width: 1120 }} data-testid="stairs">
+        <ImpactStairs {...args} />
+      </div>
+      <div style={{ width: 1120 }} data-testid="fan">
+        <ImpactFan {...args} summary={null} />
+      </div>
+      <div style={{ width: 340 }} data-testid="narrow stairs">
+        <ImpactStairs {...args} />
+      </div>
+      <div style={{ width: 340 }} data-testid="narrow fan">
+        <ImpactFan {...args} summary={null} />
+      </div>
+    </div>
+  ),
+  play: async ({ args, canvas, step }) => {
+    const { calls } = (args.onActiveChange as unknown as ReturnType<typeof fn>).mock;
+    const told = () =>
+      calls.map(([active]) => {
+        const own = active as ImpactActive | null;
+        return own && `${own.key} ${own.by}`;
+      });
+    const shop = keyOf(years.year, "Online-Shop mit Versand am selben Tag eröffnet");
+    const next = async (wanted: (string | null)[], act: () => unknown) => {
+      const before = calls.length;
+      await act();
+      await new Promise(requestAnimationFrame);
+      await expect(told().slice(before)).toEqual(wanted);
+    };
+
+    for (const name of ["stairs", "fan"]) {
+      const plot = plotOf(canvas.getByTestId(name));
+      const mark = [...plot.querySelectorAll(`[data-event="${shop}"] [data-mark]`)].find((own) =>
+        own.checkVisibility(),
+      )!;
+      const mouse = () => send(mark, "pointermove", { ...at(mark), pointerType: "mouse" });
+      const leave = () =>
+        send(plot, "pointerout", { pointerType: "mouse", relatedTarget: document.body });
+      const press = () => send(mark, "pointerdown", { ...at(mark), pointerType: "touch" });
+      const elsewhere = () => send(document.body, "pointerdown", { pointerType: "touch" });
+
+      await step(`${name}: the mouse, and null as it leaves`, async () => {
+        await next([`${shop} mouse`], mouse);
+        await next([], mouse);
+        await next([null], leave);
+      });
+      await step(`${name}: a finger on what the mouse reads, and the mouse again`, async () => {
+        await next([`${shop} mouse`], mouse);
+        await next([`${shop} touch`], press);
+        await next([], press);
+        await next([`${shop} mouse`], mouse);
+        await next([null], leave);
+        await next([`${shop} touch`], press);
+        await next([null], elsewhere);
+      });
+      await step(`${name}: the mouse on what the keys led to, and gone again`, async () => {
+        plot.focus();
+        await next([`${shop} keys`], () => userEvent.keyboard("{Home}"));
+        await next([], () => userEvent.keyboard("{Home}"));
+        await next([`${shop} mouse`], mouse);
+        await next([`${shop} keys`], leave);
+        await next([null], () => plot.blur());
+      });
+    }
+
+    for (const name of ["narrow stairs", "narrow fan"]) {
+      const row = [
+        ...canvas.getByTestId(name).querySelectorAll<HTMLElement>('[data-slot="impact-list-row"]'),
+      ].find((own) => own.checkVisibility() && own.textContent.includes("Online-Shop"))!;
+      const pointer = (type: string, pointerType: string) =>
+        send(row, type, { ...at(row), pointerType, relatedTarget: document.body });
+      await step(`${name}: a row of its list, by the mouse and by a finger`, async () => {
+        await next([`${shop} mouse`], () => pointer("pointerover", "mouse"));
+        await next([null], () => pointer("pointerout", "mouse"));
+        await next([`${shop} touch`], () => {
+          pointer("pointerdown", "touch");
+          row.click();
+        });
+        await next([null], () => send(document.body, "pointerdown", { pointerType: "touch" }));
+      });
+    }
+  },
+};
+
 /** A stair and a fan share what is read: one of them is read at a time, and the other has it lit. */
 export const Linked: Story = {
   parameters: { visual: { viewport: { width: 1240, height: 1200 } } },
