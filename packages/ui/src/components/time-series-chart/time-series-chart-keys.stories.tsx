@@ -27,6 +27,7 @@ type Day = {
   suche: number | null;
   karte: number | null;
   vorher: number | null;
+  zu?: boolean;
 };
 
 /** 28 October 2026 to 23 December: the search is known up to 18 November, the map a day less. */
@@ -142,7 +143,39 @@ export const NothingMeasured: Story = {
   play: firstArrows("23. Dez."),
 };
 
-/** As a test: in a group it is the last day any of its charts has measured. */
+/** As a test: days known to be closed, today's and some ahead, do not hold it. */
+export const ClosedDays: Story = {
+  name: "Closed days",
+  render: () => (
+    <Requests
+      label="Anfragen an Öffnungstagen"
+      data={days.map((day, index) => ({
+        ...day,
+        suche: index === TODAY ? null : day.suche,
+        zu: index === TODAY || index === TODAY + 5 || index === TODAY + 6,
+      }))}
+      series={[{ ...search, quiet: "zu" }]}
+      target={{ value: 60, label: "Ziel" }}
+    />
+  ),
+  play: firstArrows("17. Nov."),
+};
+
+/** As a test: with its own line switched off in the legend, it is the last day of what is left. */
+export const SwitchedOff: Story = {
+  name: "Switched off",
+  render: () => <Requests label="Anfragen im Vergleich" series={[search, before]} />,
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole("button", { name: /über die Suche/ }));
+    await firstArrows("23. Dez.")(context);
+  },
+};
+
+/**
+ * As a test: in a group it is the last day any of its charts has a figure of its own, also beside one
+ * that has only a year to compare with.
+ */
 export const InAGroup: Story = {
   name: "In a group",
   render: () => (
@@ -150,6 +183,7 @@ export const InAGroup: Story = {
       <TimeSeriesChartGroup label="Anfragen">
         <TimeSeriesChart label="Suche" data={days} x="tag" series={[search]} />
         <TimeSeriesChart label="Karte" data={days} x="tag" series={[maps, before]} />
+        <TimeSeriesChart label="Jahr davor" data={days} x="tag" series={[before]} />
       </TimeSeriesChartGroup>
     </Card>
   ),

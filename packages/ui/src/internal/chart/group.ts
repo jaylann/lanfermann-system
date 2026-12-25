@@ -128,8 +128,8 @@ export type GroupReading = {
   read: (index: number) => ReadoutRow[];
   /** Whether it has every value of its own at a moment; a period to compare with does not count. */
   has: (index: number) => boolean;
-  /** Whether any of its own series is measured there: where the first arrow key may stand. */
-  measured: (index: number) => boolean;
+  /** Whether it has a figure there, its own or one to compare with: where the first arrow key may stand. */
+  holds: (index: number, of: "own" | "comparison") => boolean;
   /**
    * From when on its values are still being counted; not told where its points stand further apart
    * than the group's, since a month being counted says nothing of a finished day in it.

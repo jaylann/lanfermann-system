@@ -385,6 +385,13 @@ export const Keyboard: Story = {
       },
     );
 
+    await step("The next one walks into the days ahead, and says the estimate there", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(readout()).toHaveTextContent("19. Nov. 2026"));
+      await expect(readout()).toHaveTextContent("wenn nichts dazukommt");
+      await expect(said).toHaveTextContent(/19\. Nov\..*wenn nichts dazukommt/);
+    });
+
     await step("End stands on the last estimate, with its range and the step", async () => {
       await userEvent.keyboard("{End}");
       await waitFor(() => expect(readout()).toHaveTextContent("31. März 2027"));

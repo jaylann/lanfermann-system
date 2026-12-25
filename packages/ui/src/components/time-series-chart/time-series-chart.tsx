@@ -132,7 +132,7 @@ import { PointerDot } from "./pointer-dot";
 import {
   firstStop,
   heldSeries,
-  isMeasured,
+  holdsFigure,
   numberIn,
   ownSeries,
   pointOf,
@@ -676,10 +676,10 @@ function bridges(
  * legend: say in the heading what it is.
  *
  * Keyboard: the plot is one stop; the arrows walk the points, Home and End jump to the picture's
- * ends, Escape leaves, and each point is said aloud. The first arrow stands on the last point that
- * holds something measured (of any series), also where a target, an estimate or a period to compare
- * with goes on past it: the days ahead are read from there. A visually hidden table carries every
- * value as well.
+ * ends, Escape leaves, and each point is said aloud. The first arrow stands on the last point with a
+ * figure of the chart's own series that are shown, also where a target, an estimate, days known to have
+ * none (`quiet`) or a period to compare with go on past it: the days ahead are read from there. A
+ * visually hidden table carries every value as well.
  *
  * `markers` say what happened when (a release, a campaign), so a jump in the line can be read
  * against it. Word their labels for the reader, short; mark what explains the figures, not
@@ -1450,7 +1450,8 @@ export function TimeSeriesChart<Row>({
     const last = rows.length - 1;
     // The point that still exists: rows may have gone since it was shown.
     const from = activeIndex;
-    const first = () => firstStop(rows.length, (index) => isMeasured(rows[index]!.row, shown));
+    const first = () =>
+      firstStop(rows.length, (index, of) => holdsFigure(rows[index]!.row, shown, of));
     const walked = strip && walkDays(strip, event.key, from);
     const to =
       event.key === "ArrowRight"
@@ -1551,7 +1552,7 @@ export function TimeSeriesChart<Row>({
       has: (index) =>
         !(times[index]! >= counting) &&
         main.every((entry) => numberIn(rows[index]?.row, entry.key) !== null),
-      measured: (index) => isMeasured(rows[index]?.row, series),
+      holds: (index, of) => holdsFigure(rows[index]?.row, series, of),
       counting: Number.isFinite(counting) && !furtherApart(own.times, times) ? counting : undefined,
       empty: !hasValues,
       masked,
