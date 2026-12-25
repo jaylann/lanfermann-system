@@ -171,13 +171,14 @@ export const MaskedScale: Story = {
 export const MaskedScaleRare: Story = {
   name: "Masked scale, rare",
   args: { ...manyArgs, masked: true, maskScale: true },
+  parameters: { visual: { viewport: { width: 900, height: 1560 } } },
 };
 
 /** The same on a phone, with some of each kind unfolded. */
 export const MaskedScalePhone: Story = {
   name: "Masked scale, phone",
   args: { data: kinds, masked: true, maskScale: true, defaultOpen: true },
-  parameters: { visual: { viewport: { width: 390, height: 1120 } } },
+  parameters: { visual: { viewport: { width: 390, height: 1220 } } },
 };
 
 /** On a phone the names are small, and the list under the plot has all of it. */
@@ -207,5 +208,5 @@ export const Narrow: Story = {
       ))}
     </div>
   ),
-  parameters: { visual: { viewport: { width: 700, height: 1040 } } },
+  parameters: { visual: { viewport: { width: 700, height: 1080 } } },
 };
