@@ -474,6 +474,105 @@ export const PaneOpens: Story = {
   },
 };
 
+/**
+ * Two who left at one line and are called the same, each with a link of its own: from form to form they
+ * stand in another order.
+ */
+const linked = lost.data.map((step) =>
+  step.key === "owner"
+    ? {
+        ...step,
+        left: [
+          { key: "phone", name: "nicht erreicht", value: 1_830, href: "#per-telefon" },
+          { key: "post", name: "nicht erreicht", value: 200, href: "#per-post" },
+        ],
+      }
+    : step,
+);
+
+/** A page where a way opens a pane beside the river, which then has less room. */
+function PageWithPane(args: FunnelRiverProps) {
+  const [step, setStep] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-6">
+      <div className="flex" style={{ width: 1100 }}>
+        <FunnelRiver
+          {...args}
+          aria-label="Fundsachen seit Juli"
+          selected={step}
+          onSelectedChange={setStep}
+          className="flex-1"
+        />
+        {step !== null && <div style={{ width: 400 }} />}
+      </div>
+      <Button onClick={() => setStep(step === null ? "owner" : null)}>Details</Button>
+    </div>
+  );
+}
+
+/**
+ * The keyboard's place stays on its key as the river changes its form, and the page where it is; who
+ * has gone on to something else is left alone.
+ */
+export const FocusStays: Story = {
+  args: { data: linked, ends: undefined },
+  render: (args) => <PageWithPane {...args} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const river = canvas.getByRole("group", { name: "Fundsachen seit Juli" });
+    const figure = (form: "wide" | "close" | "down") =>
+      within(river.querySelector<HTMLElement>(`[data-slot=funnel-river-${form}]`)!);
+    const wayIn = (form: "wide" | "close" | "down", at: number) =>
+      figure(form).getAllByRole("button", { hidden: true })[at];
+    await expect(wayIn("wide", 0)).toBeVisible();
+    const { scrollY } = window;
+
+    // The press itself takes the room, and gives it back.
+    wayIn("wide", 1)!.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(wayIn("close", 1)).toHaveFocus());
+    await expect(wayIn("close", 1)).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(wayIn("wide", 1)).toHaveFocus());
+    await expect(wayIn("wide", 1)).toHaveAttribute("aria-pressed", "false");
+
+    const post = (form: "wide" | "close" | "down") =>
+      river.querySelector(`[data-slot=funnel-river-${form}] a[href="#per-post"]`);
+    // Tab goes on from there. A link keeps the focus as well, down to the river that runs down.
+    await userEvent.tab();
+    await expect(post("wide")).toHaveFocus();
+    for (const [width, form] of [
+      ["700px", "close"],
+      ["360px", "down"],
+      ["", "wide"],
+    ] as const) {
+      river.style.flex = width && `0 0 ${width}`;
+      await waitFor(() => expect(post(form)).toHaveFocus());
+    }
+    // So it does where the browser takes the focus from the hidden key before the river hears of it.
+    wayIn("wide", 2)!.focus();
+    river.style.flex = "0 0 700px";
+    wayIn("wide", 2)!.blur();
+    await waitFor(() => expect(wayIn("close", 2)).toHaveFocus());
+    river.style.flex = "";
+    await waitFor(() => expect(wayIn("wide", 2)).toHaveFocus());
+    await expect(window.scrollY).toBe(scrollY);
+
+    // Elsewhere on the page, and nowhere.
+    const elsewhere = canvas.getByRole("button", { name: "Details" });
+    const settled = () => new Promise((done) => setTimeout(done, 100));
+    await userEvent.click(elsewhere);
+    await waitFor(() => expect(wayIn("close", 0)).toBeVisible());
+    await settled();
+    await expect(elsewhere).toHaveFocus();
+    wayIn("close", 0)!.focus();
+    wayIn("close", 0)!.blur();
+    elsewhere.click();
+    await waitFor(() => expect(wayIn("wide", 0)).toBeVisible());
+    await settled();
+    await expect(canvasElement.ownerDocument.body).toHaveFocus();
+  },
+};
+
 /** The words of a river that leave it or lie on each other. */
 function crowded(river: HTMLElement): string[] {
   const room = river.getBoundingClientRect();
