@@ -66,10 +66,18 @@ const layer = "absolute inset-0";
  * each lower copy is the strip the copy above it leaves uncovered: the tint, then the edge, as on
  * a raised button. An edge that faces down is shaded (a button's foot), one that faces up is lit
  * (its top). The tinted copy keeps the face's colour under its tint, so it stays opaque.
+ *
+ * In one `direction` the plate has a notch, which reaches into the strip the plate is drawn on, so
+ * the other part's colour (`under`) stands below it there. A tongue lies on the other part itself.
  */
-const plates: Record<SeamRaised, { depth: string; layers: string[] }> = {
+const plates: Record<
+  SeamRaised,
+  { depth: string; notch: SeamDirection; under: string; layers: string[] }
+> = {
   above: {
     depth: "depth-seam",
+    notch: "up",
+    under: "bg-(--seam-below)",
     layers: [
       "translate-y-px bg-(--depth-seam-edge) forced-colors:bg-[color:CanvasText]",
       "bg-(--seam-above) bg-[linear-gradient(var(--depth-seam-lo),var(--depth-seam-lo))]",
@@ -78,21 +86,14 @@ const plates: Record<SeamRaised, { depth: string; layers: string[] }> = {
   },
   below: {
     depth: "depth-seam-lit",
+    notch: "down",
+    under: "bg-(--seam-above)",
     layers: [
-      "-translate-y-px bg-(--depth-seam-lit-edge) forced-colors:bg-[color:CanvasText]",
-      "bg-(--seam-below) bg-[linear-gradient(var(--depth-seam-lit-hi),var(--depth-seam-lit-hi))]",
+      "-translate-y-px bg-(--depth-seam-edge) forced-colors:bg-[color:CanvasText]",
+      "bg-(--seam-below) bg-[linear-gradient(var(--depth-seam-hi),var(--depth-seam-hi))]",
       "translate-y-px bg-(--seam-below) forced-colors:bg-[color:Canvas]",
     ],
   },
-};
-
-/*
- * A plate's notch reaches into the strip the plate is drawn on, so the other part's colour stands
- * under it there. A tongue lies on the other part itself.
- */
-const notch: Record<SeamRaised, { direction: SeamDirection; fill: string }> = {
-  above: { direction: "up", fill: "bg-(--seam-below)" },
-  below: { direction: "down", fill: "bg-(--seam-above)" },
 };
 
 /**
@@ -143,8 +144,8 @@ export function Seam({ raised, direction, above, below, className, style, ...pro
         style={{ top: seamLift[top][way], height: seamHeight[top] }}
       >
         {/* Outside the shadow's filter, which would otherwise take the whole strip for the plate. */}
-        {way === notch[top].direction && (
-          <div className={cn(layer, notch[top].fill, "forced-colors:bg-[color:Canvas]")} />
+        {way === plate.notch && (
+          <div className={cn(layer, plate.under, "forced-colors:bg-[color:Canvas]")} />
         )}
         <div data-slot="seam-plate" className={cn(layer, plate.depth)}>
           {plate.layers.map((look) => (

@@ -7,7 +7,8 @@ import { Heading } from "@/components/heading/heading";
 import { Section } from "@/components/section/section";
 import { Text } from "@/components/text/text";
 
-import { Seam, type SeamProps } from "./seam";
+import { Seam } from "./seam";
+import type { SeamDirection, SeamRaised } from "./seam-outline";
 
 const meta = {
   title: "Components/Seam",
@@ -125,10 +126,8 @@ export const RaisedBelow: Story = {
   ),
 };
 
-type Way = NonNullable<SeamProps["direction"]>;
-
 /** Which way the seam over a section and the one under it go: every pair of the two. */
-const pairs: { over: Way; under: Way; title: string; lead: string }[] = [
+const pairs: { over: SeamDirection; under: SeamDirection; title: string; lead: string }[] = [
   {
     over: "up",
     under: "down",
@@ -157,30 +156,19 @@ const pairs: { over: Way; under: Way; title: string; lead: string }[] = [
 
 /**
  * Sections on the well between empty strips of the ground, a seam over and under each: `over`
- * says whether the neighbours lie on the sections or the sections on their neighbours.
+ * and `under` say which part those two seams raise.
  */
-function Between({ over }: { over: "neighbours" | "sections" }) {
-  const lies = over === "neighbours";
+function Between({ over, under }: { over: SeamRaised; under: SeamRaised }) {
   return (
     <>
       <div className="h-16 bg-ground" />
       {pairs.map((pair, index) => (
         <Fragment key={pair.title}>
-          <Seam
-            raised={lies ? "above" : "below"}
-            direction={pair.over}
-            above="ground"
-            below="well"
-          />
+          <Seam raised={over} direction={pair.over} above="ground" below="well" />
           <Section space="md" aria-labelledby={`abschnitt-${index}`} className="bg-well">
             <Opening id={`abschnitt-${index}`} title={pair.title} lead={pair.lead} />
           </Section>
-          <Seam
-            raised={lies ? "below" : "above"}
-            direction={pair.under}
-            above="well"
-            below="ground"
-          />
+          <Seam raised={under} direction={pair.under} above="well" below="ground" />
           <div className="h-24 bg-ground" />
         </Fragment>
       ))}
@@ -191,20 +179,20 @@ function Between({ over }: { over: "neighbours" | "sections" }) {
 /** Sections between two seams that both lie over them look pressed in, whichever way they go. */
 export const PressedIn: Story = {
   parameters: { visual: { viewport: { width: 1290, height: 1300 } } },
-  render: () => <Between over="neighbours" />,
+  render: () => <Between over="above" under="below" />,
 };
 
 /** The opposite: sections that lie over both their neighbours. */
 export const LiesOver: Story = {
   parameters: { visual: { viewport: { width: 1290, height: 1300 } } },
-  render: () => <Between over="sections" />,
+  render: () => <Between over="below" under="above" />,
 };
 
 /** A seam is decoration: it covers no words, takes no press and makes no page scroll sideways. */
 export const OutOfTheWay: Story = {
   render: () => (
     <>
-      <Between over="neighbours" />
+      <Between over="above" under="below" />
       <Seam raised="below" direction="down" above="ground" below="surface" />
       <Section space="md" aria-labelledby="ende" className="bg-surface">
         <Opening id="ende" title="Schreib mir." lead="Ich antworte am selben Tag." />

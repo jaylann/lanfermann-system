@@ -6,8 +6,8 @@ import { type SeamDirection, seamOutline, type SeamRaised } from "./seam-outline
 
 const render = (props: Parameters<typeof Seam>[0]) => renderToStaticMarkup(<Seam {...props} />);
 
-/** The y of every point of an outline, in px at scale 1 in a strip that is `height` high. */
-function heights(raised: SeamRaised, direction: SeamDirection, height = 100): number[] {
+/** The y of every point of an outline, in px at scale 1 in a strip 100px high. */
+function heights(raised: SeamRaised, direction: SeamDirection): number[] {
   return seamOutline[raised][direction]
     .slice("polygon(".length, -1)
     .split(/, (?=0 |100% |calc\()/)
@@ -16,7 +16,7 @@ function heights(raised: SeamRaised, direction: SeamDirection, height = 100): nu
       const sum = y.replace(/^calc\(|\)$/g, "").replace(/ \* var\(--seam-scale\)?/, "");
       return sum
         .split(" + ")
-        .map((part) => (part === "100%" ? height : Number.parseFloat(part)))
+        .map((part) => (part === "100%" ? 100 : Number.parseFloat(part)))
         .reduce((a, b) => a + b, 0);
     });
 }
@@ -40,10 +40,10 @@ describe("the part that lies on top", () => {
   });
 
   it("has a lit edge when it faces up and a shaded one when it faces down", () => {
-    expect(render({ raised: "below" })).toContain("--depth-seam-lit-hi");
+    expect(render({ raised: "below" })).toContain("--depth-seam-hi");
     expect(render({ raised: "below" })).not.toContain("--depth-seam-lo");
     expect(render({ raised: "above" })).toContain("--depth-seam-lo");
-    expect(render({ raised: "above" })).not.toContain("--depth-seam-lit");
+    expect(render({ raised: "above" })).not.toContain("--depth-seam-hi");
   });
 
   it("shows the other part's colour in its notch, and nothing under its tongue", () => {

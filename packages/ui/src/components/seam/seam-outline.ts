@@ -128,13 +128,18 @@ export const seamOutline: Record<SeamRaised, Record<SeamDirection, string>> = {
   below: { down: outline("below", shapes.down), up: outline("below", shapes.up) },
 };
 
+const lift = (head: number): Record<SeamDirection, string> => ({
+  down: `${-head}px`,
+  up: `calc(${-head}px - ${DEPTH}px * var(--seam-scale))`,
+});
+
 /**
  * Where the strip that holds the outline starts, measured from the seam (the top of the part
  * below): so high that the straight parts of the edge land on the seam itself.
  */
 export const seamLift: Record<SeamRaised, Record<SeamDirection, string>> = {
-  above: { down: `${-BAND}px`, up: `calc(${-BAND}px - ${DEPTH}px * var(--seam-scale))` },
-  below: { down: `${-ROOM}px`, up: `calc(${-ROOM}px - ${DEPTH}px * var(--seam-scale))` },
+  above: lift(HEAD.above),
+  below: lift(HEAD.below),
 };
 
 /**
