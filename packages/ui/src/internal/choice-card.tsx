@@ -37,10 +37,9 @@ export const choiceCard = [
   "not-has-[[data-slot=choice-control][data-disabled]]:active:shadow-bevel-pressed",
   // The light: a layer under the words, where the pointer is (`--lf-light-x`, `--lf-light-y`), that
   // fades in under the pointer and out when it leaves. Not on a touch screen, which has no
-  // pointer to follow, and not on a card that cannot be chosen.
+  // pointer to follow, and not on a card that cannot be chosen. Its place is no registered property
+  // (opening-card.css says why).
   "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:opacity-0",
-  // The place is the card's alone (it does not inherit), so a move styles nothing but the light.
-  "before:[--lf-light-x:inherit] before:[--lf-light-y:inherit]",
   "before:bg-[radial-gradient(240px_circle_at_var(--lf-light-x,50%)_var(--lf-light-y,50%),var(--depth-bevel-light),transparent_70%)]",
   "before:transition-opacity before:spring-settle not-has-[[data-slot=choice-control][data-disabled]]:hover:before:opacity-100",
   "has-[[data-slot=choice-control]:focus-visible]:outline-2 has-[[data-slot=choice-control]:focus-visible]:outline-offset-2 has-[[data-slot=choice-control]:focus-visible]:outline-accent",
