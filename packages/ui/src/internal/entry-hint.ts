@@ -57,7 +57,7 @@ export const entryHint = () => `(function(parts,borrowed){
       if(part||said[name]||has(name))served=served.concat((borrowed[name]||"").split(" "));
       if(!part)return;
       said[name]=1;
-      console.error('@lanfermann/ui: "'+part+'" is on this page without its styles. Add this line after base.css in the stylesheet of the app: @import "@lanfermann/ui/'+name+'.css";');
+      console.error('@lanfermann/ui: data-slot="'+part+'" is on this page without its styles. Below "@lanfermann/ui/base.css" in your stylesheet, add: @import "@lanfermann/ui/'+name+'.css";');
     });
   }
   function later(){timer=timer||setTimeout(look,1000)}

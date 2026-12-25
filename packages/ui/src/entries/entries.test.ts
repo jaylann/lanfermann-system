@@ -124,6 +124,11 @@ describe("the README's list of the families", () => {
       .map(([part]) => part);
     expect(missing).toEqual([]);
     expect(all.length, "a part in two rows").toBe(new Set(all).size);
+    // As the README says of the names in its list.
+    const beside = [...exported.keys()].filter(
+      (part) => all.some((root) => part.startsWith(root)) && base.includes(exported.get(part)!),
+    );
+    expect(beside, "parts of the base that begin with a name in the list").toEqual([]);
   });
 });
 

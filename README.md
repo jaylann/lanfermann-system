@@ -218,26 +218,30 @@ adds the families it uses:
 ```
 
 It is one or the other, `styles.css` or `base.css` with its families. The order of the families does
-not matter. `base.css` has the tokens and utilities that app code styles with, and every part that is
-not in this list, which names a part by its root, as [below](#what-is-in-it):
+not matter. `base.css` is more than tokens. Beside the utilities that app code styles with, it has
+every part that the four lists here do not name: `Button`, `Dialog`, `Table`, `SiteHeader` and most
+others. A name in a list also stands for the parts that begin with it, `Funnel` for `FunnelRiver`.
 
-- **`app.css`**, the frame of an app, what is docked in it and its files: `ActionBar`,
-  `AppFramePreview`, `AppShell`, `DetailPane`, `StickyDetailPane`, `DockStack`, `EditableName`,
-  `FileDropArea`, `FileGrid`, `FileKindSymbol`, `FileThumb`, `FileTile`, `MediaPreview`,
-  `PageHeader`, `ReflowGrid`, `ReflowTile`, `SaveBar`, `SearchDock`, `Sidebar`, `StickyRail`.
+- **`app.css`**, for what works behind a sidebar, seldom for a website: the frame, what is docked in
+  it, and files: `ActionBar`, `AppFramePreview`, `AppShell`, `DetailPane`, `StickyDetailPane`,
+  `DockStack`, `EditableName`, `FileDropArea`, `FileGrid`, `FileKindSymbol`, `FileThumb`,
+  `FileTile`, `MediaPreview`, `PageHeader`, `ReflowGrid`, `ReflowTile`, `SaveBar`, `SearchDock`,
+  `Sidebar`, `StickyRail`.
 - **`charts.css`**, every chart, and the timeline: `BarChart`, `BarList`, `Bullet`, `Dumbbell`,
   `Expectation`, `Funnel`, `HeatGrid`, `HeatLegend`, `Heatmap`, `ImpactFan`, `ImpactStairs`,
   `OfHundred`, `OutlierList`, `OutlierPlot`, `Rank`, `RateChart`, `Sankey`, `SegmentedBar`,
   `SeriesSwatch`, `Shortfall`, `Sparkline`, `TimeSeriesChart`, `Timeline`, `TrackRecord`,
   `Tracker`, `Waterfall`, `WithinLimits`, `WorldMap`, `ZoneGrid`.
 - **`database.css`**, a view of records: `DatabaseView`.
-- **`assistant.css`**, a conversation with an assistant: `Attachment`, `Conversation`, `Message`,
-  `MessageAttachments`, `PromptInput`, `SourceList`, `SourceReference`, `Sources`, `Trace`,
-  `WrittenProvenance`, `WrittenSummary`, `WrittenText`.
+- **`assistant.css`**, a conversation with an assistant, and a text it wrote: `Attachment`,
+  `Conversation`, `Message`, `MessageAttachments`, `PromptInput`, `SourceList`, `SourceReference`,
+  `Sources`, `Trace`, `WrittenProvenance`, `WrittenSummary`, `WrittenText`.
 
-Some are not where one would look first: `Timeline` and `Sparkline` are with the charts,
-`EditableName`, `ReflowGrid` and everything that shows a file with the app (a `FileUpload` is a field
-and in the base).
+Some are not where one would look first. `Timeline` is with the charts, since its figures are
+charts. `WrittenSummary` is with the assistant, also on a page without a conversation.
+`EditableName`, `ReflowGrid` and the parts for files are with the app, except `Attachment` (with the
+assistant) and `FileUpload` (in the base). A `Stat` that holds a `Sparkline` needs `charts.css`.
+`DatabaseView` brings the parts of `app.css` it is built from, so `database.css` works without it.
 
 A part whose stylesheet is missing is drawn without its styles, and no build fails. In development
 `ThemeScript` looks for that and names the missing line in the browser's console. It runs from the
