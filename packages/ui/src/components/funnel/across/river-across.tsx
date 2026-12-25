@@ -15,6 +15,7 @@ import { dropWide, lossWide } from "./across-text";
 import { readRiver } from "./across-view";
 import type { RiverPart } from "./across-water";
 import { AcrossWide } from "./across-wide";
+import { useKeptFocus } from "./use-kept-focus";
 import { useWholePixels } from "./use-whole-pixels";
 
 /**
@@ -123,6 +124,7 @@ export function RiverAcross({
     : undefined;
 
   useWholePixels(river);
+  useKeptFocus(river);
   const hasPoured = usePoured(river);
 
   // Where a width is no count, one sentence says what it is.

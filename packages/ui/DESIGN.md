@@ -1536,6 +1536,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     bank away from the words, and a loss turns off to a row of its own. All figures are in the page
     and CSS shows one, so nothing jumps. A river that needs more than 120rem has no room on any page
     and always runs down.
+  - **The keyboard's place goes along** (#745) as another figure is shown: the same key or link in it
+    takes the focus over (`use-kept-focus.ts`), since a way that is pressed may open the very pane that
+    takes the river's room. The page does not scroll, and a focus elsewhere is left alone.
   - **A share is a key only where somebody listens** (`selected`, `onSelectedChange`): raised, since
     it can be pressed, and the way that is chosen stays lit.
 - `Shortfall` is what is missing to a goal, and how much of that the open steps would fill. The steps
