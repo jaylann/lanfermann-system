@@ -41,6 +41,8 @@ export type TimelineProps = ComponentProps<"ol"> & {
  * An entry that joins a list already on screen opens its room and fades in; what is there when
  * the list first shows does not move (`timeline.css`). Server-safe: the list is markup, and the
  * one frame of script that tells load from later comes with it (`LiveList`).
+ *
+ * Beside `base.css` its styles are in `charts.css`.
  */
 export function Timeline({ variant = "recent", className, ...props }: TimelineProps) {
   const dated = variant === "dated";

@@ -70,6 +70,8 @@ const square = {
  * In a list nothing is chosen from (`selectable={false}`) it is the picture alone: no mark, and
  * nothing changes under the pointer. A picture that does not load gives way to the kind's
  * symbol. Server-safe (the picture is a small client part of its own).
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function FileThumb({
   kind,

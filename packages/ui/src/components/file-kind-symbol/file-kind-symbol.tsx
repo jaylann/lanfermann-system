@@ -33,6 +33,8 @@ export type FileKindSymbolProps = Omit<IconProps, "icon" | "size"> & {
  * a folder. It stands where a file has no picture of its own: in a chip, a row, a tile, a
  * preview. Below 16px it is drawn without the letters of its type, which run together there.
  * Decorative unless given a `label`; the name beside it says what the file is.
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function FileKindSymbol({ kind, size = 18, ...props }: FileKindSymbolProps) {
   return (

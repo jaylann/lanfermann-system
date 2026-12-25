@@ -73,4 +73,16 @@ describe("lostInLibrary", () => {
     expect(await lost("", escaped)).toEqual([{ name: "slides/folie.js", className: "p-2" }]);
     expect(await lost(escaped, escaped)).toHaveLength(1);
   });
+
+  it("does not count it for a stylesheet that leaves the module out that writes it", async () => {
+    const files = [
+      { name: "components/karte.js", text: escaped },
+      { name: "components/chart.js", text: plain },
+    ];
+    const base = new Set(["components/karte.js"]);
+    expect(lostInLibrary(files, await tailwind)).toEqual([]);
+    expect(lostInLibrary(files, await tailwind, [base])).toEqual([
+      { name: "components/karte.js", className: "p-2" },
+    ]);
+  });
 });

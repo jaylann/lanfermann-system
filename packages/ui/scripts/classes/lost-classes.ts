@@ -35,23 +35,58 @@ export async function classesKnownTo(css: string, base: string): Promise<Knows> 
  */
 const BETWEEN_CLASSES = /[ \t\n\f\r]+/;
 
-/** Every word of every string in a script, as the running script has it. */
-function wordsOf(file: BuiltFile): Set<string> {
-  const words = new Set<string>();
-  const add = (text: string) => {
-    for (const word of text.split(BETWEEN_CLASSES)) if (word) words.add(word);
-  };
+const isSum = (node: ts.Node): node is ts.BinaryExpression =>
+  ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
+
+/** What is added up with `+`, from left to right. */
+const termsOf = (node: ts.Expression): ts.Expression[] =>
+  isSum(node) ? [...termsOf(node.left), ...termsOf(node.right)] : [node];
+
+/**
+ * The strings of a script, as the running script has them. `composed` are those put together, in a
+ * template or with `+`, each as the pieces that stand around its values.
+ */
+export type Strings = { whole: string[]; composed: string[][] };
+
+/** Each file is parsed once, however many stylesheets it is looked at for. */
+const parsed = new WeakMap<BuiltFile, Strings>();
+
+export function stringsOf(file: BuiltFile): Strings {
+  const known = parsed.get(file) ?? parse(file);
+  parsed.set(file, known);
+  return known;
+}
+
+function parse(file: BuiltFile): Strings {
+  const whole: string[] = [];
+  const composed: string[][] = [];
   const visit = (node: ts.Node) => {
-    // The pieces of a template count one by one: a class cut by a `${…}` is found in none.
-    if (
-      ts.isStringLiteralLike(node) ||
-      ts.isTemplateHead(node) ||
-      ts.isTemplateMiddleOrTemplateTail(node)
-    )
-      add(node.text);
+    if (ts.isStringLiteralLike(node)) whole.push(node.text);
+    else if (ts.isTemplateExpression(node))
+      composed.push([node.head.text, ...node.templateSpans.map((span) => span.literal.text)]);
+    else if (isSum(node)) {
+      const terms = termsOf(node);
+      const pieces = [""];
+      for (const term of terms)
+        if (ts.isStringLiteralLike(term)) pieces[pieces.length - 1] += term.text;
+        else pieces.push("");
+      if (pieces.length > 1 && pieces.some(Boolean)) composed.push(pieces);
+      for (const term of terms) visit(term);
+      return;
+    }
     ts.forEachChild(node, visit);
   };
   visit(ts.createSourceFile(file.name, file.text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS));
+  return { whole, composed };
+}
+
+/** Every word of every string in a script. */
+function wordsOf(file: BuiltFile): Set<string> {
+  const { whole, composed } = stringsOf(file);
+  const words = new Set<string>();
+  // The pieces of a template count one by one: a class cut by a `${…}` is found in none.
+  for (const text of [...whole, ...composed.flat()])
+    for (const word of text.split(BETWEEN_CLASSES)) if (word) words.add(word);
   return words;
 }
 
@@ -71,13 +106,23 @@ export function lostClasses(files: BuiltFile[], knows: Knows): LostClass[] {
 }
 
 /**
- * The same for the built library, whose files are named from `dist`. An app that shows no deck
- * registers everything but `slides/` (styles.css), so the rest has to be found without it: a
- * class that only a slide writes plainly is lost there.
+ * The same for the built library, whose files are named from `dist`. An app reads only the modules
+ * its stylesheets register, so a class has to be found in each of those choices: `sheets` are the
+ * names of the modules of each. `styles.css` reads everything but `slides/`: a class that only a
+ * slide writes plainly is lost there, as one that only a chart does is under `base.css` alone.
  */
-export function lostInLibrary(files: BuiltFile[], knows: Knows): LostClass[] {
+export function lostInLibrary(
+  files: BuiltFile[],
+  knows: Knows,
+  sheets: Set<string>[] = [],
+): LostClass[] {
   const lost = new Map<string, LostClass>();
-  for (const read of [files.filter(({ name }) => !/^slides[\\/]/.test(name)), files])
+  const choices = [
+    files.filter(({ name }) => !/^slides[\\/]/.test(name)),
+    files,
+    ...sheets.map((sheet) => files.filter(({ name }) => sheet.has(name))),
+  ];
+  for (const read of choices)
     for (const each of lostClasses(read, knows))
       if (!lost.has(each.className)) lost.set(each.className, each);
   return [...lost.values()];

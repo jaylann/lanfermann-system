@@ -455,6 +455,8 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * reaches it and opens the menu with the context-menu key or Shift+F10. Not a `Menu`: its
  * trigger makes the tile a button, which is no row of the grid.
  * Word the facts as a file manager would: the size, then when it changed, „84 KB · gestern“.
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function FileTile({
   name,

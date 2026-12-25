@@ -19,7 +19,7 @@ export type ZoneLook = {
   edge: number;
 };
 
-/** A share of the text colour over a cell without one, by the name of its token (`chart.css`). */
+/** A share of the text colour over a cell without one, by the name of its token (`series.css`). */
 const over = (share: "best" | "last") =>
   `color-mix(in oklab, var(--lf-text) var(--lf-zone-${share}), var(--lf-zone-none))`;
 

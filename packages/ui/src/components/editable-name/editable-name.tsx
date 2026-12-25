@@ -189,6 +189,8 @@ export type EditableNameProps = Omit<ComponentProps<"span">, "children" | "onCha
  * Changing begins where the page says (F2, a menu's „Umbenennen“, a folder just made): set
  * `editing`. Keys pressed in the field stay the field's, also inside a `useSelection` item, and
  * Escape in it closes only the field.
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function EditableName({
   value,

@@ -1,0 +1,198 @@
+/*
+ * @lanfermann/ui, the smaller way in: the tokens and utilities app code styles with, and the parts
+ * a website and an app both use. An app imports it in place of `styles.css`, which holds everything:
+ *   @import "tailwindcss";
+ *   @import "@lanfermann/ui/base.css";
+ *   @import "@lanfermann/ui/charts.css";
+ *
+ * The other files here are the families, each opt-in, in any order: `app.css`, `charts.css`,
+ * `database.css`, `assistant.css`. Which part is in which: README.md, "A smaller stylesheet". The
+ * rest of the contract is at the head of ../styles.css.
+ *
+ * A part of a family without its import is drawn without its styles and no error is thrown, so
+ * these lists are checked. Every build compares each file here with what its parts load and need
+ * (scripts/classes/check-dist.ts), and entries.test.ts holds the rest: every partial in exactly
+ * one file, every new component in some file, and the README. A partial two families need stands
+ * here, since one imported twice comes twice.
+ */
+
+@import "../styles/grounds.css";
+@import "../styles/ground-custom.css";
+@import "../styles/surfaces.css";
+@import "../styles/status.css";
+@import "../styles/code.css";
+@import "../styles/series.css";
+@import "../styles/copy.css";
+@import "../styles/type.css";
+@import "../styles/radius.css";
+@import "../styles/density.css";
+@import "../styles/touch.css";
+@import "../styles/depth.css";
+@import "../styles/motion.generated.css";
+@import "../styles/motion.css";
+@import "../styles/marks.css";
+@import "../styles/score-ring.css";
+@import "../styles/checker.css";
+@import "../styles/opening-card.css";
+@import "../styles/rail.css";
+@import "../styles/avatar.css";
+@import "../styles/travel.css";
+@import "../styles/drag.css";
+@import "../styles/accordion.css";
+@import "../styles/toast.css";
+@import "../styles/dock.css";
+@import "../styles/rolling-number.css";
+@import "../styles/masked.css";
+@import "../styles/slider.css";
+@import "../styles/stat.css";
+@import "../styles/steps.css";
+@import "../styles/segmented.css";
+@import "../styles/button-group.css";
+@import "../styles/scroll-fade.css";
+@import "../styles/consent.css";
+@import "../styles/shimmer.css";
+@import "../styles/calendar.css";
+@import "../styles/prose.css";
+@import "../styles/base.css";
+@import "../styles/dark-variant.css";
+
+/* What the parts share. */
+@source "../../dist/{lib,locale,motion}";
+@source "../../dist/internal/*.js";
+
+/* Two modules of a family that parts here are built on. */
+@source "../../dist/internal/chart/format.js";
+@source "../../dist/components/attachment/kinds.js";
+
+/* The parts. */
+@source "../../dist/components/accordion";
+@source "../../dist/components/alert";
+@source "../../dist/components/alert-dialog";
+@source "../../dist/components/anchor-heading";
+@source "../../dist/components/audio-player";
+@source "../../dist/components/avatar";
+@source "../../dist/components/avatar-group";
+@source "../../dist/components/badge";
+@source "../../dist/components/banner";
+@source "../../dist/components/breadcrumbs";
+@source "../../dist/components/break-at";
+@source "../../dist/components/button";
+@source "../../dist/components/button-group";
+@source "../../dist/components/calendar";
+@source "../../dist/components/callout";
+@source "../../dist/components/card";
+@source "../../dist/components/checkbox";
+@source "../../dist/components/checkbox-card";
+@source "../../dist/components/checkbox-group";
+@source "../../dist/components/chip";
+@source "../../dist/components/choice-dialog";
+@source "../../dist/components/code";
+@source "../../dist/components/code-block";
+@source "../../dist/components/collapsible";
+@source "../../dist/components/color-field";
+@source "../../dist/components/color-swatch";
+@source "../../dist/components/combobox";
+@source "../../dist/components/command";
+@source "../../dist/components/confirm-dialog";
+@source "../../dist/components/consent";
+@source "../../dist/components/container";
+@source "../../dist/components/context-menu";
+@source "../../dist/components/copy-button";
+@source "../../dist/components/copy-field";
+@source "../../dist/components/copy-page";
+@source "../../dist/components/copy-pill";
+@source "../../dist/components/cta";
+@source "../../dist/components/cursor-pager";
+@source "../../dist/components/date-field";
+@source "../../dist/components/date-range-field";
+@source "../../dist/components/description-grid";
+@source "../../dist/components/description-list";
+@source "../../dist/components/dialog";
+@source "../../dist/components/diff-view";
+@source "../../dist/components/docs-layout";
+@source "../../dist/components/drawer";
+@source "../../dist/components/empty";
+@source "../../dist/components/field";
+@source "../../dist/components/fieldset";
+@source "../../dist/components/figure";
+@source "../../dist/components/file-upload";
+@source "../../dist/components/first-line";
+@source "../../dist/components/form";
+@source "../../dist/components/ground";
+@source "../../dist/components/grow";
+@source "../../dist/components/heading";
+@source "../../dist/components/hover-card";
+@source "../../dist/components/icon";
+@source "../../dist/components/icon-tile";
+@source "../../dist/components/input";
+@source "../../dist/components/input-group";
+@source "../../dist/components/kbd";
+@source "../../dist/components/labeled-part";
+@source "../../dist/components/link";
+@source "../../dist/components/logo";
+@source "../../dist/components/masked";
+@source "../../dist/components/media-frame";
+@source "../../dist/components/menu";
+@source "../../dist/components/meter";
+@source "../../dist/components/middle-truncate";
+@source "../../dist/components/navigation-menu";
+@source "../../dist/components/number-field";
+@source "../../dist/components/otp-field";
+@source "../../dist/components/pager";
+@source "../../dist/components/pagination";
+@source "../../dist/components/parameter-list";
+@source "../../dist/components/player-controls";
+@source "../../dist/components/popover";
+@source "../../dist/components/progress";
+@source "../../dist/components/prose";
+@source "../../dist/components/quote";
+@source "../../dist/components/radio";
+@source "../../dist/components/radio-card";
+@source "../../dist/components/rating";
+@source "../../dist/components/reference-entry";
+@source "../../dist/components/relative-time";
+@source "../../dist/components/rolling-number";
+@source "../../dist/components/score-ring";
+@source "../../dist/components/scroll-fade";
+@source "../../dist/components/seam";
+@source "../../dist/components/search-field";
+@source "../../dist/components/secret-field";
+@source "../../dist/components/section";
+@source "../../dist/components/section-select";
+@source "../../dist/components/segmented-control";
+@source "../../dist/components/select";
+@source "../../dist/components/select-field";
+@source "../../dist/components/selection";
+@source "../../dist/components/separator";
+@source "../../dist/components/shimmer";
+@source "../../dist/components/shortcut";
+@source "../../dist/components/side-nav";
+@source "../../dist/components/site-footer";
+@source "../../dist/components/site-header";
+@source "../../dist/components/skeleton";
+@source "../../dist/components/slider";
+@source "../../dist/components/spinner";
+@source "../../dist/components/star";
+@source "../../dist/components/stat";
+@source "../../dist/components/steps";
+@source "../../dist/components/stored-secret-field";
+@source "../../dist/components/switch";
+@source "../../dist/components/table";
+@source "../../dist/components/table-of-contents";
+@source "../../dist/components/tabs";
+@source "../../dist/components/text";
+@source "../../dist/components/text-field";
+@source "../../dist/components/textarea";
+@source "../../dist/components/theme-switch";
+@source "../../dist/components/time-field";
+@source "../../dist/components/toast";
+@source "../../dist/components/toggle";
+@source "../../dist/components/toggle-group";
+@source "../../dist/components/token-field";
+@source "../../dist/components/toolbar";
+@source "../../dist/components/tooltip";
+
+/* Says that this file is there, for the hint in development (src/internal/entry-hint.ts). */
+:root {
+  --lf-entry-base: 1;
+}

@@ -33,7 +33,7 @@ const wideOf = ({ pitch, r }: Scale) => (ACROSS - 1) * pitch + 2 * r;
 const rem = (px: number) => `${px / 16}rem`;
 
 /**
- * What a mark is drawn with. The second part is paler by `opacity` (`--lf-second-part`, `chart.css`),
+ * What a mark is drawn with. The second part is paler by `opacity` (`--lf-second-part`, `series.css`),
  * never by the colour's own: WebKit paints the cap of a line without length twice, which made it as
  * strong as the first.
  */

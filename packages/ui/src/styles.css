@@ -10,9 +10,12 @@
  * variant. Grounds switch with `data-theme="paper|tint|ink|indigo"` on any element; `.dark` is an
  * alias for Ink. Dark mode switches with `data-mode="dark"` on <html>: every ground turns into its
  * dark counterpart (`ThemeScript` and `useTheme` set it). Control size switches with
- * `data-density="compact|comfortable"` (compact is the default). The partials are private: import
- * this file only. The one exception is `@lanfermann/ui/slides.css` (./styles/slides.css), which an
- * app that shows decks imports after this file.
+ * `data-density="compact|comfortable"` (compact is the default).
+ *
+ * This file holds the styles of every part. An app that uses few of them imports
+ * `@lanfermann/ui/base.css` in its place, and with it the families it uses (./entries): one or the
+ * other, never both. An app that shows decks imports `@lanfermann/ui/slides.css`
+ * (./styles/slides.css) after either. The partials are private.
  */
 
 @import "./styles/grounds.css";
@@ -20,6 +23,7 @@
 @import "./styles/surfaces.css";
 @import "./styles/status.css";
 @import "./styles/code.css";
+@import "./styles/series.css";
 @import "./styles/chart.css";
 @import "./styles/chart-cells.css";
 @import "./styles/world-map.css";
@@ -73,6 +77,7 @@
 @import "./styles/assistant.css";
 @import "./styles/written.css";
 @import "./styles/base.css";
+@import "./styles/dark-variant.css";
 
 /*
  * Let the consumer's Tailwind see the class names used in the compiled components. The folders are
@@ -80,6 +85,3 @@
  * and an app that shows no deck gets none of their classes (styles.test.ts checks the list).
  */
 @source "../dist/{components,internal,lib,locale,motion}";
-
-/* For app code that wants a dark variant: it follows the Ink ground, and everything in dark mode. */
-@custom-variant dark (&:where(.dark, .dark *, [data-theme="ink"], [data-theme="ink"] *, [data-mode="dark"], [data-mode="dark"] *));

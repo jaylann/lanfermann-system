@@ -1,0 +1,58 @@
+/*
+ * A part whose stylesheet the app does not import is drawn without its styles and no error is
+ * thrown. In development the page says so: `ThemeScript` adds the script below, which looks for
+ * parts of a family (src/entries/) whose file is missing. It is text for the page's own <head>, so
+ * no part has to know of it, and nothing of it is in a production build.
+ */
+
+/** The parts of each family by the slot of their outermost element, as `data-slot` has it. */
+export const entryParts = {
+  app:
+    "action-bar app-frame-preview app-shell detail-pane dock-stack editable-name file-drop-area " +
+    "file-grid file-kind-symbol file-thumb file-tile media-preview page-header reflow-grid " +
+    "save-bar search-dock sidebar sticky-rail",
+  assistant:
+    "attachment conversation message prompt-input source-list source-card trace written-summary",
+  charts:
+    "bar-chart bar-list bullet dumbbell expectation expectation-row funnel funnel-doors " +
+    "funnel-river heat-grid heat-legend heatmap impact-fan impact-stairs of-hundred outlier-list " +
+    "outlier-plot rank rate-chart sankey segmented-bar series-swatch shortfall sparkline " +
+    "time-series-chart timeline track-record tracker waterfall within-limits world-map zone-grid",
+  database:
+    "action-bar database-view dock-stack editable-name file-kind-symbol file-thumb search-dock",
+};
+
+/**
+ * The script. It says nothing where `base.css` is not there (an app on `styles.css`, which has
+ * everything) or while a stylesheet is on its way, and names a family once. A part that two
+ * families hold is served by either.
+ */
+export const entryHint = `(function(parts){
+  var said={},timer;
+  function has(name){
+    return !!getComputedStyle(document.documentElement).getPropertyValue("--lf-entry-"+name).trim();
+  }
+  function look(){
+    timer=0;
+    if([].some.call(document.querySelectorAll('link[rel~="stylesheet"]'),function(link){
+      return !link.sheet&&!link.disabled;
+    }))return later();
+    if(!has("base"))return;
+    var names=Object.keys(parts);
+    var served=names.filter(has).map(function(name){return parts[name]}).join(" ").split(" ");
+    names.forEach(function(name){
+      if(said[name]||has(name))return;
+      var part=parts[name].split(" ").filter(function(slot){
+        return served.indexOf(slot)<0&&document.querySelector('[data-slot="'+slot+'"]');
+      })[0];
+      if(!part)return;
+      said[name]=1;
+      console.error('@lanfermann/ui: "'+part+'" is on this page without its styles. Add this line after base.css in the stylesheet of the app: @import "@lanfermann/ui/'+name+'.css";');
+    });
+  }
+  function later(){timer=timer||setTimeout(look,1000)}
+  addEventListener("load",function(){
+    later();
+    new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true});
+  });
+})(${JSON.stringify(entryParts)})`;

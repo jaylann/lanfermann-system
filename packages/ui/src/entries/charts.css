@@ -1,0 +1,53 @@
+/*
+ * The charts, the world map and the timeline, whose figures are charts too.
+ *
+ * Opt-in, after `base.css`. The colours of the series are in the base, as every token is.
+ * The parts: README.md, "A smaller stylesheet".
+ */
+
+@import "../styles/chart.css";
+@import "../styles/chart-cells.css";
+@import "../styles/world-map.css";
+@import "../styles/track-record.css";
+@import "../styles/sankey.css";
+@import "../styles/funnel-river.css";
+@import "../styles/funnel-river-across.css";
+@import "../styles/shortfall.css";
+@import "../styles/outliers.css";
+@import "../styles/dashed-ring.css";
+@import "../styles/timeline.css";
+@import "../styles/impact.css";
+
+@source "../../dist/internal/chart";
+
+@source "../../dist/components/bar-chart";
+@source "../../dist/components/bar-list";
+@source "../../dist/components/bullet";
+@source "../../dist/components/dumbbell";
+@source "../../dist/components/expectation";
+@source "../../dist/components/funnel";
+@source "../../dist/components/heat-grid";
+@source "../../dist/components/heatmap";
+@source "../../dist/components/impact";
+@source "../../dist/components/of-hundred";
+@source "../../dist/components/outliers";
+@source "../../dist/components/rank";
+@source "../../dist/components/rate-chart";
+@source "../../dist/components/sankey";
+@source "../../dist/components/segmented-bar";
+@source "../../dist/components/series-swatch";
+@source "../../dist/components/shortfall";
+@source "../../dist/components/sparkline";
+@source "../../dist/components/time-series-chart";
+@source "../../dist/components/timeline";
+@source "../../dist/components/track-record";
+@source "../../dist/components/tracker";
+@source "../../dist/components/waterfall";
+@source "../../dist/components/within-limits";
+@source "../../dist/components/world-map";
+@source "../../dist/components/zone-grid";
+
+/* Says that this file is there, for the hint in development (src/internal/entry-hint.ts). */
+:root {
+  --lf-entry-charts: 1;
+}
