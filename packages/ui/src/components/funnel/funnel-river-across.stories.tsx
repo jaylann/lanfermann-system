@@ -9,6 +9,8 @@ import { FunnelRiver, type FunnelRiverProps } from "./funnel-river";
 import {
   blood,
   choir,
+  lessons,
+  lessonsWhole,
   longest,
   lost,
   lostBefore,
@@ -221,6 +223,33 @@ export const ChosenAccent: Story = {
   render: inCard("Fundsachen seit Juli"),
 };
 
+/** The place of a river beside an opened pane: 710px of the 750 of its card. */
+const BESIDE = "w-[46.875rem] max-w-full";
+
+/**
+ * Beside an opened pane it still runs across, closer: the shares stand under the counts, and who
+ * leaves lands one under another, the fewest the deepest.
+ */
+export const BesideAPane: Story = {
+  args: { ...lessons, doors: [], ends: undefined, defaultSelected: null },
+  parameters: { visual: { viewport: { width: 820, height: 560 } } },
+  render: inCard("Probestunden im Schuljahr", BESIDE),
+};
+
+/** With doors and an end as well: each name stands over its count, and beside that what it is worth. */
+export const BesideAPaneWhole: Story = {
+  args: { defaultSelected: "answer" },
+  parameters: { visual: { viewport: { width: 820, height: 480 } } },
+  render: inCard("Fundsachen seit Juli", BESIDE),
+};
+
+/** Steps nobody has counted, who still waits, a fault and a part nobody can judge, closer. */
+export const BesideAPaneAccent: Story = {
+  args: { ...trees, tone: "accent" },
+  parameters: { visual: { viewport: { width: 960, height: 520 } } },
+  render: inCard("Stadtbäume, Pflanzjahr 2024", "w-[55.5rem] max-w-full"),
+};
+
 /** No room across: it runs down, and who leaves turns off to their words. */
 export const Phone: Story = {
   args: { defaultSelected: "owner" },
@@ -347,9 +376,15 @@ export const Pointing: Story = {
   },
 };
 
-const flows = { lost, trees, blood, thin, longest, tools, choir, usual, nothing };
+const flows = {
+  ...{ lost, trees, blood, thin, longest, tools, choir, usual, nothing },
+  ...{ lessons, lessonsWhole },
+};
+/** From which width of its place a figure of a river is shown, in px. */
+const turnOf = (figure: HTMLElement) =>
+  Number(/@min-\[([\d.]+)rem\]\/river:grid/.exec(figure.className)![1]) * 16;
 
-/** At the width it turns at, no word leaves the figure or lies on another one, whatever the flow. */
+/** At the widths it turns at, no word leaves the figure or lies on another one, whatever the flow. */
 export const Fits: Story = {
   render: () => (
     <div className="flex flex-col gap-10">
@@ -369,18 +404,60 @@ export const Fits: Story = {
     await document.fonts.ready;
     for (const river of canvasElement.querySelectorAll<HTMLElement>("[data-slot=funnel-river]")) {
       const name = river.getAttribute("aria-label");
-      const wide = river.querySelector<HTMLElement>("[data-slot=funnel-river-wide]")!;
-      const from = Number(/@min-\[([\d.]+)rem\]/.exec(wide.className)![1]) * 16;
-      // A pixel narrower it runs down, on any phone.
-      for (const width of [from - 1, 288]) {
+      const figures = [...river.querySelectorAll<HTMLElement>(":scope > div")];
+      const wide = figures[0]!;
+      const down = figures.at(-1)!;
+      // One that has room across in the narrowest place has no closer form.
+      const close = figures.length === 3 ? figures[1]! : down;
+      const [from, soon] = [turnOf(wide), turnOf(close === down ? wide : close)];
+      // A pixel narrower it stands closer, and a pixel narrower than that has room it runs down, on
+      // any phone.
+      for (const [width, shown] of [
+        [from, wide],
+        [from - 1, close],
+        [soon, close === down ? wide : close],
+        [soon - 1, down],
+        [288, down],
+      ] as const) {
         river.style.width = `${width}px`;
-        await expect(wide).not.toBeVisible();
+        for (const figure of figures)
+          await expect(figure.checkVisibility(), `${name} at ${width}`).toBe(figure === shown);
         await expect(crowded(river), `${name} at ${width}`).toEqual([]);
       }
-      river.style.width = `${from}px`;
-      await expect(wide).toBeVisible();
-      await expect(crowded(river), `${name} at ${from}`).toEqual([]);
     }
+  },
+};
+
+/**
+ * A pane opens beside it and it stays a river across, no more than a few lines higher; its ways are
+ * the same keys there, and point at the same water.
+ */
+export const PaneOpens: Story = {
+  args: { onSelectedChange: fn() },
+  render: inCard("Fundsachen seit Juli", "w-[70rem]"),
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const river = canvas.getByRole("group", { name: "Fundsachen seit Juli" });
+    const highAt = (width: number) => {
+      river.style.width = `${width}px`;
+      return river.getBoundingClientRect().height;
+    };
+    const [open, beside] = [highAt(1100), highAt(710)];
+    await expect(beside - open).toBeLessThan(5 * 20);
+    await expect(beside).toBeLessThan(highAt(600) / 2);
+    highAt(710);
+
+    const close = within(river.querySelector<HTMLElement>("[data-slot=funnel-river-close]")!);
+    const ways = within(river).getAllByRole("button");
+    await expect(ways).toHaveLength(3);
+    await userEvent.click(ways[0]!);
+    await expect(args.onSelectedChange).toHaveBeenLastCalledWith("owner");
+    await expect(sections(canvasElement, "[data-chosen]")).toHaveLength(1);
+    await userEvent.click(ways[0]!);
+    // Who did not go on is lit with the way they did not go.
+    await userEvent.hover(close.getByText("ohne Hinweis"));
+    await waitFor(() => expect(sections(canvasElement, "[data-lit]")).toHaveLength(2));
+    await userEvent.unhover(close.getByText("ohne Hinweis"));
   },
 };
 

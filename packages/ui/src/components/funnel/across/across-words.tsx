@@ -41,7 +41,8 @@ export function orderOf({ doors, steps, ends }: RiverView) {
   const [first, last] = [doors.length > 0 ? 1 : 0, ends.length > 0 ? 1 : 0];
   return {
     pours: (at: number) => [at + first, steps.length + first + last] as const,
-    layer: (at: number) => 2 * (steps.length - at) + 2,
+    /** With room between two of them for who leaves there, and for who waits under those. */
+    layer: (at: number) => 3 * (steps.length - at) + 3,
   };
 }
 
@@ -88,12 +89,12 @@ export function Cell({
 }
 
 /** The sign of a fault. Its words say what it is; the sign is how it is found among the others. */
-const Fault = ({ tone }: { tone: LossTone | undefined }) =>
+export const Fault = ({ tone, className }: { tone: LossTone | undefined; className?: string }) =>
   tone && (
     <Icon
       icon={markTones[tone].icon}
       size={16}
-      className={cn("mt-0.5 shrink-0 self-start", markTones[tone].text)}
+      className={cn("mt-0.5 shrink-0 self-start", markTones[tone].text, className)}
     />
   );
 
@@ -245,7 +246,7 @@ const keyLook = "h-[calc(var(--control-sm)-0.125rem)] items-center rounded-full 
 const longKeyLook =
   "h-auto min-h-[calc(var(--control-sm)-0.125rem)] items-center rounded-2xl px-2 py-0.5";
 
-type LineProps = Omit<ComponentProps<"div">, "children">;
+export type LineProps = Omit<ComponentProps<"div">, "children">;
 
 /** Who left, under the stream that lands on them: how many first, then why. */
 export const Loss = ({

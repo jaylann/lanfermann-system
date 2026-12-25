@@ -11,7 +11,7 @@ import { useLit } from "../river-lit";
 import { AcrossDown, laneHigh } from "./across-down";
 import { layoutOf, needOf } from "./across-layout";
 import { HIGH, planRiver, WIDE } from "./across-plan";
-import { lossWide } from "./across-text";
+import { dropWide, lossWide } from "./across-text";
 import { readRiver } from "./across-view";
 import type { RiverPart } from "./across-water";
 import { AcrossWide } from "./across-wide";
@@ -31,6 +31,7 @@ const turns = [
   [600, "hidden @min-[37.5rem]/river:grid", "@min-[37.5rem]/river:hidden"],
   [640, "hidden @min-[40rem]/river:grid", "@min-[40rem]/river:hidden"],
   [680, "hidden @min-[42.5rem]/river:grid", "@min-[42.5rem]/river:hidden"],
+  [700, "hidden @min-[43.75rem]/river:grid", "@min-[43.75rem]/river:hidden"],
   [720, "hidden @min-[45rem]/river:grid", "@min-[45rem]/river:hidden"],
   [760, "hidden @min-[47.5rem]/river:grid", "@min-[47.5rem]/river:hidden"],
   [800, "hidden @min-[50rem]/river:grid", "@min-[50rem]/river:hidden"],
@@ -56,10 +57,14 @@ const turns = [
   [1920, "hidden @min-[120rem]/river:grid", "@min-[120rem]/river:hidden"],
 ] as const;
 
+/** How high the river is where it stands closer, of what it is else: the words need more there. */
+const CLOSER = 0.8;
+
 /**
- * A `FunnelRiver` with `direction="across"`: the figure that runs across, and the one that runs down
- * in its place where its own box is too narrow. Both are in the page and CSS shows one of them, so
- * nothing is measured and nothing jumps once the script runs.
+ * A `FunnelRiver` with `direction="across"`: the figure that runs across, one that does so in a
+ * narrower place, where its words stand closer, and the one that runs down where its box is too narrow
+ * for that as well. All are in the page and CSS shows one of them, so nothing is measured and nothing
+ * jumps once the script runs.
  */
 export function RiverAcross({
   doors = [],
@@ -96,11 +101,13 @@ export function RiverAcross({
     { doors, data, ends, format, locale, rate, rateLabels, mark, words },
     charts,
   );
+  const high = Math.max(24, Math.round(height) || HIGH);
   const wide = planRiver(
     view.flow((loss) => lossWide(loss, view.steps.length)),
-    Math.max(24, Math.round(height) || HIGH),
+    high,
   );
-  const down = planRiver(view.flow(laneHigh), WIDE, true);
+  const close = planRiver(view.flow(dropWide), Math.max(24, Math.round(high * CLOSER)), "close");
+  const down = planRiver(view.flow(laneHigh), WIDE, "down");
 
   const canChoose =
     selected !== undefined || defaultSelected !== undefined || onSelectedChange !== undefined;
@@ -125,10 +132,16 @@ export function RiverAcross({
     : "";
 
   const layout = layoutOf(view, wide);
-  const need = needOf(view, wide, layout, canChoose);
-  // One that needs more than the widest of them has no room across on any page.
-  const turn = turns.find(([from]) => from >= need);
-  const [, across = "", narrow = ""] = turn ?? [];
+  const closer = layoutOf(view, close, true);
+  /** Where a form begins to have room. One that needs more than the widest has none on any page. */
+  const turnOf = (need: number) => turns.find(([from]) => from >= need);
+  const [turn, sooner] = [
+    turnOf(needOf(view, wide, layout, canChoose)),
+    turnOf(needOf(view, close, closer, canChoose)),
+  ];
+  const isCloser = sooner !== undefined && (turn === undefined || sooner[0] < turn[0]);
+  const [, across = "", past = ""] = turn ?? [];
+  const [, soon = "", narrow = ""] = isCloser ? sooner : (turn ?? []);
   const figure = {
     view,
     lit: (pointed as RiverPart | null) ?? chosen,
@@ -150,6 +163,15 @@ export function RiverAcross({
     >
       {turn && (
         <AcrossWide {...figure} id={`${id}-wide`} plan={wide} layout={layout} className={across} />
+      )}
+      {isCloser && (
+        <AcrossWide
+          {...figure}
+          id={`${id}-close`}
+          plan={close}
+          layout={closer}
+          className={cn(soon, past)}
+        />
       )}
       <AcrossDown {...figure} id={`${id}-down`} plan={down} className={narrow} />
       {drawn(apart) && (

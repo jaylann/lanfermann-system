@@ -254,3 +254,62 @@ export const usual: Flow = {
     { name: "Gekommen", value: 121, width: 0.4 },
   ],
 };
+
+/**
+ * A music school: five steps with long names, every one but the first with reasons, and notes. It has
+ * room across a page and none beside an opened pane, where it stands closer.
+ */
+export const lessons: Flow = {
+  data: [
+    { key: "asked", name: "Probestunde angefragt", value: 1_460, remark: "auch am Telefon" },
+    {
+      key: "booked",
+      name: "Termin vereinbart",
+      value: 1_022,
+      left: [
+        { name: "Instrument nicht im Angebot", value: 236 },
+        { name: "kein Termin gefunden", value: 202 },
+      ],
+    },
+    {
+      key: "came",
+      name: "Zur Probestunde gekommen",
+      value: 871,
+      left: [
+        { name: "nicht erschienen", value: 87 },
+        { name: "kurzfristig abgesagt", value: 64 },
+      ],
+    },
+    {
+      key: "signed",
+      name: "Unterricht begonnen",
+      value: 468,
+      remark: "ohne Leihinstrumente",
+      left: [
+        { name: "noch in Bedenkzeit", value: 171, waits: true },
+        { name: "zu weit entfernt", value: 118 },
+        { name: "Beitrag zu hoch", value: 114, tone: "warning" },
+      ],
+    },
+    {
+      key: "stayed",
+      name: "Nach einem Jahr dabei",
+      value: 391,
+      left: [{ name: "Unterricht gekündigt", value: 77 }],
+    },
+  ],
+};
+
+/** The same with where they come from, and what the last step falls into. */
+export const lessonsWhole: Flow = {
+  doors: [door("Tag der offenen Tür", 702), door("Website", 540), door("Empfehlung", 218)],
+  data: lessons.data.slice(0, 4),
+  ends: {
+    data: [
+      { name: "Klavier und Orgel", value: 192 },
+      { name: "Gitarre", value: 141 },
+      { name: "Geige", value: 88 },
+      { name: "Gesang", value: 47 },
+    ],
+  },
+};

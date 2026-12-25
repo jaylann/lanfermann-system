@@ -146,8 +146,9 @@ export type FunnelRiverProps = Omit<
      *
      * `across` it is one stream from left to right, the steps over it. Each door is one stream there,
      * as wide as its last step; every count is on one scale (as with `oneScale`), `level` has nothing
-     * to head, and a `mark` is one on a step of `data`. Where its box is too narrow for that, it runs
-     * down by itself.
+     * to head, and a `mark` is one on a step of `data`. In a narrower box, beside an opened pane, its
+     * words stand closer and who leaves lands one under another, and where that has no room either it
+     * runs down: by itself, from the letters of its words, so keep names and reasons short.
      */
     direction?: "down" | "across";
     /** The doors, each a stream of its own. Left out, the river is the one flow of `data`. */

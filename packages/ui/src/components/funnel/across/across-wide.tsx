@@ -5,15 +5,8 @@ import { drawn } from "@/internal/drawn";
 import { cn } from "@/lib/cn";
 
 import { RiverName } from "../river-name";
-import {
-  DOORS_GAP,
-  ENDS_GAP,
-  fallsWide,
-  LANE,
-  type Layout,
-  stretchWide,
-  THIN,
-} from "./across-layout";
+import { Drops, Stack } from "./across-close";
+import { DOORS_GAP, ENDS_GAP, fallsWide, type Layout, stretchWide, THIN } from "./across-layout";
 import { type Looks, looksOf, passageTo } from "./across-lights";
 import { BESIDE, fallsAt, INNER, threadOf } from "./across-plan";
 import { type Band, banksOf, past, px, reachOf, wideOf } from "./across-shape";
@@ -51,27 +44,39 @@ export function AcrossWide(props: WideProps) {
   const part = { ...props, looks, order: orderOf(view) };
 
   const columns = [
-    ...(hasDoors ? [`fit-content(${LANE}px)`, "max-content", `${layout.joins}px`] : []),
+    ...(hasDoors
+      ? [
+          `fit-content(${layout.lanes.doors.wide}px)`,
+          ...(layout.close ? [] : ["max-content"]),
+          `${layout.joins}px`,
+        ]
+      : []),
     ...view.steps.map((_, at) => {
       // What stands over several columns is estimated: engines share it out among them differently.
       const stretch = stretchAt(view, at);
       if (stretch) {
-        return `minmax(${stretchWide(view, plan, stretch, choose !== undefined)}px, 0.45fr)`;
+        return `minmax(${stretchWide(view, plan, stretch, choose !== undefined, layout.close)}px, 0.45fr)`;
       }
       // The last step's words may reach over the arms, but not those of who left there.
       if (at === n - 1 && layout.lastSpan > 1) {
-        return `minmax(max(4.75rem, ${fallsWide(plan, at)}px), 1fr)`;
+        return `minmax(max(4.75rem, ${fallsWide(plan, at, layout.close)}px), 1fr)`;
       }
       return "minmax(min-content, 1fr)";
     }),
-    ...(hasEnds ? [`${layout.arms}px`, `fit-content(${LANE}px)`, "max-content"] : []),
-    ...(view.ends.some(({ figure }) => drawn(figure)) ? ["max-content"] : []),
+    ...(hasEnds
+      ? [
+          `${layout.arms}px`,
+          `fit-content(${layout.lanes.ends.wide}px)`,
+          ...(layout.close ? [] : ["max-content"]),
+        ]
+      : []),
+    ...(!layout.close && view.ends.some(({ figure }) => drawn(figure)) ? ["max-content"] : []),
   ];
   const high = Math.max(0, ...plan.wide, plan.mouth ? plan.mouth.band[1] : 0);
 
   return (
     <div
-      data-slot="funnel-river-wide"
+      data-slot={layout.close ? "funnel-river-close" : "funnel-river-wide"}
       className={cn("relative isolate", className)}
       style={{
         gridTemplateColumns: columns.join(" "),
@@ -112,17 +117,22 @@ export function AcrossWide(props: WideProps) {
 
 /** The doors, each beside its stream, and where they come together. */
 function Doors({ view, plan, layout, looks, order }: PartProps) {
-  const { joins } = layout;
+  const { joins, close } = layout;
   const pours = order.pours(-1);
+  /** The column in which they come together, after that of their words. */
+  const last = layout.first - 1;
   return (
     <>
       {view.through !== null && (
-        // As wide as the doors' words and no wider, however long the step's name is.
+        // As wide as the doors' words and no wider, however long the step's name is; over the shares.
         <span
           aria-hidden
           data-slot="funnel-river-through"
-          className="col-start-1 col-end-3 flex w-0 min-w-full items-start justify-end gap-0.5 self-end pe-2.5 text-end text-xs leading-4 text-fg-muted"
-          style={{ gridRow: `${NAME} / ${WATER}` }}
+          className={cn(
+            "col-start-1 flex w-0 min-w-full items-start gap-0.5 self-end pe-2.5 text-xs leading-4 text-fg-muted",
+            close ? "pb-1 text-balance" : "justify-end text-end",
+          )}
+          style={{ gridRow: `${NAME} / ${WATER}`, gridColumnEnd: last }}
         >
           <Icon icon={ArrowRight02Icon} size={12} className="mt-0.5 shrink-0 rtl:-scale-x-100" />
           {view.through}
@@ -131,8 +141,12 @@ function Doors({ view, plan, layout, looks, order }: PartProps) {
       <ul
         data-slot="funnel-river-doors"
         aria-label={view.labels.doors}
-        className="col-start-1 col-end-4 grid grid-cols-subgrid content-start"
-        style={{ gridRow: WATER, gridTemplateRows: `0 repeat(${view.doors.length}, auto)` }}
+        className="col-start-1 grid grid-cols-subgrid content-start"
+        style={{
+          gridColumnEnd: layout.first,
+          gridRow: WATER,
+          gridTemplateRows: `0 repeat(${view.doors.length}, auto)`,
+        }}
       >
         {view.doors.map((door, at) => {
           const { high, top, lift, stream } = layout.doors[at]!;
@@ -140,6 +154,13 @@ function Doors({ view, plan, layout, looks, order }: PartProps) {
           const slice = plan.mouth?.slices[at];
           const band: Band = [stream, stream + wide];
           const isIn = door.apart === undefined && slice !== undefined;
+          const kept = typeof door.kept === "string" && <Kept kept={door.kept} view={view} />;
+          const row = {
+            gridRow: "-2",
+            minHeight: high,
+            marginTop: at === 0 ? layout.doorsLead - lift : undefined,
+            marginBottom: at < view.doors.length - 1 ? DOORS_GAP : 0,
+          };
           return (
             // It spans the rows over its own, in which its stream comes up to the river.
             <li
@@ -148,23 +169,28 @@ function Doors({ view, plan, layout, looks, order }: PartProps) {
               className="pointer-events-none col-span-full grid grid-cols-subgrid grid-rows-subgrid"
               style={{ gridRow: `1 / ${at + 3}` }}
             >
-              <Lane
-                lane={door}
-                under={typeof door.kept === "string" && <Kept kept={door.kept} view={view} />}
-                data-step={door.part}
-                className="pointer-events-auto col-start-1 col-end-3 grid grid-cols-subgrid gap-x-3 pe-2.5"
-                style={{
-                  gridRow: "-2",
-                  minHeight: high,
-                  marginTop: at === 0 ? layout.doorsLead - lift : undefined,
-                  marginBottom: at < view.doors.length - 1 ? DOORS_GAP : 0,
-                }}
-              />
+              {close ? (
+                <Stack
+                  lane={door}
+                  beside={kept}
+                  data-step={door.part}
+                  className="pointer-events-auto col-start-1 pe-2.5"
+                  style={row}
+                />
+              ) : (
+                <Lane
+                  lane={door}
+                  under={kept}
+                  data-step={door.part}
+                  className="pointer-events-auto col-start-1 col-end-3 grid grid-cols-subgrid gap-x-3 pe-2.5"
+                  style={row}
+                />
+              )}
               {wide > 0 && (
                 <Cell
                   pours={pours}
                   layer={order.layer(-1)}
-                  style={{ gridColumn: 3, gridRow: "1 / -2" }}
+                  style={{ gridColumn: last, gridRow: "1 / -2" }}
                 >
                   <Stream
                     {...looks.door(at)}
@@ -190,7 +216,11 @@ function Doors({ view, plan, layout, looks, order }: PartProps) {
         })}
       </ul>
       {plan.mouth && (
-        <Cell pours={pours} layer={order.layer(-1) + 1} style={{ gridColumn: 3, gridRow: WATER }}>
+        <Cell
+          pours={pours}
+          layer={order.layer(-1) + 1}
+          style={{ gridColumn: last, gridRow: WATER }}
+        >
           <Mouth of={plan.mouth} looks={looks} />
         </Cell>
       )}
@@ -283,6 +313,8 @@ function Step({
           data-step={step.part}
           className={cn(
             "pointer-events-auto col-start-1 flex flex-wrap items-start justify-between gap-x-2 ps-3 pe-2.5",
+            // A key under a remark stands clear of it.
+            layout.close && "gap-y-1",
             wide,
           )}
           style={{ gridRow: NOTES }}
@@ -303,8 +335,12 @@ function Step({
           {share}
         </span>
       )}
-      <StepWater {...{ view, plan, looks, order, at, many }} />
-      <Losses {...{ view, plan, at, many }} />
+      <StepWater {...{ view, plan, layout, looks, order, at, many }} />
+      {layout.close ? (
+        <Drops {...{ view, plan, looks, order, at, many }} row={WATER} />
+      ) : (
+        <Losses {...{ view, plan, at, many }} />
+      )}
     </li>
   );
 }
@@ -312,14 +348,19 @@ function Step({
 function StepWater({
   view,
   plan,
+  layout,
   looks,
   order,
   at,
   many,
-}: Pick<PartProps, "view" | "plan" | "looks" | "order"> & { at: number; many: number }) {
+}: Pick<PartProps, "view" | "plan" | "layout" | "looks" | "order"> & {
+  at: number;
+  many: number;
+}) {
   const section = plan.sections[at];
   const bed = plan.beds.find(({ from }) => from === at);
-  const falls = fallsAt(plan, at);
+  // Standing closer, each is drawn with its own row of words (`Drops`).
+  const falls = layout.close ? [] : fallsAt(plan, at);
   // Nothing stands after the last column without an end: a box that went past it would scroll.
   const isLast = at + many === view.steps.length && view.ends.length === 0;
   return (
@@ -439,6 +480,12 @@ function Ends({ id, view, plan, layout, looks, order }: PartProps) {
         const wide = plan.parts[at]!;
         const from = threadOf(plan.opens[at]!, wide);
         const band: Band = [stream, stream + wide];
+        const row = {
+          gridRow: "-2",
+          minHeight: high,
+          marginTop: -lift,
+          marginBottom: at < view.ends.length - 1 ? ENDS_GAP : 0,
+        };
         /** Where the water right over it ends, if there is any. */
         const over =
           plan.parts[at - 1] && !view.ends[at - 1]!.isUnknown
@@ -451,18 +498,23 @@ function Ends({ id, view, plan, layout, looks, order }: PartProps) {
             className="pointer-events-none col-span-full grid grid-cols-subgrid grid-rows-subgrid"
             style={{ gridRow: `1 / ${at + 3}` }}
           >
-            <Lane
-              lane={end}
-              figure={end.figure}
-              data-step={end.part}
-              className="pointer-events-auto col-start-2 -col-end-1 grid grid-cols-subgrid gap-x-4 ps-2.5"
-              style={{
-                gridRow: "-2",
-                minHeight: high,
-                marginTop: -lift,
-                marginBottom: at < view.ends.length - 1 ? ENDS_GAP : 0,
-              }}
-            />
+            {layout.close ? (
+              <Stack
+                lane={end}
+                beside={end.figure}
+                data-step={end.part}
+                className="pointer-events-auto col-start-2 ps-2.5"
+                style={row}
+              />
+            ) : (
+              <Lane
+                lane={end}
+                figure={end.figure}
+                data-step={end.part}
+                className="pointer-events-auto col-start-2 -col-end-1 grid grid-cols-subgrid gap-x-4 ps-2.5"
+                style={row}
+              />
+            )}
             {wide > 0 && (
               <Cell
                 pours={order.pours(view.steps.length)}
