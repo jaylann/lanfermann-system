@@ -286,6 +286,19 @@ const cutIn = (group: Element) =>
       .map((part) => part.textContent);
   });
 
+/** Twelve groups, of one figure to twelve. */
+const OneToTwelve = (props: StatGroupProps) =>
+  Array.from({ length: 12 }, (_, at) => (
+    <StatGroup key={at} {...props}>
+      {Array.from({ length: at + 1 }, (__, n) => (
+        <Stat key={n}>
+          <StatLabel>Karten</StatLabel>
+          <StatValue>{n + 1}</StatValue>
+        </Stat>
+      ))}
+    </StatGroup>
+  ));
+
 /**
  * As a test: from one figure to twelve, on every width a card may have, the group takes as few rows
  * as the figures need and divides them evenly over those. With `max`, no row has more than that.
@@ -295,16 +308,7 @@ export const DividedByWidth: Story = {
     <div data-testid="board">
       {[99, 4, 3].map((max) => (
         <div key={max} data-most={max}>
-          {Array.from({ length: 12 }, (_, at) => (
-            <StatGroup key={at} max={max === 99 ? undefined : max}>
-              {Array.from({ length: at + 1 }, (__, n) => (
-                <Stat key={n}>
-                  <StatLabel>Karten</StatLabel>
-                  <StatValue>{n + 1}</StatValue>
-                </Stat>
-              ))}
-            </StatGroup>
-          ))}
+          <OneToTwelve max={max === 99 ? undefined : max} />
         </div>
       ))}
     </div>
@@ -522,6 +526,41 @@ export const ColumnsOfThePage: Story = {
 };
 
 /**
+ * As a test: so does a compact group in a pane where two of its tiles have room, and beside a figure
+ * that takes two columns the last one keeps to its own.
+ */
+export const ColumnsOfThePageInAPane: Story = {
+  render: () => (
+    <div data-testid="board" className="flex flex-col gap-4">
+      {[{ max: 3 }, { minTileWidth: 168 }].map((says) => (
+        <div key={Object.keys(says)[0]} style={{ width: says.max ? 320 : 480 }}>
+          <Figures variant="compact" {...says} of={evening} className="[&>div]:grid-cols-3" />
+          <StatGroup variant="compact" {...says}>
+            {evening.map(({ label, value }, at) => (
+              <Stat key={label} className={at === 0 ? "col-span-2" : undefined}>
+                <StatLabel>{label}</StatLabel>
+                <StatValue>{value}</StatValue>
+              </Stat>
+            ))}
+          </StatGroup>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    for (const pane of canvas.getByTestId("board").children) {
+      const [columns, spanned] = [...pane.children].map(rowsOf);
+      await expect(columns!.map((row) => row.length)).toEqual([3]);
+      await expect(spanned!.map((row) => row.length)).toEqual([1, 2]);
+      const { right } = pane.getBoundingClientRect();
+      for (const row of [...columns!, ...spanned!]) {
+        await expect(row.at(-1)!.getBoundingClientRect().right).toBeCloseTo(right, 0);
+      }
+    }
+  },
+};
+
+/**
  * As a test, for axe: figures that are links make no list, and a page that names its entries
  * itself gets no second one inside them.
  */
@@ -701,16 +740,7 @@ export const LeastWidthDivides: Story = {
       {(["compact", "cards"] as const).flatMap((variant) =>
         [1, 2, 3, 4, undefined].map((max) => (
           <div key={`${variant}-${max}`} data-most={max ?? 99}>
-            {Array.from({ length: 12 }, (_, at) => (
-              <StatGroup key={at} variant={variant} max={max} minTileWidth={100}>
-                {Array.from({ length: at + 1 }, (__, n) => (
-                  <Stat key={n}>
-                    <StatLabel>Zelte</StatLabel>
-                    <StatValue>{n + 1}</StatValue>
-                  </Stat>
-                ))}
-              </StatGroup>
-            ))}
+            <OneToTwelve variant={variant} max={max} minTileWidth={100} />
           </div>
         )),
       )}

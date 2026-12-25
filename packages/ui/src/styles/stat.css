@@ -4,17 +4,18 @@
  * A row goes by the group's own width, not by the window's. The group is no size container for it,
  * as it has to keep taking its figures' width beside something else; only a compact one with a
  * `max` or a `minTileWidth` is, and as wide as its place. `auto-fit` alone puts as many into a row
- * as fit and leaves what is over in the last one, so eight figures stand six and two. Here a row takes no more than
- * an even division needs. The rows are as many as `auto-fit` would make, so the group never grows
- * taller for it: eight where six would fit stand four and four, five where four would fit stand
- * three and two.
+ * as fit and leaves what is over in the last one, so eight figures stand six and two. Here a row
+ * takes no more than an even division needs. The rows are as many as `auto-fit` would make, so the
+ * group never grows taller for it: eight where six would fit stand four and four, five where four
+ * would fit stand three and two.
  *
  * It is all said through the least width of a column, the one thing `auto-fit` goes by. A column a
  * little wider than 1/(n + 1) of the row lets no more than n stand in it. So the least width is
  * the largest of
  *
  *   - `--stat-least`, how narrow a figure may be: `--stat-tile`, which `minTileWidth` sets,
- *   - the width that keeps a row to `--stat-most`, the group's `max`,
+ *   - the width that keeps a row to `--stat-cap`: the group's `max` (`--stat-most`), and on a
+ *     phone two at most,
  *   - the width that keeps it to `--stat-even` as long as `--stat-next` have no room (or `max`
  *     does not let them), and a second such pair where two divisions follow each other.
  *
@@ -42,6 +43,7 @@
     --stat-tile: 10.5rem;
     --stat-least: min(100%, var(--stat-tile));
     --stat-most: 99;
+    --stat-cap: var(--stat-most);
     --stat-even: 99;
     --stat-next: 0;
     --stat-even-2: 99;
@@ -72,13 +74,13 @@
       minmax(
         max(
           var(--stat-least),
-          (100% + var(--stat-gap)) / (var(--stat-most) + 1) - var(--stat-gap) + 0.1px,
+          (100% + var(--stat-gap)) / (var(--stat-cap) + 1) - var(--stat-gap) + 0.1px,
           min(
             (100% + var(--stat-gap)) / (var(--stat-even) + 1) - var(--stat-gap) + 0.1px,
             max(
               (var(--stat-next) * (var(--stat-tile) + var(--stat-gap)) - var(--stat-gap) - 100%) *
                 100000,
-              (var(--stat-next) - var(--stat-most) - 0.5) * 100000px
+              (var(--stat-next) - var(--stat-cap) - 0.5) * 100000px
             )
           ),
           min(
@@ -86,7 +88,7 @@
             max(
               (var(--stat-next-2) * (var(--stat-tile) + var(--stat-gap)) - var(--stat-gap) - 100%) *
                 100000,
-              (var(--stat-next-2) - var(--stat-most) - 0.5) * 100000px
+              (var(--stat-next-2) - var(--stat-cap) - 0.5) * 100000px
             )
           )
         ),
@@ -151,25 +153,20 @@
     @media (width < 40rem) {
       :not([data-variant="compact"]) > & {
         --stat-last: 1 / -1;
+        --stat-cap: min(var(--stat-most), 2);
       }
       :not([data-variant="compact"], [data-min-tile]) > & {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      :not([data-variant="compact"], [data-min-tile]) > &:has(> :only-child),
-      :not([data-variant="compact"], [data-min-tile])[data-max="1"] > & {
+      :not([data-variant="compact"]) > &:has(> :only-child),
+      :not([data-variant="compact"])[data-max="1"] > & {
         grid-template-columns: minmax(0, 1fr);
-      }
-      /* Over the group's own `max`, which stands on the element. */
-      [data-min-tile]:not([data-variant="compact"], [data-max="1"]) > & {
-        --stat-most: 2 !important;
       }
     }
 
     /* A pane's small tiles: never fewer than two, unless `max` is one or a least width is said. */
-    [data-variant="compact"] > & {
-      --stat-tile: 7.5rem;
-    }
     [data-variant="compact"]:not([data-min-tile]) > & {
+      --stat-tile: 7.5rem;
       --stat-least: min((100% - var(--stat-gap)) / 2 - 0.1px, var(--stat-tile));
     }
 
@@ -178,14 +175,15 @@
        tiles with their gaps. Not where a figure takes two columns already, nor where a page sets the
        columns by a class of its own (`[&>div]:grid-cols-3`): how many those are is not known here. */
     @container stat-group (width < 23.5rem) {
-      [data-variant="compact"]:not([data-min-tile]) > & {
-        --stat-last: 1 / -1;
-      }
+      --stat-last: 1 / -1;
     }
     /* No query can ask for a width the caller says. So in a compact group with one of its own the
        last figure reaches over the column beside it by a margin, which is nothing unless the group
-       has room for two of its tiles and not for three. */
-    [data-variant="compact"][data-min-tile]:not([data-max="1"], [data-max="2"]) > & {
+       has room for two of its tiles and not for three. `:where()` leaves it as light as the query it
+       stands in for, so that what comes after still sets both back. */
+    :where([data-variant="compact"][data-min-tile]:not([data-max="1"], [data-max="2"]))
+      > &:not(:has(> :only-child)) {
+      --stat-last: auto;
       --stat-reach: calc(
         -1 *
           clamp(
@@ -244,10 +242,6 @@
      would have the browser style the page again with every change in it (has-rules.test.ts). */
   [data-slot="stat-group-figures"] > :last-child:nth-child(odd) {
     grid-column: var(--stat-last);
-  }
-  [data-variant="compact"][data-min-tile]
-    > [data-slot="stat-group-figures"]
-    > :last-child:nth-child(odd):not(:only-child) {
     margin-inline-end: var(--stat-reach);
   }
 

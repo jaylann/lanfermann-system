@@ -101,7 +101,6 @@ export function StatGroup({
 }: StatGroupProps) {
   const most = max !== undefined && max >= 1 ? max : undefined;
   const least = minTileWidth !== undefined && minTileWidth > 0 ? minTileWidth : undefined;
-  const follows = most !== undefined || least !== undefined;
   const list = role === undefined && !holdsPlainElement(children);
   return (
     <div
@@ -126,16 +125,9 @@ export function StatGroup({
       <div
         data-slot="stat-group-figures"
         className={cn("grid", variant === "ruled" && "overflow-clip")}
-        style={
-          follows
-            ? ({
-                "--stat-most": most,
-                "--stat-tile": least === undefined ? undefined : `${least / 16}rem`,
-              } as CSSProperties)
-            : undefined
-        }
+        style={{ "--stat-most": most, "--stat-tile": least && `${least / 16}rem` } as CSSProperties}
       >
-        <StatGroupScope list={list} lined={variant !== "compact" || follows}>
+        <StatGroupScope list={list} lined={variant !== "compact" || Boolean(most ?? least)}>
           {children}
         </StatGroupScope>
       </div>
