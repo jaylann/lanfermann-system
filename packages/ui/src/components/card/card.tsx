@@ -23,7 +23,7 @@ type DivProps = ComponentProps<"div">;
  * A card with a page behind it carries a `CardLink`, and is then one large key: raised in a key's
  * face, lit under the pointer, down under a press. It notices the link by itself, and `variant` is
  * not read, nor a `bg-*` of its own. A card without one only holds something and looks as it always
- * did: a card that is only read has no pointer light, since the light says that it can be pressed.
+ * did, without the light under the pointer: that light says that a card can be pressed.
  */
 export function Card({
   variant = "default",
