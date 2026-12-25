@@ -1,6 +1,6 @@
 import type { ComponentProps, CSSProperties } from "react";
 
-import { chartFormat, shareOptions } from "@/internal/chart/format";
+import { chartFormat, farApart, shareOptions } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { share, valueAxis } from "@/internal/chart/scale";
 import { fillStyle, troughFill } from "@/internal/trough";
@@ -105,7 +105,15 @@ export function Bullet({
         const domain: [number, number] = [0, end > 0 ? end : 1];
         const at = (amount: number) =>
           Number.isFinite(amount) ? Math.min(1, Math.max(0, share(amount, domain))) : 0;
-        const reached = item.target ? item.value / item.target : null;
+        // A value that is written as its goal is has reached it: „5,0 von 5,0 · 100 % vom Ziel“.
+        // Whether two are written the same is the same in every language, but in a short form, which
+        // `farApart` leaves to the numbers.
+        const reading = numbers ?? chartFormat(undefined, options);
+        const reached = !item.target
+          ? null
+          : farApart(reading, item.value, item.target) === 0
+            ? 1
+            : item.value / item.target;
         return (
           <li
             key={item.key ?? item.name}

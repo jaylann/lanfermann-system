@@ -13,7 +13,7 @@ import {
 
 import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
-import { axisFormat, chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
+import { axisFormat, chartFormat, type ChartNumberFormat, farApart } from "@/internal/chart/format";
 import {
   type PlotAside,
   plotAsideBox,
@@ -25,7 +25,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { FanFoot, fanWidth, LyingFan, StandingFan } from "./fan";
-import { endWith, gapOf, settled, type Step } from "./gap";
+import { endWith, gapOf, type Step } from "./gap";
 import { KeyRing } from "./keys";
 import { LyingMeasure, MeasureFoot, measureWidth, StandingMeasure } from "./measure";
 import { Readable, sayRest, type ShortfallPart, type ShortfallWords, type View } from "./view";
@@ -210,8 +210,9 @@ export function Shortfall({
   // The „und“ between names is a word: it is in the language the others are in.
   const spokenIn = wordsProp ? tag : provided;
   const names = useMemo(() => new Intl.ListFormat(spokenIn, { type: "conjunction" }), [spokenIn]);
-  const { value: write } = chartFormat(tag, format);
-  const gap = settled(gapOf(from, to, steps, reversed), (value) => write(value) === write(0));
+  const numbers = chartFormat(tag, format);
+  const { value: write } = numbers;
+  const gap = gapOf(from, to, steps, reversed, (one, other) => farApart(numbers, one, other));
   const live = useLive();
   // From where it ends to the goal, or to the end of the steps where they go over it.
   const best = reversed ? Math.min : Math.max;

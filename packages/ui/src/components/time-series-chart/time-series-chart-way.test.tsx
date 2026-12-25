@@ -418,6 +418,29 @@ describe("a place in a ranking", () => {
     expect(one).not.toMatch(/fehlt|Platz /);
   });
 
+  it("is there where the place reads as the target, on either side of it", () => {
+    const format = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+    const target = { value: 5, label: "Ziel" };
+    const at = (value: number) =>
+      ranked({
+        data: [...places.slice(0, 3), { tag: "2026-11-18", umsatz: value }],
+        format,
+        target,
+      });
+    for (const value of [5.04, 5, 4.96]) {
+      expect(words(at(value)), String(value)).toMatch(/Heute am Ziel/);
+      expect(words(at(value))).not.toMatch(/fehl|0,0|über dem Ziel|Ziel erreicht/);
+      expect(said(at(value)).reached).toBe("erreicht am 18. November");
+      expect(at(value)).toMatch(/way-answer"[^>]*text-success/);
+      // No line and no bar for a distance nobody reads.
+      expect(at(value)).toMatch(/inset\((\S+)px 3px (\S+)px 3px round 2px\)/);
+      const [, top, foot] = /inset\((\S+)px 3px (\S+)px 3px/.exec(at(value))!;
+      expect(Number(top) + Number(foot)).toBe(240);
+    }
+    expect(words(at(5.06))).toMatch(/Heute fehlen 0,1 Plätze/);
+    expect(words(at(4.94))).toMatch(/Heute über dem Ziel 0,1 Plätze/);
+  });
+
   it("speaks English", () => {
     const english = draw(
       <LocaleProvider locale="en">
@@ -425,6 +448,97 @@ describe("a place in a ranking", () => {
       </LocaleProvider>,
     );
     expect(words(english)).toContain("Expected to be short by 1 place");
+  });
+});
+
+describe("an end that is written as its target is", () => {
+  const text = (markup: string) =>
+    markup
+      // The words alone: an axis has a nought of its own.
+      .replace(/^.*data-slot="time-series-chart-way"/s, "<")
+      .replace(/<table.*<\/table>/s, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ");
+  const ending = (weiter: number, props: Partial<TimeSeriesChartProps<Day>> = {}) =>
+    html({
+      data: days.map((day, index) => (index === days.length - 1 ? { ...day, weiter } : day)),
+      target: { value: 780, label: "Ziel" },
+      ...props,
+    });
+
+  it("is there, though what lies between them would be written as an amount", () => {
+    // 779.6 and 780.4 are both 780 €, and 0.8 € between them would be 1 €.
+    const markup = ending(779.6, { target: { value: 780.4, label: "Ziel" } });
+    expect(text(markup)).toContain("Voraussichtlich am Ziel");
+    expect(text(markup)).not.toMatch(/fehlen|\b[01] €/);
+    // The poorer end of what is possible is not.
+    expect(markup).not.toMatch(/way-answer"[^>]*text-success/);
+  });
+
+  it("is there from above and for what is to stay under it, and else says the rest", () => {
+    expect(text(ending(780.4))).toContain("Voraussichtlich am Ziel");
+    expect(text(ending(780.4, { better: "less" }))).toContain("Voraussichtlich am Ziel");
+    expect(text(ending(781, { better: "less" }))).toMatch(/Voraussichtlich zu viel 1 €/);
+    expect(text(ending(779))).toMatch(/Es fehlen voraussichtlich 1 €/);
+    expect(text(ending(781))).toMatch(/Voraussichtlich über dem Ziel 1 €/);
+  });
+
+  it("is short by what the two numbers show where the rest alone would be written as nothing", () => {
+    // 779.4 reads „779 €“, 779.8 „780 €“.
+    const markup = ending(779.4, { target: { value: 779.8, label: "Ziel" } });
+    expect(text(markup)).toMatch(/Es fehlen voraussichtlich 1 €/);
+    expect(said(markup)).not.toHaveProperty("reached");
+  });
+
+  it("goes by what a function writes, and speaks English", () => {
+    const format = (amount: number) => `${Math.round(amount / 60)} h`;
+    expect(text(ending(779, { format }))).toContain("Voraussichtlich am Ziel");
+    expect(text(ending(700, { format }))).toMatch(/Es fehlen voraussichtlich 1 h/);
+    const english = draw(
+      <LocaleProvider locale="en">
+        {chart({ target: { value: 780.3, label: "Goal" }, ahead: { key: "weiter" } })}
+      </LocaleProvider>,
+    );
+    expect(text(english)).toContain("Expected to be at the goal");
+  });
+
+  it("is so „Jetzt“ on a chart whose points are no days", () => {
+    const data = [5.9, 5.4, 5.04].map((umsatz, at) => ({ tag: `2026-0${at + 1}-01`, umsatz }));
+    const format = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+    const target = { value: 5, label: "Ziel" };
+    const props = { data, format, target, ahead: undefined, interval: "month" } as const;
+    expect(text(html({ ...props, reversed: true }))).toContain("Jetzt am Ziel");
+    expect(
+      text(
+        draw(<LocaleProvider locale="en">{chart({ ...props, reversed: true })}</LocaleProvider>),
+      ),
+    ).toContain("Now at the goal");
+  });
+
+  it("never is where the two read apart, whatever writes them", () => {
+    // „4“ of „5“ in a short form without decimals, and „12 h“ of „13 h“.
+    const short = { notation: "compact", maximumFractionDigits: 0 } as const;
+    expect(text(ending(4.4, { target: { value: 4.6, label: "Ziel" }, format: short }))).toMatch(
+      /Es fehlen voraussichtlich 1 /,
+    );
+    const format = (minutes: number) => `${Math.floor(minutes / 60)} h`;
+    const markup = ending(775, { target: { value: 785, label: "Ziel" }, format });
+    expect(text(markup)).toMatch(/Es fehlen voraussichtlich 1 h/);
+    expect(said(markup)).not.toHaveProperty("reached");
+  });
+
+  it("is short by what a short form still writes, though both ends read the same", () => {
+    const format = { style: "currency", currency: "EUR", notation: "compact" } as const;
+    const target = { value: 1_540_000, label: "Ziel" };
+    expect(text(ending(1_460_000, { target, format }))).toMatch(
+      /Es fehlen voraussichtlich 80.000 €/,
+    );
+  });
+
+  it("is what a step reaches that ends there", () => {
+    const lift = { label: "mit dem Schritt", value: 419.6 };
+    const markup = ending(780, { target: { value: 1200, label: "Ziel" }, lift });
+    expect(said(markup).fork).toContain("damit ist das Ziel erreicht");
   });
 });
 

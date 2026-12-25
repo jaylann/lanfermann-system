@@ -512,6 +512,49 @@ export const newcomer = make({
   ],
 });
 
+/** Its places with a decimal each, and an aim that is one of them. */
+const fifth = {
+  ...place,
+  format: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+  digits: 2,
+  target: 5,
+} as const;
+
+/** On 5.03 today, which reads as its aim, with five weeks to go and nobody to say what they bring. */
+export const readsThere = make({
+  ...fifth,
+  ahead: 35,
+  knots: [
+    [0, 9.4],
+    [60, 8.1],
+    [110, 6.6],
+    [170, 5.03],
+  ],
+});
+
+/** On its way to 5.04, which reads as its aim, and may still fall short of it. */
+export const endsThere = make({
+  ...fifth,
+  knots: [
+    [0, 9.4],
+    [60, 8.1],
+    [110, 7.4],
+    [170, 6.42],
+  ],
+  middle: [
+    [60, 5.4],
+    [133, 5.04],
+  ],
+  low: [
+    [60, 4.6],
+    [133, 4.1],
+  ],
+  high: [
+    [60, 6.1],
+    [133, 6.2],
+  ],
+});
+
 /** The mean of the last hundred reviews of the courses, from 1 to 5. */
 export const ratings = make({
   label: "Bewertung der Kurse",

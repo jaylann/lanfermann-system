@@ -1052,8 +1052,24 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   news. (picked overnight 2026-12-24, Justin to confirm; #707)
   `distance` puts a dimension line at the end of the plot, a tick at the target and one where the
   line ends; shorter than 32px, where it would look like a letter, it is a plain bar (with a step on
-  it, it keeps its ticks). The figure carries no sign, as its words say on which side it is. The words
-  stand beside it at the height of what they name: the target's on its line, the end's on its own,
+  it, it keeps its ticks). The figure carries no sign, as its words say on which side it is.
+  **What reads as its target has reached it.** Where the end and the target are written the same, 4.97
+  and 5 as „5,0“, there is no distance on whichever side it lies: „Heute“ or „Voraussichtlich“ and then
+  large „am Ziel“ ("Today" or "Expected to be", "at the goal"; by month „Jetzt“, "Now"), no line is drawn,
+  and the day from which on it stays there is told by the same rule. In lower case, as it goes on from the
+  small word. Not „Ziel erreicht“: under „Voraussichtlich“ it reads as done, and a line that was better and
+  falls back to its target does not reach it. A `Shortfall` keeps that, as no word of time stands before it.
+  (picked overnight 2026-12-25, Justin to confirm; #753)
+  Written apart is never reached: the figure is the real difference, or where that would read „0,0“ the
+  least the format has words for, so „4,9“ is „0,1“ short of „5,0“. And a format that writes a small
+  amount finer than the two (a short form, significant digits, a band of its own) says what is missing
+  though both read the same: „1,5 Mio. €“ of „1,5 Mio. €“, „es fehlen 80.000 €“, which "reached" would hide.
+  One rule for the parts that say how far a value is from its goal (`farApart` in
+  `internal/chart/format.ts`): the chart, a `Shortfall` beside it and the share of a `Bullet`.
+  `WithinLimits` goes the other way on purpose: it adds decimals until its figure agrees with its verdict.
+  Not taken: a tolerance of our own, too wide for one format and too narrow for the next.
+  (picked overnight 2026-12-25, Justin to confirm; #753)
+  The words stand beside it at the height of what they name: the target's on its line, the end's on its own,
   the figure in the middle of the distance or, where that is too short for it, under the rest. From
   42rem down they are rows under the chart, by a container query, so the server draws the final
   picture and nothing is measured. Where a part beside the chart says how far it is, leave
@@ -1611,7 +1627,7 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - **A value nobody knows is no 0**: it has a chip in italics and a dashed band to where it would
     begin, no piece, and the figure says that it goes without them.
   - Where the steps just reach the goal it says „Kann reichen“, where they go over it by how much, and
-    where nothing is missing „Ziel erreicht“; what would be written as „0 €“ is nothing. The mark then stands within the pile, which the bar is as
+    where nothing is missing „Ziel erreicht“, which is so where the end is written as the goal is. The mark then stands within the pile, which the bar is as
     long as; a goal that was passed without any step stands under it, and not on a lying bar, which
     begins at the end. No green: that a sum of „bis zu“ reaches a goal is no success yet.
   - **Nothing is measured, and lying it is drawn once.** There is a layout per step of width, ten of them.
@@ -1634,7 +1650,7 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     under a card whose heading has the figure.
 - `Bullet` is goals and where they stand: a thin bar for the value, a tick across it for the
   goal, quiet bands behind for poor, fair and good, and the figures in words („38.400 € von
-  50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the
+  50.000 € · 77 % vom Ziel“; a value written as its goal is has 100 %). Each row keeps its own scale; narrow, the figures go under the
   name. The scale runs 4px inside the track's round ends, so the value's cap sits in the
   track's end, centred on the same point; each band ends round, as the track does (Justin,
   2026-11-21). In forced colours, which drop every wash, the track keeps an edge in `GrayText`,

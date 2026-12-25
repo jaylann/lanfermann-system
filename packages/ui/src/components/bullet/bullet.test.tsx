@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { LocaleProvider } from "@/locale/locale";
+
 import { Bullet } from "./bullet";
 
 const fills = (html: string) => [...html.matchAll(/--fill:([^;"]+)/g)].map((match) => match[1]);
@@ -26,6 +28,46 @@ describe("the bar of a goal", () => {
     expect(html).not.toMatch(/clip-path:[^;"]*NaN/);
     // The goal keeps its place on a scale that ends at 100, not at the scale's end.
     expect(html).toContain("translate:-20% 0%");
+  });
+
+  it("is all of the goal where both are written the same, and no more", () => {
+    const text = (value: number, target: number) =>
+      renderToStaticMarkup(
+        <Bullet
+          aria-label="Ziele"
+          data={[{ name: "Bewertung", value, target }]}
+          format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+        />,
+      )
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    expect(text(4.96, 5)).toBe("Bewertung 5,0 von 5,0 · 100 % vom Ziel");
+    expect(text(5.04, 5)).toBe("Bewertung 5,0 von 5,0 · 100 % vom Ziel");
+    expect(text(4.94, 5)).toBe("Bewertung 4,9 von 5,0 · 99 % vom Ziel");
+  });
+
+  it("has the same share in every language, also where a short form reads the same in one", () => {
+    const said = (locale: "de" | "en", value: number, format: Intl.NumberFormatOptions) =>
+      /(\d+)\s*% (?:vom Ziel|of target)/.exec(
+        renderToStaticMarkup(
+          <LocaleProvider locale={locale}>
+            <Bullet
+              aria-label="Ziele"
+              data={[{ name: "Umsatz", value, target: 12_449 }]}
+              format={format}
+            />
+          </LocaleProvider>,
+        ).replace(/<[^>]+>/g, ""),
+      )?.[1];
+    // “12K of 12K” in English, „12.300 von 12.449“ in German.
+    for (const [format, value, share] of [
+      [{ notation: "compact" }, 12_300, "99"],
+      [{ notation: "compact", maximumFractionDigits: 0 }, 11_600, "93"],
+      [{ maximumSignificantDigits: 2 }, 11_600, "93"],
+      [{ maximumFractionDigits: 0 }, 12_448.6, "100"],
+    ] as const)
+      expect([said("de", value, format), said("en", value, format)]).toEqual([share, share]);
   });
 
   it("does not divide by a goal of zero", () => {

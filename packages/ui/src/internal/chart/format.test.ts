@@ -8,6 +8,7 @@ import {
   chartFormat,
   type ChartFormatFunction,
   type ChartNumberFormat,
+  farApart,
   writesWhole,
 } from "./format";
 import { valueAxis } from "./scale";
@@ -437,5 +438,88 @@ describe("a format that is a function", () => {
     const pairs: ChartFormatFunction = (amount, { locale }) =>
       `${Math.round(amount)} ${words[locale]!.toLowerCase()}`;
     expect(writesWhole(pairs, "en-US")).toBe(true);
+  });
+});
+
+describe("how far a value is from its goal to who reads both", () => {
+  const one = chartFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const euros = chartFormat("en-US", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  });
+
+  it("is nothing where both are written the same, on either side", () => {
+    expect(farApart(one, 4.97, 5)).toBe(0);
+    expect(farApart(one, 5.03, 5)).toBe(0);
+    // Between them lies what would be written as €1.
+    expect(farApart(euros, 779.6, 780.4)).toBe(0);
+  });
+
+  it("is what lies between them where that is written as something", () => {
+    expect(farApart(one, 7.5, 3)).toBe(4.5);
+    expect(farApart(euros, 4380, 8400)).toBe(4020);
+    expect(farApart(euros, -20, 20)).toBe(40);
+  });
+
+  it("is the least there are words for where the two read apart and the rest would be nothing", () => {
+    expect(one.value(farApart(one, 4.94, 4.96))).toBe("0,1");
+    expect(euros.value(farApart(euros, 779.4, 779.8))).toBe("€1");
+    const share = chartFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
+    expect(share.value(farApart(share, 0.494, 0.496))).toBe("1\u00a0%");
+    const short = chartFormat("de-DE", { notation: "compact", maximumFractionDigits: 0 });
+    expect([4.4, 4.6, farApart(short, 4.4, 4.6)].map(short.value)).toEqual(["4", "5", "1"]);
+  });
+
+  it("goes by the text of a function, and never calls two that read apart the same", () => {
+    const hours = chartFormat("de-DE", (minutes) => `${Math.floor(minutes / 60)} h`);
+    expect(farApart(hours, 100, 70)).toBe(0);
+    expect(hours.value(farApart(hours, 125, 115))).toBe("1 h");
+    expect(farApart(hours, 300, 70)).toBe(230);
+    // It has no words for any amount.
+    const words = chartFormat("de-DE", (amount) => (amount === 5 ? "da" : "0"));
+    expect(farApart(words, 4, 5)).toBe(1);
+  });
+
+  it("is nothing where only the adding of floats lies between them, also at an edge of rounding", () => {
+    const whole = chartFormat("de-DE", { maximumFractionDigits: 0 });
+    // „3“ and „4“, and the same amount.
+    expect([3.4999999999999996, 3.5].map(whole.value)).toEqual(["3", "4"]);
+    expect(farApart(whole, 3.4999999999999996, 3.5)).toBe(0);
+    expect(farApart(whole, 3.4999, 3.5)).toBeGreaterThan(0);
+  });
+
+  it("is what is missing where the format writes that finer than the two", () => {
+    const short = chartFormat("de-DE", {
+      ...{ style: "currency", currency: "EUR" },
+      notation: "compact",
+    });
+    const million = (amount: number) => short.value(amount);
+    expect(million(1_460_000)).toBe(million(1_540_000));
+    expect(farApart(short, 1_460_000, 1_540_000)).toBe(80_000);
+    const rough = chartFormat("de-DE", { maximumSignificantDigits: 2 });
+    expect(farApart(rough, 1_210, 1_240)).toBe(30);
+    // Not where nothing would be written of that either, or no more than the least: „3“ of „3“.
+    const whole = chartFormat("de-DE", { notation: "compact", maximumFractionDigits: 0 });
+    expect(farApart(whole, 4.1, 4.4)).toBe(0);
+    expect(farApart(whole, 2.58, 3.15)).toBe(0);
+    // Of bands the one of small amounts may be finer, and is not always asked.
+    const bands = chartFormat("de-DE", [
+      { below: 1, options: { maximumSignificantDigits: 2 } },
+      { options: { maximumFractionDigits: 0 } },
+    ]);
+    expect(farApart(bands, 22.9, 23.2)).toBeCloseTo(0.3);
+    expect(farApart(bands, 220.6, 221.9)).toBeCloseTo(1.3);
+    expect(farApart(bands, 219.6, 220.4)).toBeCloseTo(0.8);
+  });
+
+  it("never is nothing of what is no number", () => {
+    for (const [a, b] of [
+      [NaN, 5],
+      [5, NaN],
+      [NaN, NaN],
+    ] as const)
+      expect(farApart(one, a, b)).toBeNaN();
+    expect(farApart(one, 5, Infinity)).toBe(Infinity);
   });
 });
