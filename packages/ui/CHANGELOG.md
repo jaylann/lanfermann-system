@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.35.0](https://github.com/jaylann/lanfermann-system/compare/v0.34.0...v0.35.0) (2026-12-25)
+
+
+### Features
+
+* **ui:** divide a group's figures evenly, and read them as a list ([#732](https://github.com/jaylann/lanfermann-system/issues/732)) ([30356d9](https://github.com/jaylann/lanfermann-system/commit/30356d92d121a1786eae822eca92e86ce651d78b))
+* **ui:** draw a lying shortfall once, with a word and a language per step ([#733](https://github.com/jaylann/lanfermann-system/issues/733)) ([f85b564](https://github.com/jaylann/lanfermann-system/commit/f85b56404bc29f0367a00ebf71e183765b0c4430))
+* **ui:** hold one chart by itself against its usual level ([a5deb9c](https://github.com/jaylann/lanfermann-system/commit/a5deb9c509d8ca9fa463ec881e62c22a0909bd4e))
+* **ui:** hold one chart by itself against its usual level ([5cb0dad](https://github.com/jaylann/lanfermann-system/commit/5cb0dad6eea537b80165bc78f69a804b12b792c7)), refs [#713](https://github.com/jaylann/lanfermann-system/issues/713)
+* **ui:** judge a rate against an estimated usual, and hide a plot's scale ([#723](https://github.com/jaylann/lanfermann-system/issues/723)) ([1335c2e](https://github.com/jaylann/lanfermann-system/commit/1335c2ee8bafdfe2edefb29c11aeb6cd2eef4f3f)), refs [#715](https://github.com/jaylann/lanfermann-system/issues/715)
+* **ui:** keep a river across beside a pane, with its words closer ([f25a716](https://github.com/jaylann/lanfermann-system/commit/f25a7169567fc6e7726d6350d23b7e1d378617de))
+* **ui:** keep a river across beside a pane, with its words closer ([c395f37](https://github.com/jaylann/lanfermann-system/commit/c395f377a7b44449763d784e2dd0f5ec7cc354e8)), refs [#737](https://github.com/jaylann/lanfermann-system/issues/737)
+* **ui:** keep a slider's mark past the scale's end from being pressed ([#730](https://github.com/jaylann/lanfermann-system/issues/730)) ([9dd5975](https://github.com/jaylann/lanfermann-system/commit/9dd5975a87a840530826d51774583da64ca2cade)), refs [#711](https://github.com/jaylann/lanfermann-system/issues/711)
+* **ui:** keep an unknown number's word by an id, and a tight prompt's settings ([#731](https://github.com/jaylann/lanfermann-system/issues/731)) ([11b3e4a](https://github.com/jaylann/lanfermann-system/commit/11b3e4a5f48fc730a7078b2a50dc6d0f4bf2be61))
+* **ui:** keep the keyboard's place clear of a box's fade ([#706](https://github.com/jaylann/lanfermann-system/issues/706)) ([273f0c3](https://github.com/jaylann/lanfermann-system/commit/273f0c36993561e056fb1ce8d8d6f4578de422e2))
+* **ui:** leave the counts of a masked outlier plot to be read ([#725](https://github.com/jaylann/lanfermann-system/issues/725)) ([ddf9eea](https://github.com/jaylann/lanfermann-system/commit/ddf9eeac26af0d825fe5e9ea96084ba771555169))
+* **ui:** let a chart write its figures by a function ([176fc02](https://github.com/jaylann/lanfermann-system/commit/176fc02d298d1734eef220b6ceb12c5cb5ff8eb6))
+* **ui:** let a chart write its figures by a function ([63985e7](https://github.com/jaylann/lanfermann-system/commit/63985e760dff9ed2c19b364c27e1f73c636d27b4))
+* **ui:** let a menu's plain rows say a detail at their end ([996ebe0](https://github.com/jaylann/lanfermann-system/commit/996ebe09e5df4702229dbeb0e8d8f0f39cb75d21))
+* **ui:** let a menu's plain rows say a detail at their end ([73b418d](https://github.com/jaylann/lanfermann-system/commit/73b418d402fb7fbdbc193711b546340c78bcc36b))
+* **ui:** let an expectation know chance per day, or only the least of it ([#722](https://github.com/jaylann/lanfermann-system/issues/722)) ([c210f3d](https://github.com/jaylann/lanfermann-system/commit/c210f3d562955dc83b2fa2f5ed6f2e1fbaf9e55f))
+* **ui:** let each source of a WithinLimits answer for itself, and a ring say its own word ([#727](https://github.com/jaylann/lanfermann-system/issues/727)) ([678d87d](https://github.com/jaylann/lanfermann-system/commit/678d87d9fdb5c9b6278efed71a18fc9285b4cb56))
+* **ui:** let lanes say their own figures, on the server too ([#720](https://github.com/jaylann/lanfermann-system/issues/720)) ([7a7dcc3](https://github.com/jaylann/lanfermann-system/commit/7a7dcc3618f81e9392826d734847bb0410d35a1f))
+* **ui:** say the way to an aim for a place in a ranking ([#728](https://github.com/jaylann/lanfermann-system/issues/728)) ([cb64441](https://github.com/jaylann/lanfermann-system/commit/cb644417343c474b45114d793094ebdcd8afd4e4))
+* **ui:** say what each kind came to, and read a stair from outside ([#710](https://github.com/jaylann/lanfermann-system/issues/710)) ([73fbc1e](https://github.com/jaylann/lanfermann-system/commit/73fbc1e05ebe089496dbde7104ca74b9fd17af33)), refs [#702](https://github.com/jaylann/lanfermann-system/issues/702)
+* **ui:** set a table closer in a pane, and mark what nobody counted in bars ([#716](https://github.com/jaylann/lanfermann-system/issues/716)) ([382283f](https://github.com/jaylann/lanfermann-system/commit/382283f33fd55bbcc7672b704931fdb5b2ca2105))
+
+
+### Bug Fixes
+
+* **ui:** choose a chart's dates by the room their labels need ([f061a71](https://github.com/jaylann/lanfermann-system/commit/f061a71f87e3095001a4884ca336e0ca25968367))
+* **ui:** choose a chart's dates by the room their labels need ([e279b8d](https://github.com/jaylann/lanfermann-system/commit/e279b8d3005457b8cea4a7dee157c1e55ed843d7))
+* **ui:** count only a list that gives way as squeezed in a sheet ([b29579f](https://github.com/jaylann/lanfermann-system/commit/b29579f639f026c3b0f413c150673bb1904c3198))
+* **ui:** draw a minus before the currency where the language writes it there ([afac0d7](https://github.com/jaylann/lanfermann-system/commit/afac0d784500b41c32ebdb667dcb8359d1868dfa))
+* **ui:** give the focus back as a menu or a sheet closes, not once it has faded ([3a18ce5](https://github.com/jaylann/lanfermann-system/commit/3a18ce5e5249d1ed27585324ba937101d05fd5bd))
+* **ui:** give the focus back as a menu or a sheet closes, not once it has faded ([4fee5c0](https://github.com/jaylann/lanfermann-system/commit/4fee5c09cac7b0fc6c74641be489cc633cb84784))
+* **ui:** keep a sheet to the room it has, and fade it where it goes on ([2928733](https://github.com/jaylann/lanfermann-system/commit/2928733908cc1190803d735a92a23b92ba9e3ce1))
+* **ui:** keep a sheet to the room it has, and fade it where it goes on ([247f567](https://github.com/jaylann/lanfermann-system/commit/247f567052ee9eb573430552e3d950f4c352a5f2)), refs [#724](https://github.com/jaylann/lanfermann-system/issues/724)
+* **ui:** keep an edge date of the stairs whose neighbour went too ([c8b67e2](https://github.com/jaylann/lanfermann-system/commit/c8b67e2e1b3f3b96405f02838002a053b7c298b1))
+* **ui:** keep the first days under a rate apart at any width ([6f2aaf8](https://github.com/jaylann/lanfermann-system/commit/6f2aaf884ae74dae6c0d73b610fe6223e4dcc7d7))
+* **ui:** keep the first days under a rate apart at any width ([5b67a16](https://github.com/jaylann/lanfermann-system/commit/5b67a166979e8453f5a00e6a92bc376556537271)), refs [#746](https://github.com/jaylann/lanfermann-system/issues/746)
+* **ui:** keep the focus on its key as a river across changes its form ([dc4e9dc](https://github.com/jaylann/lanfermann-system/commit/dc4e9dcf48366850bc3eb5a46937945e7795b554))
+* **ui:** keep the focus on its key as a river across changes its form ([a572bb9](https://github.com/jaylann/lanfermann-system/commit/a572bb9662be198d6de9ad147959eb43b34507a2)), refs [#745](https://github.com/jaylann/lanfermann-system/issues/745)
+* **ui:** keep the marks of a WithinLimits before their words as a box scrolls ([#741](https://github.com/jaylann/lanfermann-system/issues/741)) ([ee1839c](https://github.com/jaylann/lanfermann-system/commit/ee1839cee57533689f936ff0e55e33181a4d7124))
+* **ui:** leave a long list and a running scroll alone when a sheet is measured ([b61273d](https://github.com/jaylann/lanfermann-system/commit/b61273d2b95253633f89616de81045587c39f9ad)), refs [#724](https://github.com/jaylann/lanfermann-system/issues/724)
+* **ui:** name a link or a heading by the whole text of its BreakAt ([955dd88](https://github.com/jaylann/lanfermann-system/commit/955dd88f8880f4b10f2870e62157f9cafadcb543))
+* **ui:** name a link or a heading by the whole text of its BreakAt ([219e6d5](https://github.com/jaylann/lanfermann-system/commit/219e6d51298fc8352d409e5034b806bca4dec875))
+* **ui:** name a new year and what happened before the days beside them ([151a29e](https://github.com/jaylann/lanfermann-system/commit/151a29ebaa6c072555d55fffe4b9562a010f6dfc))
+* **ui:** reckon a closer river with its notes and what stands over its end ([863f8cf](https://github.com/jaylann/lanfermann-system/commit/863f8cfde7e8a00daef7d682421b5b6171768efe)), refs [#737](https://github.com/jaylann/lanfermann-system/issues/737)
+* **ui:** tell a river's links apart by where they lead as the focus moves ([1690a7a](https://github.com/jaylann/lanfermann-system/commit/1690a7a5499731c1931b211dafe2b0de7bccd816))
+
 ## [0.34.0](https://github.com/jaylann/lanfermann-system/compare/v0.33.0...v0.34.0) (2026-12-24)
 
 
