@@ -7,6 +7,7 @@ import { Heading } from "@/components/heading/heading";
 import { Slider, SliderControl, SliderLabel, SliderValue } from "@/components/slider/slider";
 import { shownOf } from "@/components/time-series-chart/story-markers";
 import { cn } from "@/lib/cn";
+import { LocaleProvider } from "@/locale/locale";
 
 import { RateChart, type RateChartProps } from "./rate-chart";
 import {
@@ -269,6 +270,41 @@ export const Empty: Story = {
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 520 } } },
   render: () => <Rate title={orderRate} markers={events} />,
+};
+
+/** As a test: the first days under the plot stand apart at any width, and there is never one alone. */
+export const DatesApart: Story = {
+  render: () => (
+    <div data-testid="box" className="flex flex-col gap-6">
+      {(["de", "en"] as const).map((locale) => (
+        <LocaleProvider key={locale} locale={locale}>
+          <RateChart label={`Bestellquote, ${locale}`} data={shop} of="Besuchen" markers={events} />
+          <RateChart label={`Reklamationsquote, ${locale}`} data={parcels} of="Paketen" />
+        </LocaleProvider>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await document.fonts.ready;
+    const box = canvas.getByTestId("box");
+    const wrong: string[] = [];
+    for (let width = 280; width <= 1300; width += 12) {
+      box.style.width = `${width}px`;
+      for (const row of canvasElement.querySelectorAll(".chart-ticks")) {
+        const days = [...row.querySelectorAll("span")].flatMap((day) => {
+          const { left, right, width: wide } = day.getBoundingClientRect();
+          return wide > 0 ? [{ text: day.textContent, left, right }] : [];
+        });
+        if (days.length < 2) wrong.push(`${width}: only ${days[0]?.text}`);
+        days.slice(1).forEach((day, index) => {
+          const before = days[index]!;
+          // 6px as reckoned from the letters, which the drawn ones may miss by a little.
+          if (day.left < before.right + 4) wrong.push(`${width}: ${before.text} | ${day.text}`);
+        });
+      }
+    }
+    await expect(wrong).toEqual([]);
+  },
 };
 
 /** The list of what happened that is open: it stands at the end of the page. */

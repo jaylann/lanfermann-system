@@ -1826,6 +1826,10 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - What happened stands in the strip under the plot (`marks`), never over it, where its lines would
     run through the shares written there. Its list names the share of its stretch, as the light in the
     plot runs over it.
+  - Up to 14 stretches are named by their first day, all of them or every second, third … one. The days
+    keep the 6px the dates of every chart keep (#746): a finer step waits for the width that has room
+    for it, and does not leave out one day here and there. A stretch that has only begun stands closer
+    to the one before it: the day beside it waits alone. (picked overnight 2026-12-25, Justin to confirm)
   - From 41 stretches on the ground is evened out over neighbours counted on about as many: a saw
     of single counts said nothing. Each is still judged by its own count, the ground never says
     otherwise at any of them, and one counted on far more keeps its own narrow room.
