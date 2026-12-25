@@ -17,7 +17,10 @@ const slides = ["styles/slides.css", "slides/player/chrome.css"];
 /** Every stylesheet there is: what `styles.css`, `slides.css` and the player define. */
 export const libraryStyles = over("styles.css", ...slides);
 
-/** One of the smaller ways in, and the whole one it stands in for. */
+/**
+ * One of the smaller ways in, as it is called (`charts.css`): Tailwind's input for an app with it
+ * and what it stands on, and for one with the whole stylesheet in its place.
+ */
 export type EntryStyles = { name: string; css: string; whole: string };
 
 /**

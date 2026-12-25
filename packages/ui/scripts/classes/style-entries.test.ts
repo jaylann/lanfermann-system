@@ -11,9 +11,10 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 /** A module as the build writes it. */
 const file = (name: string, text: string) => ({ name, text });
 
-const entry = (name: string, modules: string[], css = "") => ({
+const entry = (name: string, modules: string[], css = "", rules = "") => ({
   name,
   css: `@import "tailwindcss" source(none);\n${css}`,
+  whole: `@import "tailwindcss" source(none);\n${css}\n${rules}`,
   modules: new Set(modules),
 });
 
@@ -68,14 +69,9 @@ describe("the rules of a stylesheet", () => {
   ];
   /** What the entry lacks of `rules`, when it has none of them. */
   const missing = async (rules: string, css = "") =>
-    (
-      await missingRules(
-        entry("charts.css", ["chart.js"], css),
-        `@import "tailwindcss" source(none);\n${css}\n${rules}`,
-        files,
-        root,
-      )
-    ).map(({ selector, declaration }) => `${selector} { ${declaration} }`);
+    (await missingRules(entry("charts.css", ["chart.js"], css, rules), files, root)).map(
+      ({ selector, declaration }) => `${selector} { ${declaration} }`,
+    );
 
   it("are missed when a class of the modules is made of them", async () => {
     expect(await missing("@utility plot { stroke: red; }")).toEqual([".plot { stroke: red }"]);

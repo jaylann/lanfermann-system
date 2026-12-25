@@ -13,27 +13,19 @@ import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import ts from "typescript";
 
+import type { EntryStyles } from "../library-styles.ts";
 import { carriedBy, mayMeet } from "./carried.ts";
 import { type Atom, atomsOf, keyOf } from "./css-atoms.ts";
 import type { BuiltFile } from "./lost-classes.ts";
 
-/** A stylesheet an app can import, with those it stands on. */
-export type StyleEntry = {
-  /** As it is called: `charts.css`. */
-  name: string;
-  /** Tailwind's input for an app with this entry and what it stands on, and no other. */
-  css: string;
-  /** The modules an app with that input has the classes of, named from `dist`. */
-  modules: Set<string>;
-};
+/** A stylesheet an app can import, and the modules of `dist` it then has the classes of. */
+export type StyleEntry = EntryStyles & { modules: Set<string> };
 
 /** The modules of `dist` that the `@source` lines of a stylesheet reach, by Tailwind's own scan. */
 export async function modulesOf(css: string, base: string, dist: string): Promise<Set<string>> {
   const { sources } = await compile(css, { base, onDependency: () => {} });
-  const scanner = new Scanner({ sources });
-  scanner.scan();
   return new Set(
-    scanner.files
+    new Scanner({ sources }).files
       .filter((file) => file.endsWith(".js"))
       .map((file) => relative(dist, file).replaceAll("\\", "/")),
   );
@@ -94,9 +86,6 @@ const word = (name: string) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`);
 const namesPart = (selector: string) =>
   /\.(?!dark\b)|\[(?!data-(?:theme|mode|density)\b)/.test(selector);
 
-/** A rule of the whole stylesheet that an entry lacks although its parts may need it. */
-export type MissingRule = { entry: string; selector: string; declaration: string };
-
 /** Tailwind's sheet for some classes, as an app would build it, in atoms. */
 async function atomsFor(css: string, base: string, classes: string[]): Promise<Atom[]> {
   const compiler = await compile(css, { base, onDependency: () => {} });
@@ -104,16 +93,15 @@ async function atomsFor(css: string, base: string, classes: string[]): Promise<A
 }
 
 /**
- * The rules an app loses that has `entry` in place of the whole stylesheet (`whole`, Tailwind's
- * input for it): both are built with the classes of the entry's modules, and what only the whole
- * one has is asked whether it could meet these modules.
+ * The rules an app loses that has `entry` in place of the whole stylesheet although its parts may
+ * need them: both are built with the classes of the entry's modules, and what only the whole one
+ * has is asked whether it could meet these modules.
  */
 export async function missingRules(
   entry: StyleEntry,
-  whole: string,
   files: BuiltFile[],
   base: string,
-): Promise<MissingRule[]> {
+): Promise<Atom[]> {
   const scan = (some: BuiltFile[]) =>
     new Scanner({}).scanFiles(some.map(({ text }) => ({ content: text, extension: "js" })));
   const ownFiles = files.filter(({ name }) => entry.modules.has(name));
@@ -148,7 +136,7 @@ export async function missingRules(
     return (namesPart(selector) && meets(selector)) || isUnset(property);
   };
 
-  return (await atomsFor(whole, base, classes))
-    .filter((atom) => !keys.has(keyOf(atom)) && isNeeded(atom))
-    .map(({ selector, declaration }) => ({ entry: entry.name, selector, declaration }));
+  return (await atomsFor(entry.whole, base, classes)).filter(
+    (atom) => !keys.has(keyOf(atom)) && isNeeded(atom),
+  );
 }

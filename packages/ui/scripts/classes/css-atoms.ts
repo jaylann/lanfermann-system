@@ -39,8 +39,10 @@ export function splitAt(text: string, separator: string): string[] {
   return pieces.map((piece) => piece.trim().replaceAll(/\s+/g, " ")).filter(Boolean);
 }
 
-/** Where the block that opens at `open` closes. */
-function closeOf(css: string, open: number): number {
+/** Where the bracket that opens at `open` closes, a brace or a parenthesis. */
+export function closeOf(css: string, open: number): number {
+  const opening = css[open];
+  const closing = opening === "(" ? ")" : "}";
   let depth = 0;
   let quote = "";
   for (let index = open; index < css.length; index++) {
@@ -48,10 +50,10 @@ function closeOf(css: string, open: number): number {
     if (char === "\\") index++;
     else if (quote) quote = char === quote ? "" : quote;
     else if (char === '"' || char === "'") quote = char;
-    else if (char === "{") depth++;
-    else if (char === "}" && --depth === 0) return index;
+    else if (char === opening) depth++;
+    else if (char === closing && --depth === 0) return index;
   }
-  throw new Error("A block of the stylesheet is not closed.");
+  throw new Error("A bracket of the stylesheet is not closed.");
 }
 
 /**

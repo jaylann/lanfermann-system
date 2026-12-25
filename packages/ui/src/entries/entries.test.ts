@@ -132,6 +132,17 @@ describe("the README's list of the families", () => {
   });
 });
 
+/** The slots written in the parts of a component's folder. */
+const slotsOf = (folder: string) =>
+  new Set(
+    readdirSync(resolve(src, "components", folder), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx") && !/\.(stories|test)\.tsx$/.test(file))
+      .flatMap((file) => [
+        ...read(`components/${folder}/${file}`).matchAll(/data-slot(?:=|": )"([\w-]+)"/g),
+      ])
+      .map(([, slot]) => slot!),
+  );
+
 describe("the hint in development", () => {
   it("looks for a slot of every folder a family registers, and for no other", () => {
     expect(Object.keys(entryParts).sort()).toEqual(families);
@@ -139,46 +150,24 @@ describe("the hint in development", () => {
       const slots = [entryParts, borrowedParts].flatMap(
         (parts: Record<string, string>) => parts[name]?.split(" ") ?? [],
       );
-      const folders = foldersOf(name);
-      const written = new Map(
-        folders.map((folder) => [
-          folder,
-          readdirSync(resolve(src, "components", folder), { recursive: true, encoding: "utf8" })
-            .filter((file) => file.endsWith(".tsx") && !/\.(stories|test)\.tsx$/.test(file))
-            .map((file) => read(`components/${folder}/${file}`))
-            .join("\n"),
-        ]),
-      );
-      const holds = (folder: string, slot: string) =>
-        written.get(folder)!.includes(`data-slot="${slot}"`) ||
-        written.get(folder)!.includes(`"data-slot": "${slot}"`);
-      for (const folder of folders)
+      const written = foldersOf(name).map((folder) => ({ folder, has: slotsOf(folder) }));
+      for (const { folder, has } of written)
         expect(
-          slots.some((slot) => holds(folder, slot)),
+          slots.some((slot) => has.has(slot)),
           `${folder} in ${name}`,
         ).toBe(true);
-      for (const slot of slots)
-        expect(
-          folders.some((folder) => holds(folder, slot)),
-          `${slot} in ${name}`,
-        ).toBe(true);
+      expect(slots.filter((slot) => !written.some(({ has }) => has.has(slot)))).toEqual([]);
     }
   });
 
   it("looks for every part the README names that has a slot of its name", () => {
+    // Those that hold others of the list are found by them.
+    const found = ["message-attachments", "reflow-tile"];
     for (const [name, parts] of listed()) {
-      const slots = entryParts[name as keyof typeof entryParts].split(" ");
+      const slots = [...entryParts[name as keyof typeof entryParts].split(" "), ...found];
       for (const part of parts) {
         const slot = part.replaceAll(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
-        // One that holds others of the list is found by them.
-        if (slot === "message-attachments" || slot === "reflow-tile") continue;
-        const folder = resolve(src, "components", exported.get(part)!);
-        const isWritten = readdirSync(folder, { encoding: "utf8" })
-          .filter((file) => /^(?!.*\.(stories|test)\.).*\.tsx$/.test(file))
-          .some((file) =>
-            readFileSync(resolve(folder, file), "utf8").includes(`data-slot="${slot}"`),
-          );
-        if (isWritten) expect(slots, part).toContain(slot);
+        if (slotsOf(exported.get(part)!).has(slot)) expect(slots, part).toContain(slot);
       }
     }
   });
@@ -194,14 +183,8 @@ describe("the hint in development", () => {
   });
 
   it("is on no part of the base", () => {
-    const base = foldersOf("base");
-    const slots = new Set(Object.values(entryParts).join(" ").split(" "));
-    for (const folder of base)
-      for (const file of readdirSync(resolve(src, "components", folder), { encoding: "utf8" }))
-        if (/^(?!.*\.(stories|test)\.).*\.tsx$/.test(file))
-          for (const [, slot] of read(`components/${folder}/${file}`).matchAll(
-            /data-slot="([\w-]+)"/g,
-          ))
-            expect(slots.has(slot!), `${slot} of ${folder}`).toBe(false);
+    const slots = Object.values(entryParts).join(" ").split(" ");
+    const ofBase = new Set(foldersOf("base").flatMap((folder) => [...slotsOf(folder)]));
+    expect(slots.filter((slot) => ofBase.has(slot))).toEqual([]);
   });
 });

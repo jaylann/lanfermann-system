@@ -2,7 +2,7 @@
  * What the elements of some built modules may carry (slots, attributes, classes), read from their
  * text, and whether a selector could meet one of them.
  */
-import { splitAt } from "./css-atoms.ts";
+import { closeOf, splitAt } from "./css-atoms.ts";
 import { type BuiltFile, stringsOf } from "./lost-classes.ts";
 
 /** What one file writes. */
@@ -81,17 +81,6 @@ function isOthers(attribute: string, value: string | undefined, own: Carried, al
   return inOneFile(all) && !inOneFile(own);
 }
 
-/** The end of the bracket that opens at `open`. */
-function closing(text: string, open: number): number {
-  let depth = 0;
-  for (let index = open; index < text.length; index++) {
-    if (text[index] === "\\") index++;
-    else if (text[index] === "(") depth++;
-    else if (text[index] === ")" && --depth === 0) return index;
-  }
-  return text.length;
-}
-
 /** What a selector asks of an element: a function of selectors, an attribute, a class. */
 const ASKED =
   /:(is|where|has|not)\(|\[([\w-]+)(?:([~|^$*]?)=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?[^\]]*\]|\.((?:\\.|[\w-])+)/g;
@@ -108,7 +97,7 @@ export function mayMeet(selector: string, own: Carried, all: Carried): boolean {
     const value = double ?? single ?? bare;
     if (pseudo) {
       const open = match.index + match[0].length - 1;
-      const close = closing(selector, open);
+      const close = closeOf(selector, open);
       const list = splitAt(selector.slice(open + 1, close), ",");
       if (pseudo !== "not" && !list.some((each) => mayMeet(each, own, all))) return false;
       asked.lastIndex = close + 1;

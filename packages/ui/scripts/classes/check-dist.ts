@@ -44,7 +44,7 @@ function fail(what: string, lines: string[]) {
   process.exitCode = 1;
 }
 
-const entries: (StyleEntry & { whole: string })[] = [];
+const entries: StyleEntry[] = [];
 for (const entry of entryStyles)
   entries.push({ ...entry, modules: await modulesOf(entry.css, root, dist) });
 
@@ -80,7 +80,7 @@ for (const entry of entries)
   fail(
     `Rules of src/styles that ${entry.name} leaves out although its parts may need them. Import ` +
       "their partial there, or in base.css where a second entry needs it:",
-    (await missingRules(entry, entry.whole, files, root)).map(
+    (await missingRules(entry, files, root)).map(
       ({ selector, declaration }) => `${selector} { ${declaration.slice(0, 80)} }`,
     ),
   );
