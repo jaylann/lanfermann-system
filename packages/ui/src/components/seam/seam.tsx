@@ -87,7 +87,9 @@ const plates: Record<
   below: {
     depth: "depth-seam-lit",
     notch: "down",
-    under: "bg-(--seam-above)",
+    // It ends a pixel early, under the plate: at a zoom that is no whole number its last row
+    // would show through the plate as a line across the page.
+    under: "bottom-px bg-(--seam-above)",
     layers: [
       "-translate-y-px bg-(--depth-seam-edge) forced-colors:bg-[color:CanvasText]",
       "bg-(--seam-below) bg-[linear-gradient(var(--depth-seam-hi),var(--depth-seam-hi))]",
