@@ -103,7 +103,7 @@ export const Cards: Story = {
 
 /** Each band with its dot and its word, then the words of what nobody knows, the empty ones last. */
 export const Grouped: Story = {
-  parameters: { visual: { viewport: { width: 1024, height: 900 } } },
+  parameters: { visual: { viewport: { width: 1024, height: 1000 } } },
   render: () => <Demo view="nach-feuchte" />,
 };
 
@@ -121,7 +121,7 @@ export const Filtered: Story = {
 };
 
 export const Phone: Story = {
-  parameters: { visual: { viewport: { width: 390, height: 900 } } },
+  parameters: { visual: { viewport: { width: 390, height: 1040 } } },
   render: () => <Demo view="nach-feuchte" />,
 };
 

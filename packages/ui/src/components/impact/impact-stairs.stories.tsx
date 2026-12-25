@@ -224,7 +224,7 @@ export const Active: Story = {
 
 /** Its others, open in their place. */
 export const Open: Story = {
-  parameters: { visual: { viewport: { width: 1240, height: 1080 } } },
+  parameters: { visual: { viewport: { width: 1240, height: 1140 } } },
   render: (args) => {
     const open = (box: HTMLDivElement | null) =>
       box?.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();

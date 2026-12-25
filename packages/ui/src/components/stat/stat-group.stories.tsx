@@ -97,7 +97,7 @@ export const Default: Story = {
 
 /** On a phone they stand two by two, and words in a figure's place wrap as a label does. */
 export const Phone: Story = {
-  parameters: { visual: { viewport: { width: 390, height: 560 } } },
+  parameters: { visual: { viewport: { width: 390, height: 600 } } },
   render: () => (
     <Card>
       <CardBar>
@@ -149,7 +149,7 @@ export const OnCards: Story = {
  * run to its edges, and the figures stand under its title.
  */
 export const UnderATitle: Story = {
-  parameters: { visual: { viewport: { width: 820, height: 720 } } },
+  parameters: { visual: { viewport: { width: 820, height: 800 } } },
   render: () => (
     <div className="flex flex-col gap-4">
       <Card data-testid="header">
@@ -188,7 +188,7 @@ const evening: Figure[] = [
 export const CompactMax: Story = {
   parameters: { visual: { viewport: { width: 860, height: 330 } } },
   render: () => (
-    <div className="flex items-start gap-4">
+    <div lang="de" className="flex items-start gap-4">
       <Card className="w-110 p-5">
         <Figures variant="compact" max={3} of={evening} />
       </Card>

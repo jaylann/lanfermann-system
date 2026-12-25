@@ -22,7 +22,7 @@ const meta = {
   parameters: {
     layout: "padded",
     visual: {
-      viewport: { width: 1000, height: 460 },
+      viewport: { width: 1000, height: 500 },
       target: `${MARK}[data-mark="67"]:visible`,
     },
   },
@@ -135,7 +135,7 @@ export const WithValues: Story = {
 /** On a phone what a mark says stands over the chart, so its day stays in sight. */
 export const OnAPhone: Story = {
   name: "On a phone",
-  parameters: { visual: { viewport: { width: 390, height: 460 } } },
+  parameters: { visual: { viewport: { width: 390, height: 500 } } },
   render: () => <Visitors />,
 };
 

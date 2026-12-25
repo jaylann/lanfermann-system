@@ -233,14 +233,14 @@ const BESIDE = "w-[46.875rem] max-w-full";
  */
 export const BesideAPane: Story = {
   args: { ...lessons, doors: [], ends: undefined, defaultSelected: null },
-  parameters: { visual: { viewport: { width: 820, height: 560 } } },
+  parameters: { visual: { viewport: { width: 820, height: 600 } } },
   render: inCard("Probestunden im Schuljahr", BESIDE),
 };
 
 /** With doors and an end as well: each name stands over its count, and beside that what it is worth. */
 export const BesideAPaneWhole: Story = {
   args: { defaultSelected: "answer" },
-  parameters: { visual: { viewport: { width: 820, height: 480 } } },
+  parameters: { visual: { viewport: { width: 820, height: 520 } } },
   render: inCard("Fundsachen seit Juli", BESIDE),
 };
 

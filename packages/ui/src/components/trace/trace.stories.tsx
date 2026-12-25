@@ -103,7 +103,7 @@ export const Failed: Story = {
       <TraceStep title="Drei Mahnungen entworfen" meta="4 s" />
       <TraceStep status="error" title="Versand fehlgeschlagen" meta="1 von 3" defaultOpen>
         <p>
-          Die Mahnung zu <Code>RE-2026-115</Code> ging nicht hinaus: Für die Brauerei Giesinger Hof
+          Die Mahnung zu <Code>RE-2026-115</Code> ging nicht hinaus: Für die Brauerei Auenhof Nord
           ist keine E-Mail-Adresse hinterlegt.
         </p>
       </TraceStep>

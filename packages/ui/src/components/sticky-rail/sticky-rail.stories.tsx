@@ -61,10 +61,10 @@ const FOLDERS: Folder[] = [
 const CUSTOMERS = [
   ["Bäckerei Kornprobst", "Bad Aibling"],
   ["Friseursalon Haarscharf", "München"],
-  ["Brauerei Giesinger Hof", "München"],
+  ["Brauerei Auenhof Nord", "München"],
   ["Metzgerei Obermaier", "Wasserburg"],
   ["Blumen Seidl", "Prien"],
-  ["Café Fräulein Grüneis", "München"],
+  ["Café Morgenlicht am Hang", "München"],
   ["Zimmerei Lechner", "Traunstein"],
   ["Optik Sonnleitner", "Rosenheim"],
   ["Elektro Wagner", "Kolbermoor"],

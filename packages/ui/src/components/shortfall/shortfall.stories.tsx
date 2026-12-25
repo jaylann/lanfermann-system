@@ -292,7 +292,7 @@ export const SeveralLying: Story = {
  * in the page, of which each width takes its own chips and its own numbers.
  */
 export const EveryWidth: Story = {
-  parameters: { visual: { viewport: { width: 1200, height: 980 } } },
+  parameters: { visual: { viewport: { width: 1200, height: 1080 } } },
   render: () => (
     <div className="flex flex-col gap-10">
       {[1120, 760, 520, 340, 190].map((width) => (

@@ -28,10 +28,10 @@ const INVOICES = [
   { id: "RE-2026-118", customer: "Schreinerei Huber", amount: 2380 },
   { id: "RE-2026-117", customer: "Bäckerei Kornprobst", amount: 4165 },
   { id: "RE-2026-116", customer: "Friseursalon Haarscharf", amount: 892.5 },
-  { id: "RE-2026-115", customer: "Brauerei Giesinger Hof", amount: 6902 },
+  { id: "RE-2026-115", customer: "Brauerei Auenhof Nord", amount: 6902 },
   { id: "RE-2026-114", customer: "Metzgerei Obermaier", amount: 1547 },
   { id: "RE-2026-113", customer: "Blumen Seidl", amount: 714 },
-  { id: "RE-2026-112", customer: "Café Fräulein Grüneis", amount: 3094 },
+  { id: "RE-2026-112", customer: "Café Morgenlicht am Hang", amount: 3094 },
   { id: "RE-2026-111", customer: "Zimmerei Lechner", amount: 5236 },
   { id: "RE-2026-110", customer: "Optik Sonnleitner", amount: 1309 },
 ];
@@ -49,7 +49,7 @@ const TOPICS = [
 
 const FOLDERS = [
   { id: "hochzeit-kornprobst", name: "Hochzeit Kornprobst", pictures: 412 },
-  { id: "hoffest-giesinger", name: "Hoffest Giesinger", pictures: 186 },
+  { id: "hoffest-auenhof", name: "Hoffest Auenhof", pictures: 186 },
   { id: "richtfest-lechner", name: "Richtfest Lechner", pictures: 94 },
   { id: "portraets-haarscharf", name: "Porträts Haarscharf", pictures: 58 },
   { id: "produktfotos-seidl", name: "Produktfotos Seidl", pictures: 120 },

@@ -235,7 +235,7 @@ const WithPlaceholder = () => (
 
 /** A placeholder that needs a second line has it: the field is as tall as the words in italics. */
 export const PlaceholderOnTwoLines: Story = {
-  parameters: { visual: { viewport: { width: 420, height: 380 } } },
+  parameters: { visual: { viewport: { width: 420, height: 400 } } },
   render: () => (
     <div className="flex flex-col gap-6">
       {[384, 374, 364].map((width) => (
