@@ -35,8 +35,8 @@ export const sheetFades = { "data-scroll-fade": "y", "data-scroll-bar": "quiet" 
  * And the popup's classes. It scrolls only while it goes on (`data-overflow`): a sheet that fits cuts
  * nothing that reaches over its edge, a ring or a badge. In a column that is as high as it may be
  * (`data-capped`) only a part that scrolls by itself, or says so (`min-h-0`), gives way; a card that clips
- * would lose what it holds. Where that is not enough the sheet scrolls, and such a part gets its height
- * back too. `:where`, so that any class on the part itself wins.
+ * would lose what it holds. Where that is not enough, or leaves a list less than two rows, the sheet
+ * scrolls, and such a part gets its height back too. `:where`, so that any class on the part itself wins.
  */
 export const sheetScrolls = [
   "peer/sheet relative min-h-0 data-overflow:overflow-x-clip data-overflow:overflow-y-auto data-overflow:overscroll-contain",

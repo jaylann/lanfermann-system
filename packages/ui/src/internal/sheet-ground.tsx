@@ -12,13 +12,27 @@ function capOf(box: Element): number {
   return maxHeight.endsWith("px") ? parseFloat(maxHeight) : Infinity;
 }
 
+const isAtCap = (box: HTMLElement) => box.offsetHeight >= capOf(box) - 1;
+
+const scrollsItself = (box: Element) => /auto|scroll/.test(getComputedStyle(box).overflowY);
+
+/** The least a list in a sheet is squeezed to, in px: two rows. */
+const LEAST = 80;
+
+/** Whether `part`, a list in a sheet, was squeezed below what one can read. */
+const isSqueezed = (part: Element) =>
+  scrollsItself(part) && part.clientHeight < Math.min(LEAST, part.scrollHeight, capOf(part)) - 1;
+
 /**
  * Whether a sheet goes on past its end. Only one that is as high as it may be does, by its room (its
  * positioner's height) or by a `max-h` of its own: what reaches over the edge of any other, an arrow or a
- * badge, stands there on purpose. One that scrolls whatever it holds, as a list does, is asked nothing
- * else. It is looked at as it would open now, without what an earlier size has left on it, so that a
- * sheet whose window was low for a moment is the same afterwards. `data-capped` tells its parts not to
- * give way, in a column only: in a row they would give up their width.
+ * badge, stands there on purpose. One that scrolls whatever it holds needs no cap. A sheet whose own
+ * list would be squeezed to less than two rows goes on as well, and the list gets its height back.
+ *
+ * It is looked at as it would open now, without what an earlier size has left on it, so that a sheet
+ * whose window was low for a moment is the same afterwards. `data-capped` tells its parts not to give
+ * way, in a column only: in a row they would give up their width. A part whose height has a transition
+ * (a list with `transition-all`) is looked at again and again until it rests.
  */
 function goesOn(sheet: HTMLElement): boolean {
   const positioner = sheet.parentElement;
@@ -28,13 +42,13 @@ function goesOn(sheet: HTMLElement): boolean {
   const { overflow } = sheet.dataset;
   delete sheet.dataset.overflow;
   delete sheet.dataset.capped;
-  const { overflowY, flexDirection } = getComputedStyle(sheet);
-  const cap = Math.min(capOf(sheet), capOf(positioner));
-  const capped = sheet.offsetHeight >= cap - 1;
-  if (capped && flexDirection === "column") sheet.dataset.capped = "";
-  const scrolls = overflowY === "auto" || overflowY === "scroll";
-  const on = (capped || scrolls) && sheet.scrollHeight - sheet.clientHeight > 1;
-  if (on && overflow) sheet.dataset.overflow = overflow;
+  const capped = isAtCap(sheet) || isAtCap(positioner);
+  if (capped && getComputedStyle(sheet).flexDirection === "column") sheet.dataset.capped = "";
+  const on =
+    (capped || scrollsItself(sheet)) &&
+    (sheet.scrollHeight - sheet.clientHeight > 1 || [...sheet.children].some(isSqueezed));
+  // So that its edges are read with every part at its height.
+  if (on) sheet.dataset.overflow = overflow ?? "end";
   if (sheet.scrollTop !== scrollTop) sheet.scrollTop = scrollTop;
   return on;
 }
@@ -48,15 +62,22 @@ function goesOn(sheet: HTMLElement): boolean {
  * without a control in it still scrolls with the arrow keys. It carries `sheetFades` and
  * `sheetScrolls`, and the positioner `sheetRoom`. The edges are watched from here because this is
  * mounted exactly as long as the popup is, while it fades out too.
+ *
+ * `list` is for a sheet that is one long list and always scrolls: there is nothing to decide, and laying
+ * out a thousand rows twice more would be felt.
  */
-export function SheetGround() {
+export function SheetGround({ list = false }: { list?: boolean }) {
   const sheet = useRef<HTMLElement | null>(null);
   const ground = useGround();
   const groundMode = useGroundMode();
   const own = useCallback((element: HTMLDivElement | null) => {
     sheet.current = element?.parentElement?.querySelector(":scope > [data-scroll-fade]") ?? null;
+    if (!element || !sheet.current) return;
+    // As far inside the positioner as the sheet, which may have a margin.
+    const { marginTop, marginRight, marginBottom, marginLeft } = getComputedStyle(sheet.current);
+    element.style.inset = [marginTop, marginRight, marginBottom, marginLeft].join(" ");
   }, []);
-  useScrollEdges(sheet, "y", undefined, { goesOn });
+  useScrollEdges(sheet, "y", undefined, { goesOn: list ? undefined : goesOn });
   return (
     <div
       ref={own}

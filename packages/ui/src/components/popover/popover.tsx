@@ -39,8 +39,8 @@ export type PopoverContentProps = PopoverPrimitive.Popup.Props &
  * with a `max-h-80` of its own: what does not fit scrolls in it and fades at the edge where it goes on,
  * as in a `ScrollFade`. A sheet that fits is not a scrolling box and cuts nothing.
  *
- * A list in it that scrolls by itself (a `ScrollFade`, `overflow-y-auto`) gives way first, so a title over
- * it stays in sight; nothing else is squeezed. For one that stands deeper inside, the part of the sheet
+ * A list in it that scrolls by itself (a `ScrollFade`, `overflow-y-auto`) gives way first, down to two
+ * rows, so a title over it stays in sight; nothing else is squeezed. For one that stands deeper inside, the part of the sheet
  * around it takes `min-h-0`. A header that sticks to the top of the sheet would fade with it:
  * `data-fade-edges="end"` leaves the top as it is.
  */

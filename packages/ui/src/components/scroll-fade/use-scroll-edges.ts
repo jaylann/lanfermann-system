@@ -10,7 +10,8 @@ export type ScrollEdgesOptions = {
   /**
    * For a box that scrolls only while it has to (a sheet): whether it goes on at all, since a part that
    * reaches over its edge on purpose looks the same to the browser. Asked when a size in the box
-   * changes and when it has come in, never while it scrolls. A function that stays the same.
+   * changes and when it has come in, but never while it scrolls: looking at it may stop the scroll, so
+   * it is asked once that has come to rest. A function that stays the same.
    */
   goesOn?: (box: HTMLElement) => boolean;
 };
@@ -22,11 +23,13 @@ export const SCROLLING_HOLD = 600;
  * Says on `element` that it scrolls: `data-scrolling` from the first `mark` until `hold` ms have
  * passed without another. Call `mark` on every scroll event and `stop` when the box is let go.
  * Each mark starts the one timer again; the attribute is written only when it comes and goes,
- * so a run of scroll events touches the element's style once.
+ * so a run of scroll events touches the element's style once. `rested` is called once it has come to rest,
+ * not where the box is let go.
  */
 export function scrollingFlag(
   element: { dataset: DOMStringMap },
   hold: number = SCROLLING_HOLD,
+  rested?: () => void,
 ): { mark: () => void; stop: () => void } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
@@ -37,7 +40,10 @@ export function scrollingFlag(
     mark() {
       if (timer === undefined) element.dataset.scrolling = "";
       else clearTimeout(timer);
-      timer = setTimeout(settle, hold);
+      timer = setTimeout(() => {
+        settle();
+        rested?.();
+      }, hold);
     },
     stop() {
       if (timer === undefined) return;
@@ -126,15 +132,20 @@ export function useScrollEdges(
     let verdict: { fits: boolean; visible: number; total: number } | undefined;
     let resting: ReturnType<typeof setTimeout> | undefined;
     // Set by the observers: a size changed, whether or not the extent did.
-    let sized = true;
+    let sized = false;
+    // Whether the box goes on at all, and whether that has to be asked again.
     let on = true;
+    let asks = goesOn !== undefined;
     const judge = () => {
       resting = undefined;
       verdict = { ...extentOf(scroller, axis), fits: fitsWithoutTargets(scroller, axis) };
     };
     const update = () => {
       frame = 0;
-      if (goesOn && sized) on = goesOn(scroller);
+      if (goesOn && asks && scroller.dataset.scrolling === undefined) {
+        on = goesOn(scroller);
+        asks = false;
+      }
       const { visible, total } = extentOf(scroller, axis);
       const over = total - visible;
       if (over <= 1 || over > TARGET_REACH || !drawsTargets(scroller)) {
@@ -175,7 +186,9 @@ export function useScrollEdges(
     const schedule = () => {
       frame ||= requestAnimationFrame(update);
     };
-    const scrolling = scrollingFlag(scroller);
+    const scrolling = scrollingFlag(scroller, SCROLLING_HOLD, () => {
+      if (asks) schedule();
+    });
     const scrolled = () => {
       scrolling.mark();
       schedule();
@@ -194,6 +207,7 @@ export function useScrollEdges(
     // The box, and what it holds: the overflow changes when either changes its size.
     const changed = () => {
       sized = true;
+      asks = goesOn !== undefined;
       schedule();
     };
     const arrived = ({ target }: Event) => {

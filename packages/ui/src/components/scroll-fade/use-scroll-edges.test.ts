@@ -91,6 +91,20 @@ describe("scrollingFlag", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("says once that the box has come to rest, and not that it was let go", () => {
+    const { box } = fakeBox();
+    const marked: boolean[] = [];
+    const flag = scrollingFlag(box, 100, () => marked.push("scrolling" in box.dataset));
+    flag.mark();
+    flag.mark();
+    vi.advanceTimersByTime(100);
+    expect(marked).toEqual([false]);
+    flag.mark();
+    flag.stop();
+    vi.advanceTimersByTime(200);
+    expect(marked).toEqual([false]);
+  });
+
   it("leaves the box as it was when let go before any scroll", () => {
     const { box, writes } = fakeBox();
     scrollingFlag(box).stop();

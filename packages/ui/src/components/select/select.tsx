@@ -443,7 +443,7 @@ export function SelectContent({
             rows
           )}
         </SelectPrimitive.Popup>
-        {!searched && <SheetGround />}
+        {!searched && <SheetGround list />}
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
   );

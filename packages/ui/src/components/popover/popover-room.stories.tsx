@@ -553,19 +553,26 @@ export const ListGivesWay: Story = {
   play: async (context) => {
     const seen: { faded: boolean; list: number; sheet: number }[] = [];
     let sheet: HTMLElement | undefined;
-    await inWindows([320, 150, 320], async () => {
+    await inWindows([320, 175, 192, 150, 320], async () => {
       if (!sheet) ({ sheet } = await opened(context));
       await frames(8);
+      // Scrolled to its key: a lower or higher window moves that, and the sheet waits for it to rest.
+      sheet.scrollTop = sheet.scrollHeight;
+      await frames(2);
+      await waitFor(() => expect(sheet).not.toHaveAttribute("data-scrolling"), { timeout: 3000 });
+      await frames(4);
       seen.push({
         faded: isFaded(sheet),
         list: part("list").clientHeight,
         sheet: sheet.offsetHeight,
       });
     });
-    const [before, low, after] = seen;
+    const [before, ...lower] = seen;
+    const after = lower.pop();
     await expect(before!.faded).toBe(false);
-    await expect(before!.list).toBeGreaterThan(60);
-    await expect(low).toMatchObject({ faded: true, list: 288 });
+    await expect(before!.list).toBeGreaterThanOrEqual(79);
+    // Too low for two rows of the list: it has its whole height, and the sheet scrolls to its end.
+    for (const low of lower) await expect(low).toMatchObject({ faded: true, list: 288 });
     await expect(after).toEqual(before);
   },
 };
@@ -650,5 +657,87 @@ export const OpensAgainAsItLeaves: Story = {
       await expect(getComputedStyle(again.ground!).opacity).toBe("1");
       await expect(again.sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(height);
     });
+  },
+};
+
+/** As a test: a part that grows while the sheet scrolls does not stop the scroll. */
+export const GrowsWhileItScrolls: Story = {
+  render: () => (
+    <Sheet>
+      <PopoverTitle>Termine</PopoverTitle>
+      {[...rows, ...rows, ...rows, ...rows].map((row, index) => (
+        <button key={index} type="button" className="h-9 text-left">
+          {row}
+        </button>
+      ))}
+      <div data-part="more" style={{ height: 10 }} />
+    </Sheet>
+  ),
+  play: async (context) => {
+    await inWindows([300], async () => {
+      const { sheet } = await opened(context);
+      sheet.scrollTo({ top: 1500, behavior: "smooth" });
+      await waitFor(() => expect(sheet.scrollTop).toBeGreaterThan(20));
+      part("more").style.height = "30px";
+      await waitFor(() => expect(sheet.scrollTop).toBeCloseTo(1500, 0), { timeout: 3000 });
+      // It is looked at again once the scroll has come to rest, and stays where it is.
+      await waitFor(() => expect(sheet).not.toHaveAttribute("data-scrolling"), { timeout: 3000 });
+      await frames(4);
+      await expect(sheet.scrollTop).toBeCloseTo(1500, 0);
+      await expect(sheet.dataset.overflow).toBe("start end");
+    });
+  },
+};
+
+/** As a test: a sheet with a margin of its own keeps to its room as well, its ground behind it. */
+export const WithAMargin: Story = {
+  render: () => (
+    <Sheet className="my-2">
+      <PopoverTitle>Termine</PopoverTitle>
+      {rows.map((row) => (
+        <button key={row} type="button" className="text-left">
+          {row}
+        </button>
+      ))}
+    </Sheet>
+  ),
+  play: async (context) => {
+    await inWindows([240], async (height) => {
+      const { sheet, ground } = await opened(context);
+      const [box, behind] = [sheet.getBoundingClientRect(), ground!.getBoundingClientRect()];
+      await expect(box.bottom).toBeLessThanOrEqual(height);
+      await expect(isFaded(sheet)).toBe(true);
+      await expect(behind.top).toBeCloseTo(box.top, 0);
+      await expect(behind.bottom).toBeCloseTo(box.bottom, 0);
+    });
+  },
+};
+
+/**
+ * As a test: the list of a `Select` always scrolls, so nothing is tried out on it when its window changes.
+ * With a thousand rows each try would be a frame that stands still.
+ */
+export const LongListIsLeftAlone: Story = {
+  render: () => <Woods />,
+  play: async ({ canvas, userEvent }) => {
+    const removed: (string | null)[] = [];
+    let watch: MutationObserver | undefined;
+    await inWindows([240, 300], async () => {
+      if (!watch) {
+        await userEvent.click(canvas.getByRole("combobox", { name: /Holz/ }));
+        await waitFor(() => expect(parts().sheet).toBeInTheDocument());
+        const { sheet } = parts();
+        await waitFor(() => expect(isFaded(sheet)).toBe(true));
+        watch = new MutationObserver((records) => {
+          for (const { attributeName, oldValue } of records)
+            if (oldValue === null) removed.push(attributeName);
+        });
+        const attributeFilter = ["data-overflow", "data-capped"];
+        watch.observe(sheet, { attributeFilter, attributeOldValue: true });
+      }
+      await frames(8);
+    });
+    watch?.disconnect();
+    await expect(removed).toEqual([]);
   },
 };
