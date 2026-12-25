@@ -286,18 +286,21 @@ const cutIn = (group: Element) =>
       .map((part) => part.textContent);
   });
 
+/** A group of so many short figures. */
+const OneOf = ({ count, ...props }: StatGroupProps & { count: number }) => (
+  <StatGroup {...props}>
+    {Array.from({ length: count }, (_, n) => (
+      <Stat key={n}>
+        <StatLabel>Karten</StatLabel>
+        <StatValue>{n + 1}</StatValue>
+      </Stat>
+    ))}
+  </StatGroup>
+);
+
 /** Twelve groups, of one figure to twelve. */
 const OneToTwelve = (props: StatGroupProps) =>
-  Array.from({ length: 12 }, (_, at) => (
-    <StatGroup key={at} {...props}>
-      {Array.from({ length: at + 1 }, (__, n) => (
-        <Stat key={n}>
-          <StatLabel>Karten</StatLabel>
-          <StatValue>{n + 1}</StatValue>
-        </Stat>
-      ))}
-    </StatGroup>
-  ));
+  Array.from({ length: 12 }, (_, at) => <OneOf key={at} count={at + 1} {...props} />);
 
 /**
  * As a test: from one figure to twelve, on every width a card may have, the group takes as few rows
@@ -766,6 +769,57 @@ export const LeastWidthDivides: Story = {
             const last = rows.at(-1)!.at(-1)!.getBoundingClientRect().right;
             if (last > right + 0.6) wrong.push(`${says}: runs past the group`);
             if (variant === "compact" && wanted === 2 && last < right - 0.6) {
+              wrong.push(`${says}: a hole beside the last`);
+            }
+          }
+        }
+      }
+    }
+    await expect(wrong).toEqual([]);
+  },
+};
+
+/**
+ * As a test: at the very width where one tile more has room, and a hair beside it, nothing runs past
+ * the group and no hole stays beside two, also where the grid has to round the tile or the page is
+ * drawn larger or smaller.
+ */
+export const LeastWidthToTheHair: Story = {
+  render: () => (
+    <div data-testid="board">
+      {[100, 120, 150.3, 168].flatMap((least) =>
+        [3, 5].map((count) => (
+          <div key={`${least}-${count}`} data-least={least}>
+            <OneOf count={count} variant="compact" minTileWidth={least} />
+          </div>
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const board = canvas.getByTestId("board");
+    // WebKit counts a CSS `zoom` twice in `100cqi`: a last figure then keeps to its column.
+    const probe = document.createElement("div");
+    probe.style.cssText = "zoom:1.5;width:100px;container-type:inline-size";
+    probe.innerHTML = '<i style="display:block;width:100cqi"></i>';
+    board.append(probe);
+    const zoomed = probe.firstElementChild!.getBoundingClientRect().width < 151;
+    probe.remove();
+    const wrong: string[] = [];
+    for (const zoom of [1, 0.67, 0.8, 0.9, 1.1, 1.25]) {
+      board.style.zoom = `${zoom}`;
+      for (const box of board.querySelectorAll<HTMLElement>("[data-least]")) {
+        const least = Number(box.dataset.least);
+        for (const columns of [2, 3]) {
+          for (const over of [-0.4, -0.05, 0, 0.05, 0.4]) {
+            box.style.width = `${columns * (least + 8) - 8 + over}px`;
+            const group = box.firstElementChild!;
+            const rows = rowsOf(group);
+            const { right } = group.getBoundingClientRect();
+            const off = rows.at(-1)!.at(-1)!.getBoundingClientRect().right - right;
+            const says = `${least} in ${box.style.width} at ${zoom}, ${rows[0]!.length} in a row`;
+            if (off > 0.6) wrong.push(`${says}: ${off}px past the group`);
+            if (rows[0]!.length === 2 && off < -0.6 && (zoom === 1 || zoomed)) {
               wrong.push(`${says}: a hole beside the last`);
             }
           }
