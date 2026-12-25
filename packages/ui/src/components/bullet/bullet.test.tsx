@@ -28,6 +28,23 @@ describe("the bar of a goal", () => {
     expect(html).toContain("translate:-20% 0%");
   });
 
+  it("is all of the goal where both are written the same, and no more", () => {
+    const text = (value: number, target: number) =>
+      renderToStaticMarkup(
+        <Bullet
+          aria-label="Ziele"
+          data={[{ name: "Bewertung", value, target }]}
+          format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+        />,
+      )
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    expect(text(4.96, 5)).toBe("Bewertung 5,0 von 5,0 · 100 % vom Ziel");
+    expect(text(5.04, 5)).toBe("Bewertung 5,0 von 5,0 · 100 % vom Ziel");
+    expect(text(4.94, 5)).toBe("Bewertung 4,9 von 5,0 · 99 % vom Ziel");
+  });
+
   it("does not divide by a goal of zero", () => {
     const html = renderToStaticMarkup(
       <Bullet aria-label="Ziele" data={[{ name: "Umsatz", value: 5, target: 0 }]} />,

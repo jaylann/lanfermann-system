@@ -36,7 +36,12 @@ import {
   type MarkInk,
   markInkOf,
 } from "@/internal/chart/forced-colors";
-import { chartFormat, type ChartFormatFunction, writesWhole } from "@/internal/chart/format";
+import {
+  chartFormat,
+  type ChartFormatFunction,
+  farApart,
+  writesWhole,
+} from "@/internal/chart/format";
 import { pointFrame, weekHeads } from "@/internal/chart/frame";
 import {
   type GroupReading,
@@ -491,6 +496,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * in its middle, and beside it what every mark of the way is, with its figure. Where the chart is
    * narrow the words are rows under it. With no estimate (`ahead`) it measures from today. Leave it
    * off where a part beside the chart says so; the marks then only have their names, over the plot.
+   * An end that is written as the target is has reached it, also a little short of it: „Ziel erreicht“
+   * then stands in the figure's place, and no line is drawn.
    * Inside a `Shortfall`, which stands in its place, it never shows.
    */
   distance?: boolean;
@@ -895,7 +902,13 @@ export function TimeSeriesChart<Row>({
       without: passingRise?.key,
       risen: passingRise?.ahead,
     },
-    { target: aim, better, lift: known(lift?.value) ? lift?.value : undefined, ranks: reversed },
+    {
+      target: aim,
+      better,
+      lift: known(lift?.value) ? lift?.value : undefined,
+      ranks: reversed,
+      numbers,
+    },
     numberIn,
   );
   // With nothing to measure from, the target is the line with its name that it is without.
@@ -1177,6 +1190,7 @@ export function TimeSeriesChart<Row>({
           passing: passingRise?.label,
         },
         write: numbers.value,
+        apart: (one, other) => farApart(numbers, one, other),
         locale: locale ?? tag,
         format,
         unit,
@@ -2370,7 +2384,8 @@ export function TimeSeriesChart<Row>({
             <WayBeside
               day={wayDay}
               target={aim}
-              end={wayEnd}
+              // Where the two read the same there is no distance, and none is drawn.
+              end={wayTold.answer?.reached === undefined ? wayEnd : aim}
               lift={way.lift}
               up={up}
               height={height}

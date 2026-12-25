@@ -389,8 +389,14 @@ export function WayAside({
             answer.good?.text ?? "text-fg",
           )}
         >
-          <RollingFigure value={answer.value} locale={locale} format={format} masked={masked} />
-          {answer.counted && <span className="text-base tracking-normal"> {answer.counted}</span>}
+          {answer.reached ?? (
+            <>
+              <RollingFigure value={answer.value} locale={locale} format={format} masked={masked} />
+              {answer.counted && (
+                <span className="text-base tracking-normal"> {answer.counted}</span>
+              )}
+            </>
+          )}
         </span>
       </p>
       <ul>

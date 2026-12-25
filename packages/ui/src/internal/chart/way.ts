@@ -95,12 +95,15 @@ export function readWay(
     side,
     lift,
     ranks = false,
+    alike = Object.is,
   }: {
     target?: number;
     side: Direction;
     /** What the picked step adds by the end; of `ranks`, how many places it climbs. */
     lift?: number | null;
     ranks?: boolean;
+    /** Whether two values are written the same (`farApart`): one that reads as the target is there. */
+    alike?: (one: number, other: number) => boolean;
   },
 ): Way | undefined {
   // A day without a level of its own stands on it: a rise sets off from the day before it.
@@ -144,7 +147,10 @@ export function readWay(
     passing,
     extra,
     passes: passes === -1 ? null : passes,
-    reached: target === undefined ? null : reachedAt(rows, today, target, side),
+    reached:
+      target === undefined
+        ? null
+        : reachedAt(rows, today, (value) => meets(value, target, side) || alike(value, target)),
   };
 }
 
@@ -213,13 +219,12 @@ function passingRuns(rows: readonly WayRow[]): Stretch[] {
 function reachedAt(
   rows: readonly WayRow[],
   today: number,
-  target: number,
-  side: Direction,
+  isThere: (value: number) => boolean,
 ): number | null {
   const all = rows.map(({ value, ahead }, index) => (index > today ? ahead : value));
   const end = all.findLastIndex((value) => value !== null);
-  if (end === -1 || !meets(all[end]!, target, side)) return null;
-  const before = all.findLastIndex((value) => value !== null && !meets(value, target, side));
+  if (end === -1 || !isThere(all[end]!)) return null;
+  const before = all.findLastIndex((value) => value !== null && !isThere(value));
   // From the first row on it was there before the chart begins: nobody saw it get there.
   if (before === -1) return null;
   return all.findIndex((value, index) => index > before && value !== null);

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { type ChartFormat, farApart } from "@/internal/chart/format";
 import type { Shape } from "@/internal/chart/morph";
 import type { UsualBetter } from "@/internal/chart/usual";
 import { readWay, type Way, type WayRow } from "@/internal/chart/way";
@@ -21,12 +22,15 @@ export function useWay(
     better,
     lift,
     ranks,
+    numbers,
   }: {
     target: number | undefined;
     better: UsualBetter | undefined;
     lift: number | undefined;
     /** Its values are places in a ranking: the best is 1. */
     ranks: boolean;
+    /** How the chart writes its values. */
+    numbers: ChartFormat;
   },
   read: (row: unknown, key: string) => number | null,
 ): Way | undefined {
@@ -44,8 +48,24 @@ export function useWay(
       risen: of(row, risen),
     }));
     const side = ranks || better === "less" ? "less" : "more";
-    return readWay(rows, { target, side, lift, ranks });
-  }, [held, value, ahead, low, high, next, without, risen, target, better, lift, ranks, read]);
+    const alike = (one: number, other: number) => farApart(numbers, one, other) === 0;
+    return readWay(rows, { target, side, lift, ranks, alike });
+  }, [
+    held,
+    value,
+    ahead,
+    low,
+    high,
+    next,
+    without,
+    risen,
+    target,
+    better,
+    lift,
+    ranks,
+    numbers,
+    read,
+  ]);
 }
 
 /** The way as it is drawn, and every shape of the chart that moves with it. */

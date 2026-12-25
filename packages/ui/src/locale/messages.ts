@@ -201,6 +201,10 @@ const german = {
       tooMuchToday: "Heute zu viel",
       aboveToday: "Heute über dem Ziel",
       belowToday: "Heute unter dem Ziel",
+      /** Before „Ziel erreicht“, where the end is written as the target is, or today is. */
+      met: "Voraussichtlich",
+      metToday: "Heute",
+      goalMet: "Ziel erreicht",
       /** What the picked step leaves: „dann fehlen noch 3.872 €“, „dann noch 260 kg zu viel“. */
       left: (figure: string) => `dann fehlen noch ${figure}`,
       leftOver: (figure: string) => `dann noch ${figure} zu viel`,
@@ -1603,6 +1607,9 @@ export const en: Messages = {
       tooMuchToday: "Over today by",
       aboveToday: "Above the goal today by",
       belowToday: "Below the goal today by",
+      met: "Expected",
+      metToday: "Today",
+      goalMet: "Goal reached",
       left: (figure) => `then still short by ${figure}`,
       leftOver: (figure) => `then still over by ${figure}`,
       enough: "which reaches the goal",

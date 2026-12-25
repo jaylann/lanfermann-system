@@ -48,6 +48,8 @@ export type WayTexts = {
   answer:
     | {
         words: string;
+        /** In the figure's place where the end is written as the target is: there is no distance. */
+        reached: string | undefined;
         value: number;
         /** What it counts, where its format has no unit for that: „Plätze“. */
         counted: string | undefined;
@@ -73,6 +75,8 @@ export type WayContext = {
   labels: { target?: string; ahead?: string; lift?: string; passing?: string };
   /** A value in the chart's format. */
   write: (value: number) => string;
+  /** How far two values lie apart to who reads both: 0 where they read the same (`farApart`). */
+  apart: (one: number, other: number) => number;
   locale: Intl.LocalesArgument;
   format: Intl.NumberFormatOptions | ChartFormatFunction | undefined;
   /** What assistive tech hears while the figures are hidden, and what stands around them or glyphs. */
@@ -154,7 +158,7 @@ const writer = (context: WayContext) => {
 
 /** Everything that is written beside a way, over it and under it. */
 export function wayTexts(context: WayContext): WayTexts {
-  const { way, words, labels, write, interval, times, colors, better, expected } = context;
+  const { way, words, labels, interval, times, colors, better, expected } = context;
   const { target, side, end, now, today, range, lift, extra, reached, ranks } = way;
   const { plain, signed, span, far: apartBy } = writer(context);
   // Something to stay under is too much over it; a place in a ranking is missed like any aim.
@@ -164,15 +168,18 @@ export function wayTexts(context: WayContext): WayTexts {
   const by = end === null ? context.until : times[way.last]!;
   const day = by === times[today] ? undefined : wayDay(by, context);
   const dated = interval !== "month" && interval !== "year";
-  const met = target !== null && meets(at, target, side);
-  const far = target === null ? 0 : Math.abs(at - target);
-  // A distance written as nothing is none, on whichever side of it the end lies.
-  const none = write(far) === write(0);
+  /** How far a value is from the target as both are written: one that reads as it is there. */
+  const farFrom = (value: number) => (target === null ? 0 : context.apart(value, target));
+  const isMet = (value: number) =>
+    target !== null && (meets(value, target, side) || farFrom(value) === 0);
+  const far = farFrom(at);
+  const isThere = target !== null && far === 0;
   const forked = context.parts !== null;
 
   const answerWords = () => {
     const now = end === null;
-    if (met && !none) {
+    if (isThere) return now ? words.metToday : words.met;
+    if (isMet(at)) {
       if (under) return now ? words.belowToday : words.below;
       return now ? words.aboveToday : words.above;
     }
@@ -183,9 +190,9 @@ export function wayTexts(context: WayContext): WayTexts {
 
   const leaves = (): WayTexts["left"] => {
     if (target === null || end === null || lift === null) return undefined;
-    const rest = Math.abs(end + lift - target);
-    if (meets(end + lift, target, side) || write(rest) === write(0))
-      return met ? undefined : { before: words.enough, figure: undefined, after: "" };
+    const rest = farFrom(end + lift);
+    if (isMet(end + lift))
+      return isMet(at) ? undefined : { before: words.enough, figure: undefined, after: "" };
     // Told around the figure, which is written on its own.
     const said = (under ? words.leftOver : words.left)("\n");
     const [before = "", after = ""] = (isOnePlace(context, rest) ? words.onePlace(said) : said)
@@ -213,12 +220,13 @@ export function wayTexts(context: WayContext): WayTexts {
         ? undefined
         : {
             words: isOnePlace(context, far) ? words.onePlace(answerWords()) : answerWords(),
+            reached: isThere ? words.goalMet : undefined,
             // The words say on which side it is, so it carries no sign.
             value: far,
             counted: placesOf(context, far),
             // In colour only where even the poorer end of what is possible is as good as the target.
             good:
-              met && !none && (worst === null || meets(worst, target, side))
+              isMet(at) && (worst === null || isMet(worst))
                 ? usualPaint(under ? "less" : "more", better, colors)
                 : undefined,
             unsaid: end === null && expected ? words.unsaid : undefined,

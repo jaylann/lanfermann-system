@@ -315,6 +315,28 @@ function lineDecimals(
 export const isNothing = (size: string, nought: string) =>
   size === nought || size.startsWith("<") || (/\d/.test(size) && !/[1-9]/.test(size));
 
+/**
+ * How far a value is from its goal to who reads both, and so whether it has reached it: 0 where the
+ * two are written the same, on whichever side it lies („5,0“ for 4.97 and for 5). Nobody reads „5,0
+ * von 5,0“ and beside it that something is missing. Else it is what lies between them, unless that is
+ * itself written as nothing: then it is the difference of the two numbers as they are written, so
+ * „4,9“ of „5,0“ is short by 0,1 and not by 0,0. Of what a function writes, which cannot be read back,
+ * it is 0 then.
+ */
+export function farApart(
+  { value: write, written }: Pick<ChartFormat, "value" | "written">,
+  one: number,
+  other: number,
+): number {
+  if (write(one) === write(other)) return 0;
+  const isNone = (amount: number) => isNothing(write(amount), write(0));
+  const apart = Math.abs(one - other);
+  if (!isNone(withoutNoise(apart))) return apart;
+  // 5 less 4.9 leaves more noise than a sum does: most of its digits went with the difference.
+  const read = Number(Math.abs(written(one) - written(other)).toPrecision(10));
+  return isNone(read) ? 0 : read;
+}
+
 /** Of a function in one language: its key as text would be the same for all of them. */
 const writers = new WeakMap<ChartFormatFunction, Map<string, ChartFormat>>();
 

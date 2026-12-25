@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { chartFormat, farApart } from "@/internal/chart/format";
+
 import {
   amountOf,
   branches,
@@ -17,7 +19,6 @@ import {
   pile,
   PITCH,
   pushed,
-  settled,
   standingFan,
   standingMeasure,
   type Step,
@@ -82,16 +83,21 @@ describe("how steps and gap compare", () => {
     expect(over).toEqual({ ...up, placed: up.placed });
   });
 
-  it("takes what is written as nought for nought", () => {
-    const whole = (value: number) => Math.round(value) === 0;
-    const state = (to: number, ...values: number[]) =>
-      settled(gapOf(100, to, steps(...values)), whole);
-    expect(state(110.4, 10)).toMatchObject({ state: "exact" });
-    expect(state(110, 10.2)).toMatchObject({ state: "exact" });
-    expect(state(100.4)).toMatchObject({ state: "reached", missing: 0 });
-    expect(state(100.4, 5)).toMatchObject({ state: "reached", missing: 0, rest: 5 });
-    expect(state(110.6, 10)).toMatchObject({ state: "open" });
-    expect(state(90, 5)).toMatchObject({ state: "reached", missing: 0 });
+  it("compares amounts as they are written", () => {
+    const whole = chartFormat("de-DE", { maximumFractionDigits: 0 });
+    const gap = (from: number, to: number, ...values: number[]) =>
+      gapOf(from, to, steps(...values), false, (one, other) => farApart(whole, one, other));
+    expect(gap(100, 110.4, 10)).toMatchObject({ state: "exact" });
+    expect(gap(100, 110, 10.2)).toMatchObject({ state: "exact" });
+    expect(gap(100, 100.4)).toMatchObject({ state: "reached", missing: 0 });
+    expect(gap(100, 100.4, 5)).toMatchObject({ state: "reached", missing: 0, rest: 5 });
+    expect(gap(100, 110.6, 10)).toMatchObject({ state: "open" });
+    expect(gap(100, 90, 5)).toMatchObject({ state: "reached", missing: 0 });
+    // Both read „100“, and „11“, though what lies between them would be „1“.
+    expect(gap(99.6, 100.4)).toMatchObject({ state: "reached", missing: 0 });
+    expect(gap(100, 111.4, 10.6)).toMatchObject({ state: "exact", rest: 0 });
+    // „99“ and „100“ are one apart, though it is less than a half.
+    expect(gap(99.4, 99.8)).toMatchObject({ state: "open", missing: 1, rest: 1 });
   });
 
   it("never takes an unknown or a negative step for an amount", () => {

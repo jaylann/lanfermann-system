@@ -11,6 +11,7 @@ import { LocaleProvider } from "@/locale/locale";
 import {
   almost,
   climbing,
+  endsThere,
   members,
   mentioned,
   newcomer,
@@ -19,6 +20,7 @@ import {
   past,
   pottery,
   ratings,
+  readsThere,
   there,
   waste,
   type WayDay,
@@ -308,6 +310,29 @@ export const RanksRise: Story = {
 export const RanksReached: Story = {
   name: "Ranks, reached",
   render: () => <Way of={onTop} reversed />,
+};
+
+const reading = (height?: number) => (
+  <div className="flex flex-col gap-6">
+    <Way of={readsThere} reversed ahead={undefined} height={height} />
+    <Way of={endsThere} reversed height={height} />
+  </div>
+);
+
+/**
+ * Both ends are written as their aim is, 5.03 and 5.04 as „5,0“: they are there, and nothing is said
+ * or drawn to be missing. In colour only today's, since the estimate may still fall short.
+ */
+export const RanksReadAsReached: Story = {
+  name: "Ranks, read as reached",
+  parameters: { visual: { viewport: { width: 1160, height: 800 } } },
+  render: () => reading(),
+};
+
+export const RanksReadAsReachedPhone: Story = {
+  name: "Ranks, read as reached, phone",
+  parameters: { visual: { viewport: { width: 390, height: 1100 } } },
+  render: () => reading(220),
 };
 
 /** Too short a time to say where it goes: how far it is today. */

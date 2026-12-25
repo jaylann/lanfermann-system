@@ -8,6 +8,7 @@ import {
   chartFormat,
   type ChartFormatFunction,
   type ChartNumberFormat,
+  farApart,
   writesWhole,
 } from "./format";
 import { valueAxis } from "./scale";
@@ -437,5 +438,41 @@ describe("a format that is a function", () => {
     const pairs: ChartFormatFunction = (amount, { locale }) =>
       `${Math.round(amount)} ${words[locale]!.toLowerCase()}`;
     expect(writesWhole(pairs, "en-US")).toBe(true);
+  });
+});
+
+describe("how far a value is from its goal to who reads both", () => {
+  const one = chartFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const euros = chartFormat("en-US", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  });
+
+  it("is nothing where both are written the same, on either side", () => {
+    expect(farApart(one, 4.97, 5)).toBe(0);
+    expect(farApart(one, 5.03, 5)).toBe(0);
+    // Between them lies what would be written as €1.
+    expect(farApart(euros, 779.6, 780.4)).toBe(0);
+  });
+
+  it("is what lies between them where that is written as something", () => {
+    expect(farApart(one, 7.5, 3)).toBe(4.5);
+    expect(farApart(euros, 4380, 8400)).toBe(4020);
+    expect(farApart(euros, -20, 20)).toBe(40);
+  });
+
+  it("is the difference of the written numbers where it would be written as nothing", () => {
+    expect(farApart(one, 4.94, 4.96)).toBe(0.1);
+    expect(farApart(euros, 779.4, 779.8)).toBe(1);
+    const share = chartFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
+    expect(farApart(share, 0.494, 0.496)).toBe(0.01);
+  });
+
+  it("goes by the text of a function, whose rest is nothing where it is written so", () => {
+    const hours = chartFormat("de-DE", (minutes) => `${Math.floor(minutes / 60)} h`);
+    expect(farApart(hours, 100, 70)).toBe(0);
+    expect(farApart(hours, 125, 115)).toBe(0);
+    expect(farApart(hours, 300, 70)).toBe(230);
   });
 });

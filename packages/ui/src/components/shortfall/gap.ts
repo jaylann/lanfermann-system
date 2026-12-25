@@ -52,16 +52,28 @@ export type Gap = {
   ranks: boolean;
 };
 
-export function gapOf(from: number, to: number, steps: readonly Step[], ranks = false): Gap {
-  const missing = Math.max(0, ranks ? from - to : to - from);
+/**
+ * `far` is how far two amounts lie apart as they are written (`farApart`): an end that reads as the goal
+ * is there, and steps that read as what is missing bring just that, so nobody reads „0 € fehlen“, nor
+ * „1 € fehlt“ from 1.000 € to 1.000 €.
+ */
+export function gapOf(
+  from: number,
+  to: number,
+  steps: readonly Step[],
+  ranks = false,
+  far = (one: number, other: number) => Math.abs(one - other),
+): Gap {
+  const missing = (ranks ? from > to : to > from) ? far(from, to) : 0;
   const total = sumOf(steps);
   // Amounts with decimals do not add up exactly.
-  const same = Math.abs(missing - total) <= 1e-9 * Math.max(Math.abs(to), Math.abs(from), total);
-  const state = missing <= 0 ? "reached" : same ? "exact" : total > missing ? "over" : "open";
+  const noise = 1e-9 * Math.max(Math.abs(to), Math.abs(from), total);
   // Over the first place there is none, however much the steps bring.
-  const most = ranks ? Math.min(total, Math.max(missing, from - 1)) : total;
-  const rest = Math.abs(missing - (state === "over" ? most : total));
-  return { from, to, missing, total, state, rest, ranks };
+  const most = ranks && total > missing ? Math.min(total, Math.max(missing, from - 1)) : total;
+  const rest = far(missing, most);
+  const compared = rest <= noise ? "exact" : total > missing ? "over" : "open";
+  const state = missing === 0 ? "reached" : compared;
+  return { from, to, missing, total, state, rest: state === "exact" ? 0 : rest, ranks };
 }
 
 /** Where it ends with so much more: higher up, or on a better place, of which the first is the last. */
@@ -70,16 +82,6 @@ export const endWith = ({ from, ranks }: Pick<Gap, "from" | "ranks">, amount: nu
 
 /** Whether the goal stands on a bar that begins at the end: not one that was passed without a step. */
 export const isAhead = ({ from, to, ranks }: Gap): boolean => (ranks ? to <= from : to >= from);
-
-/**
- * The same as it is written: what is less than the smallest amount one writes is nothing, so nobody
- * reads „0 € fehlen“. `nought` says of an amount whether it is written as nought.
- */
-export function settled(gap: Gap, nought: (value: number) => boolean): Gap {
-  if (gap.missing > 0 && nought(gap.missing))
-    return { ...gap, missing: 0, state: "reached", rest: gap.total };
-  return gap.state !== "reached" && nought(gap.rest) ? { ...gap, state: "exact" } : gap;
-}
 
 // --- the measure: the steps as one pile, the picked ones first --------------------------------------
 
