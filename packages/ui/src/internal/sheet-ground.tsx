@@ -19,9 +19,14 @@ const scrollsItself = (box: Element) => /auto|scroll/.test(getComputedStyle(box)
 /** The least a list in a sheet is squeezed to, in px: two rows. */
 const LEAST = 80;
 
-/** Whether `part`, a list in a sheet, was squeezed below what one can read. */
+/**
+ * Whether `part`, a list in a sheet, was squeezed below what one can read. One that never gives way (a
+ * text field with more in it than it shows) is as high as it was meant to be.
+ */
 const isSqueezed = (part: Element) =>
-  scrollsItself(part) && part.clientHeight < Math.min(LEAST, part.scrollHeight, capOf(part)) - 1;
+  getComputedStyle(part).flexShrink !== "0" &&
+  scrollsItself(part) &&
+  part.clientHeight < Math.min(LEAST, part.scrollHeight, capOf(part)) - 1;
 
 /**
  * Whether a sheet goes on past its end. Only one that is as high as it may be does, by its room (its

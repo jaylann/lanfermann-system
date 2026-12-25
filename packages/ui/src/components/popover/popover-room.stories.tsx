@@ -577,6 +577,38 @@ export const ListGivesWay: Story = {
   },
 };
 
+/**
+ * As a test: a small text field that holds more than it shows was not squeezed, so beside it the list
+ * gives way as ever and the sheet stays still.
+ */
+export const ListGivesWayBesideAField: Story = {
+  render: () => (
+    <Sheet aria-label="Termine">
+      <textarea
+        aria-label="Notiz"
+        rows={2}
+        className="w-full"
+        defaultValue={"Bitte vorher anrufen.\n".repeat(6)}
+      />
+      <ScrollFade data-part="list" className="max-h-72">
+        {rows.map((row) => (
+          <button key={row} type="button" className="flex h-9 w-full items-center">
+            {row}
+          </button>
+        ))}
+      </ScrollFade>
+    </Sheet>
+  ),
+  play: async (context) => {
+    await inWindows([300], async () => {
+      const { sheet } = await opened(context);
+      await expect(isFaded(sheet)).toBe(false);
+      await expect(part("list").clientHeight).toBeLessThan(200);
+      await expect(part("list").clientHeight).toBeGreaterThan(79);
+    });
+  },
+};
+
 /** As a test: parts that stand in a row still share its width in a window that is too low. */
 export const PartsInARow: Story = {
   render: () => (

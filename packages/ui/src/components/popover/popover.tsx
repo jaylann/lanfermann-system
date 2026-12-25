@@ -40,9 +40,9 @@ export type PopoverContentProps = PopoverPrimitive.Popup.Props &
  * as in a `ScrollFade`. A sheet that fits is not a scrolling box and cuts nothing.
  *
  * A list in it that scrolls by itself (a `ScrollFade`, `overflow-y-auto`) gives way first, down to two
- * rows, so a title over it stays in sight; nothing else is squeezed. For one that stands deeper inside, the part of the sheet
- * around it takes `min-h-0`. A header that sticks to the top of the sheet would fade with it:
- * `data-fade-edges="end"` leaves the top as it is.
+ * rows, so a title over it stays in sight; nothing else is squeezed. For one that stands deeper inside,
+ * the part of the sheet around it takes `min-h-0`, and the list a least height of its own. A header that
+ * sticks to the top of the sheet would fade with it: `data-fade-edges="end"` leaves the top as it is.
  */
 export function PopoverContent({
   className,
