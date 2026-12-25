@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { LineGlue } from "@/internal/line-glue";
 import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
 
@@ -11,6 +12,10 @@ export type LinkProps = ComponentProps<"a"> &
      * The link leaves the site (another site, a provider's dashboard, a repository): it opens in
      * a new tab without handing on where it came from, an arrow that points out stands after its
      * last word, and assistive tech hears that a new tab opens. `target` and `rel` still win.
+     *
+     * End the link's words without a space, or the arrow can start a line alone. Chromium does
+     * not hyphenate the last word by itself (`hyphens: auto`, so `variant="title"` too), because
+     * the arrow is held to it: write the places a long one may break as soft hyphens (`\u00ad`).
      */
     external?: boolean;
     /** What assistive tech hears after the link's words when it is `external`. */
@@ -25,7 +30,9 @@ export type LinkProps = ComponentProps<"a"> &
  * to be read in full, over what is said about it, is `variant="title"`.
  *
  * `external` is for a link that leaves the site. Name the place it leads to ("Repository auf
- * GitHub"); the arrow says that it leaves, the words say where to.
+ * GitHub"); the arrow says that it leaves, the words say where to. The arrow stays on the line of
+ * the last word. A link that ends in a box (a `Badge`, an icon) has no last word to hold it: keep
+ * that link short and give it `className="whitespace-nowrap"`.
  */
 export function Link({
   className,
@@ -46,15 +53,13 @@ export function Link({
     >
       {children}
       {external && (
-        // A word joiner holds the arrow to the last word, so it never starts a line alone; the
-        // box is its own, so the underline ends with the words.
-        <span data-slot="link-external" className="inline-block whitespace-nowrap no-underline">
-          <span aria-hidden>&#8288;</span>
+        // An underline ends with the words, because none is drawn under an `<svg>`.
+        <LineGlue data-slot="link-external">
           <ExternalArrow />
           <span className="sr-only">
             , {externalLabel ?? <Localized ns="link" name="external" />}
           </span>
-        </span>
+        </LineGlue>
       )}
     </a>
   );
@@ -65,12 +70,17 @@ export function Link({
  * sized by the text it follows. It is whole at rest, because here it is a fact about the link
  * and not an invitation; under the pointer or the keyboard it moves a pixel on its way out and
  * seats back (`seat`). Under reduced motion it stays where it is.
+ *
+ * Its box is a pixel narrower than the drawing's square and has that pixel as a margin (`slice`
+ * keeps the drawing's size): so the box moves within the link, and Chromium, which draws the focus
+ * outline around all that stands in it, draws one without a nick.
  */
 function ExternalArrow() {
   return (
     <svg
       data-slot="link-external-arrow"
       viewBox="0 0 16 16"
+      preserveAspectRatio="xMinYMin slice"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
@@ -78,7 +88,7 @@ function ExternalArrow() {
       strokeLinecap="butt"
       aria-hidden
       className={[
-        "ms-[0.12em] inline-block size-[0.7em] overflow-visible align-[0.04em]",
+        "ms-[0.12em] me-px inline-block h-[0.7em] w-[calc(0.7em-1px)] overflow-visible align-[0.04em]",
         "transition-[translate] spring-seat",
         "in-[a:hover,a:focus-visible]:translate-x-px in-[a:hover,a:focus-visible]:-translate-y-px in-[a:hover,a:focus-visible]:spring-snap",
         "motion-reduce:translate-none!",

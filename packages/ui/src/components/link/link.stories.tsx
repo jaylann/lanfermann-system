@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
+import { Badge } from "@/components/badge/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/card/card";
+import { Code } from "@/components/code/code";
 import {
   Table,
   TableBody,
@@ -136,6 +138,133 @@ export const ExternalInText: Story = {
       </Text>
     </div>
   ),
+};
+
+const SENTENCES = [
+  <>
+    Die Domain liegt seit dem Umzug bei einem anderen Anbieter, die Abrechnung läuft über das{" "}
+    <Link external href="https://example.com/dashboard">
+      Dashboard des Zahlungsdienstes
+    </Link>
+    , und alles Weitere steht in den Unterlagen.
+  </>,
+  <>
+    Die Abrechnung läuft über das{" "}
+    <Link external href="https://example.com/dashboard">
+      Dashboard des Zahlungsdienstes
+    </Link>
+    , und alles Weitere steht in den Unterlagen.
+  </>,
+  <>
+    Den Quelltext finden Sie im{" "}
+    <Link external variant="quiet" href="https://example.com/code">
+      Repository Ihrer Website
+    </Link>{" "}
+    und die Anleitung daneben.
+  </>,
+  <>
+    Eingetragen wird die Adresse beim Registrar unter{" "}
+    <Link external href="https://example.com/records">
+      Einträge vom Typ <Code>CNAME</Code>
+    </Link>
+    , danach dauert es bis zu einem Tag.
+  </>,
+  <>
+    Alle Termine und Ansprechpartner stehen auf der{" "}
+    <Link external href="https://example.com/messe">
+      Handwerks-Messe/Aussteller-Übersicht
+    </Link>
+    .
+  </>,
+  // Ends in a hyphen, after which a line may break.
+  <>
+    Der Befehl nimmt die Angabe{" "}
+    <Link external href="https://example.com/befehl">
+      Vorsilbe <Code>angebot-</Code>
+    </Link>
+  </>,
+];
+
+/** A word longer than its line, which is cut where the line ends. */
+const LONG_WORD = (
+  <>
+    Die Rechnungen liegen unter{" "}
+    <Link external href="https://example.com/kundenbereich">
+      https://example.com/kundenbereich/schreinerei/rechnungen/november/uebersicht
+    </Link>
+  </>
+);
+
+/**
+ * Columns in which the last word just ends the line and the arrow has no room behind it: the word
+ * goes to the next line with it. A word that is cut gives it its last letters.
+ */
+export const ExternalAtLineEnd: Story = {
+  parameters: { visual: { viewport: { width: 440, height: 480 } } },
+  render: () => (
+    <div className="flex flex-col gap-4">
+      <Text className="w-[233px]">{SENTENCES[1]}</Text>
+      <Text tone="muted" className="w-[365px]">
+        {SENTENCES[2]}
+      </Text>
+      <Text className="w-[286px]">{SENTENCES[3]}</Text>
+      <Text className="w-[294px] wrap-anywhere">{LONG_WORD}</Text>
+    </div>
+  ),
+};
+
+/**
+ * As a test: in a column of any width from 200 to 700px the arrow stands on the line of the
+ * link's last letter, and nothing of it (the words for assistive tech either) makes the column
+ * scroll sideways.
+ */
+export const ExternalAtAnyWidth: Story = {
+  render: () => (
+    <div data-testid="column" className="w-[700px]">
+      {SENTENCES.map((sentence, index) => (
+        <Text key={index} className="relative overflow-x-auto">
+          {sentence}
+        </Text>
+      ))}
+      <Text className="relative overflow-x-auto text-end">{SENTENCES[0]}</Text>
+      <Text className="wrap-anywhere">{LONG_WORD}</Text>
+      <Text>
+        Der Stand der Technik:{" "}
+        <Link external className="whitespace-nowrap" href="https://example.com/status">
+          Status <Badge>In Betrieb</Badge>
+        </Link>
+      </Text>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await document.fonts.ready;
+    const column = canvas.getByTestId("column");
+    const links = [...canvasElement.querySelectorAll('[data-slot="link"]')].map((link) => {
+      const arrow = link.querySelector('[data-slot="link-external-arrow"]')!;
+      let last = link.querySelector('[data-slot="link-external"]')!.previousSibling!;
+      while (last.lastChild) last = last.lastChild;
+      const letter = document.createRange();
+      letter.setStart(last, last.textContent!.length - 1);
+      letter.setEnd(last, last.textContent!.length);
+      return { arrow, letter };
+    });
+    const scrollers = [...canvasElement.querySelectorAll(".overflow-x-auto")];
+    const alone: string[] = [];
+    const scrolls: string[] = [];
+    for (let width = 200; width <= 700; width++) {
+      column.style.width = `${width}px`;
+      links.forEach(({ arrow, letter }, index) => {
+        const { bottom } = letter.getBoundingClientRect();
+        if (arrow.getBoundingClientRect().top >= bottom) alone.push(`link ${index} at ${width}px`);
+      });
+      scrollers.forEach((box, index) => {
+        if (box.scrollWidth > box.clientWidth) scrolls.push(`text ${index} at ${width}px`);
+      });
+    }
+    await expect(links).toHaveLength(9);
+    await expect(alone).toEqual([]);
+    await expect(scrolls).toEqual([]);
+  },
 };
 
 /**
