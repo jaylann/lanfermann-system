@@ -210,6 +210,8 @@ export const Keyboard: Story = {
         await expect(ring.outlineWidth).toBe("2px");
         await expect(ring.outlineOffset).toBe("-2px");
         await expect(ring.pointerEvents).toBe("none");
+        // A caller's cell with a z-index of its own cannot come to lie over the ring.
+        await expect(getComputedStyle(scroll).isolation).toBe("isolate");
         await expect(ring.borderRadius).toBe(own.borderRadius);
         await expect(parseFloat(ring.width)).toBeCloseTo(box.getBoundingClientRect().width, 0);
         await expect(parseFloat(ring.height)).toBeCloseTo(box.getBoundingClientRect().height, 0);

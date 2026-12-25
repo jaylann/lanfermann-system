@@ -153,6 +153,8 @@ function TableBox({
           : { role: "group", "aria-label": label, "aria-labelledby": labelledBy, tabIndex: 0 })}
         className={cn(
           "w-full overflow-x-auto focus-visible:outline-hidden",
+          // A cell that is laid over others (a sticky column with a z-index) stays under the ring.
+          "isolate",
           // What takes the keyboard focus inside is scrolled clear of the fade.
           "scroll-px-10",
         )}
