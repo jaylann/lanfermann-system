@@ -6,6 +6,7 @@ import { Children, type ComponentProps, Fragment, isValidElement, type ReactNode
 import { disclosureChevron, disclosurePanel, disclosureUnfold } from "@/internal/disclosure";
 import { drawn } from "@/internal/drawn";
 import { ChevronRightGlyph } from "@/internal/glyphs";
+import { LineGlue } from "@/internal/line-glue";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -59,10 +60,11 @@ export function TimelineRun({
   const words = useLocale().messages.timeline;
   const count = entriesIn(children);
   if (count < 2) return <>{children}</>;
-  // It never starts a line alone: it keeps to the last word before it.
+  // It never starts a line alone: it keeps to the last letter before it, also where a long word is
+  // cut.
   const chevron = (
     <span className="whitespace-nowrap">
-      <span aria-hidden>&#8288;</span>
+      <LineGlue />
       <ChevronRightGlyph
         data-slot="timeline-run-chevron"
         className={cn(
