@@ -31,19 +31,35 @@ export type StatGroupProps = ComponentProps<"div"> & {
    * `compact` is for a narrow place, a pane or a drawer, where a row would stack its figures one
    * under the other: smaller figures, each on the well, two to a row, or as many as `max` lets
    * stand there. `--stat-columns` sets one number for every width instead
-   * (`className="[--stat-columns:3]"`). A value too long for its tile wraps; without `max`, a
-   * figure that needs the whole row takes `className="col-span-2"`.
+   * (`className="[--stat-columns:3]"`), in a group without `max` and `minTileWidth`. A value too
+   * long for its tile wraps; without the two, a figure that needs the whole row takes
+   * `className="col-span-2"`.
    */
   variant?: "ruled" | "cards" | "compact";
   /**
    * The most figures that stand in a row, for a wide card whose figures would stand too close, or
    * to keep them in threes. Fewer stand there where they have no room. In a `compact` group it
    * also lets the row follow the group's width: up to `max` where each has 7.5rem, else two, of
-   * which a last one alone takes the whole row. Such a group is as wide as its place, so it does
-   * not go beside something else in a box that sizes to its content. Less than one is as if left
-   * out.
+   * which a last one alone takes the whole row (`minTileWidth` asks for more than 7.5rem). Such a
+   * group is as wide as its place, so it does not go beside something else in a box that sizes to
+   * its content. Less than one is as if left out.
    */
   max?: number;
+  /**
+   * The least a figure's tile takes, in px at letters of 16px, with the room around the figure in
+   * it: for an amount with words before it („bis zu −4.870 €“), which would break in a compact
+   * group or run past its tile in any other. That one needs about 168 in a compact group and 208
+   * in the others, one of five digits 176 and 217. Without the prop a third tile stands in a row
+   * from 120 each in a compact group, and from 168 in the others; two abreast in a narrow pane or
+   * on a phone are narrower still. It grows with the reader's letters.
+   *
+   * It goes before two abreast: where two have no room, on a phone or in a pane, the figures
+   * stand one under the other. A figure on `col-span-2` does not go with it: where one tile has
+   * room, it would open a second column. A `compact` group follows its width with it as it does
+   * with `max`, and without a `max` as many stand in a row as fit; it is then as wide as its
+   * place, too. Zero and less are as if left out.
+   */
+  minTileWidth?: number;
 };
 
 /** Whether a plain element (a link, a `div`) stands among the children, in a fragment or not. */
@@ -80,12 +96,14 @@ function holdsPlainElement(children: ReactNode): boolean {
 export function StatGroup({
   variant = "ruled",
   max,
+  minTileWidth,
   role,
   className,
   children,
   ...props
 }: StatGroupProps) {
   const most = max !== undefined && max >= 1 ? max : undefined;
+  const least = minTileWidth !== undefined && minTileWidth > 0 ? minTileWidth : undefined;
   const list = role === undefined && !holdsPlainElement(children);
   return (
     <div
@@ -93,6 +111,7 @@ export function StatGroup({
       data-slot="stat-group"
       data-variant={variant}
       data-max={most}
+      data-min-tile={least}
       className={cn(
         "group/stats",
         variant === "ruled" && ruleTop,
@@ -109,9 +128,9 @@ export function StatGroup({
       <div
         data-slot="stat-group-figures"
         className={cn("grid", variant === "ruled" && "overflow-clip")}
-        style={most === undefined ? undefined : ({ "--stat-most": most } as CSSProperties)}
+        style={{ "--stat-most": most, "--stat-tile": least && `${least / 16}rem` } as CSSProperties}
       >
-        <StatGroupScope list={list} lined={variant !== "compact" || most !== undefined}>
+        <StatGroupScope list={list} lined={variant !== "compact" || Boolean(most ?? least)}>
           {children}
         </StatGroupScope>
       </div>
