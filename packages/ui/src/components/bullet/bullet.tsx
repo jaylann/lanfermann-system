@@ -106,10 +106,14 @@ export function Bullet({
         const at = (amount: number) =>
           Number.isFinite(amount) ? Math.min(1, Math.max(0, share(amount, domain))) : 0;
         // A value that is written as its goal is has reached it: „5,0 von 5,0 · 100 % vom Ziel“.
-        const isThere =
-          item.target !== undefined &&
-          farApart(numbers ?? chartFormat(undefined, options), item.value, item.target) === 0;
-        const reached = item.target ? (isThere ? 1 : item.value / item.target) : null;
+        // Whether two are written the same is the same in every language, but in a short form, which
+        // `farApart` leaves to the numbers.
+        const reading = numbers ?? chartFormat(undefined, options);
+        const reached = !item.target
+          ? null
+          : farApart(reading, item.value, item.target) === 0
+            ? 1
+            : item.value / item.target;
         return (
           <li
             key={item.key ?? item.name}

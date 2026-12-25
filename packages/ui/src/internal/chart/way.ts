@@ -59,7 +59,7 @@ export type Way = {
   extra: number | null;
   /** The last row ahead that has something left of that rise; null where the rows say none has. */
   passes: number | null;
-  /** The row from which on it stays at the target; null where it does not. */
+  /** The row from which on it stays at the target, by its numbers (`reachedOf`); null where it does not. */
   reached: number | null;
 };
 
@@ -95,15 +95,12 @@ export function readWay(
     side,
     lift,
     ranks = false,
-    alike = Object.is,
   }: {
     target?: number;
     side: Direction;
     /** What the picked step adds by the end; of `ranks`, how many places it climbs. */
     lift?: number | null;
     ranks?: boolean;
-    /** Whether two values are written the same (`farApart`): one that reads as the target is there. */
-    alike?: (one: number, other: number) => boolean;
   },
 ): Way | undefined {
   // A day without a level of its own stands on it: a rise sets off from the day before it.
@@ -122,7 +119,7 @@ export function readWay(
   const level = rows[today]!.without;
   const extra = passing.at(-1)?.to === today && level !== null ? now - level : null;
   const passes = extra === null ? -1 : rows.findLastIndex((row, at) => at > today && risenAt(row));
-  return {
+  const way: Way = {
     rows,
     today,
     now,
@@ -147,11 +144,9 @@ export function readWay(
     passing,
     extra,
     passes: passes === -1 ? null : passes,
-    reached:
-      target === undefined
-        ? null
-        : reachedAt(rows, today, (value) => meets(value, target, side) || alike(value, target)),
+    reached: null,
   };
+  return { ...way, reached: reachedOf(way) };
 }
 
 /** Up to this share of today's rise an estimate may begin with, and still be one without it. */
@@ -172,9 +167,17 @@ function isLevels(rows: readonly WayRow[], today: number, said: boolean): boolea
   return said || (first - level) / (now - level) <= LEFT;
 }
 
-/** Whether a value is as good as the target, on whichever side of it that is. */
-export const meets = (value: number, target: number, side: Direction): boolean =>
-  side === "less" ? value <= target : value >= target;
+/** How far two values lie apart: 0 where they are the same to who asks. */
+export type Far = (one: number, other: number) => number;
+
+const byNumber: Far = (one, other) => Math.abs(one - other);
+
+/**
+ * Whether a value is as good as the target, on whichever side of it that is, or no way from it: `far`
+ * is `farApart` where the two are read, so that one written as the target is has reached it.
+ */
+export const meets = (value: number, target: number, side: Direction, far = byNumber): boolean =>
+  (side === "less" ? value <= target : value >= target) || far(value, target) === 0;
 
 /**
  * Every value the plot has to hold for it. A little past the target, so its line is no frame, but not
@@ -215,12 +218,16 @@ function passingRuns(rows: readonly WayRow[]): Stretch[] {
   return runs;
 }
 
-/** The first row from which on every value, measured or ahead, is as good as the target. */
-function reachedAt(
-  rows: readonly WayRow[],
-  today: number,
-  isThere: (value: number) => boolean,
+/**
+ * The first row from which on every value, measured or ahead, is as good as the target (`meets`); null
+ * where there is none, or where it was there before the chart begins.
+ */
+export function reachedOf(
+  { rows, today, target, side }: Pick<Way, "rows" | "today" | "target" | "side">,
+  far?: Far,
 ): number | null {
+  if (target === null) return null;
+  const isThere = (value: number) => meets(value, target, side, far);
   const all = rows.map(({ value, ahead }, index) => (index > today ? ahead : value));
   const end = all.findLastIndex((value) => value !== null);
   if (end === -1 || !isThere(all[end]!)) return null;

@@ -24,6 +24,12 @@ export type ChartFormat = {
    * leaves, and the figure may be a step of its rounding off the two beside it.
    */
   written: (value: number) => number;
+  /**
+   * Whether a small amount is written finer than a value: where that is in a short form, which leaves
+   * out the more the larger it is („1,5 Mio. €“, or two significant digits), or in another band. Of a
+   * function nobody knows: false.
+   */
+  isFiner: (small: number, value: number) => boolean;
 };
 
 /**
@@ -240,6 +246,12 @@ export const shareOptions: Intl.NumberFormatOptions = {
 /** The parts of a written number that are its digits and its sign. */
 const NUMERAL = new Set(["minusSign", "integer", "decimal", "fraction"]);
 
+/** Whether options write a large value more roughly than a small one. */
+const isShortForm = ({
+  notation = "standard",
+  maximumSignificantDigits,
+}: Intl.NumberFormatOptions) => notation !== "standard" || maximumSignificantDigits !== undefined;
+
 /** Reads back what `options` leave of a value. Of a short form („1,2 Mio.“) it is the value itself. */
 function readBack(options: Intl.NumberFormatOptions): (value: number) => number {
   if (options.notation !== undefined && options.notation !== "standard") return (value) => value;
@@ -315,26 +327,43 @@ function lineDecimals(
 export const isNothing = (size: string, nought: string) =>
   size === nought || size.startsWith("<") || (/\d/.test(size) && !/[1-9]/.test(size));
 
+/** How often a difference is doubled at most, until a format has words for it. */
+const DOUBLED = 64;
+
 /**
- * How far a value is from its goal to who reads both, and so whether it has reached it: 0 where the
- * two are written the same, on whichever side it lies („5,0“ for 4.97 and for 5). Nobody reads „5,0
- * von 5,0“ and beside it that something is missing. Else it is what lies between them, unless that is
- * itself written as nothing: then it is the difference of the two numbers as they are written, so
- * „4,9“ of „5,0“ is short by 0,1 and not by 0,0. Of what a function writes, which cannot be read back,
- * it is 0 then.
+ * How far a value is from its goal to who reads both, and so whether it has reached it (0):
+ *
+ * - Two that differ only by what adding floats leaves are the same.
+ * - Two that are written the same are, on whichever side the value lies: „5,0“ for 4.97 and for 5.
+ *   Nobody reads „5,0 von 5,0“ and beside it that something is missing. Not so where what lies between
+ *   them is written finer than the two (`isFiner`): „1,5 Mio. €“ of „1,5 Mio. €“ may be short by
+ *   „80.000 €“, which is true and worth knowing. There they are only the same where it is no
+ *   more than the least there are words for: „3“ of „3“ is not short by „1“.
+ * - Two that are written apart never are: „4,9“ is not „5,0“. It is what lies between them, or where
+ *   that would be written as nothing the least the format has words for, so „0,1“ and never „0,0“.
  */
 export function farApart(
-  { value: write, written }: Pick<ChartFormat, "value" | "written">,
+  { value: write, isFiner }: Pick<ChartFormat, "value" | "isFiner">,
   one: number,
   other: number,
 ): number {
-  if (write(one) === write(other)) return 0;
-  const isNone = (amount: number) => isNothing(write(amount), write(0));
+  if (one === other) return 0;
   const apart = Math.abs(one - other);
+  // Not a number, or endless: nothing to read, and never the same.
+  if (!Number.isFinite(apart)) return apart;
+  if (apart <= 1e-9 * Math.max(Math.abs(one), Math.abs(other))) return 0;
+  const nought = write(0);
+  const isNone = (amount: number) => isNothing(write(amount), nought);
+  if (write(one) === write(other)) {
+    const larger = Math.max(Math.abs(one), Math.abs(other));
+    // Half of it still has words: it is not only the least step there is, rounded up.
+    return isFiner(apart, larger) && !isNone(apart / 2) ? apart : 0;
+  }
   if (!isNone(withoutNoise(apart))) return apart;
-  // 5 less 4.9 leaves more noise than a sum does: most of its digits went with the difference.
-  const read = Number(Math.abs(written(one) - written(other)).toPrecision(10));
-  return isNone(read) ? 0 : read;
+  let least = apart;
+  for (let times = 0; times < DOUBLED && isNone(least); times++) least *= 2;
+  // A function may have no words for any amount: it is as far then as it is.
+  return isNone(least) ? apart : least;
 }
 
 /** Of a function in one language: its key as text would be the same for all of them. */
@@ -369,6 +398,7 @@ function functionFormat(locale: Intl.LocalesArgument, write: ChartFormatFunction
     },
     share: (amount) => percent.format(amount),
     written: withoutNoise,
+    isFiner: () => false,
   };
   writers.set(write, (writers.get(write) ?? new Map<string, ChartFormat>()).set(language, chart));
   return chart;
@@ -394,6 +424,7 @@ export function chartFormat(
     below,
     writer: numberFormat(locale, options),
     read: readBack(options),
+    short: isShortForm(options),
   }));
   const chart: ChartFormat = {
     value: (value) => bandFor(bands, value)?.writer.format(value) ?? String(value),
@@ -404,6 +435,10 @@ export function chartFormat(
     },
     share: (value) => percent.format(value),
     written: (value) => bandFor(bands, value)?.read(value) ?? value,
+    isFiner: (small, value) => {
+      const band = bandFor(bands, value);
+      return band !== undefined && (band.short || bandFor(bands, small) !== band);
+    },
   };
   cache.set(key, chart);
   return chart;

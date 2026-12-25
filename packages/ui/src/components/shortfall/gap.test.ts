@@ -97,7 +97,29 @@ describe("how steps and gap compare", () => {
     expect(gap(99.6, 100.4)).toMatchObject({ state: "reached", missing: 0 });
     expect(gap(100, 111.4, 10.6)).toMatchObject({ state: "exact", rest: 0 });
     // „99“ and „100“ are one apart, though it is less than a half.
-    expect(gap(99.4, 99.8)).toMatchObject({ state: "open", missing: 1, rest: 1 });
+    expect(gap(99.4, 99.8)).toMatchObject({ state: "open" });
+    expect(whole.value(gap(99.4, 99.8).missing)).toBe("1");
+    // They add up to the goal, though what is missing reads „3“ in one sum and „4“ in the other.
+    expect(gap(0.6, 4.1, 0.1, 3.4)).toMatchObject({ state: "exact", rest: 0 });
+  });
+
+  it("says what is missing where a short form writes the end as the goal", () => {
+    const short = chartFormat("de-DE", { notation: "compact" });
+    const gap = (from: number, to: number, ...values: number[]) =>
+      gapOf(from, to, steps(...values), false, (one, other) => farApart(short, one, other));
+    expect(gap(1_460_000, 1_540_000)).toMatchObject({ state: "open", missing: 80_000 });
+    expect(gap(0, 1_540_000, 1_460_000)).toMatchObject({ state: "open", rest: 80_000 });
+  });
+
+  it("has not reached a goal that is no number", () => {
+    const far = (one: number, other: number) => farApart(chartFormat("de-DE"), one, other);
+    for (const ranks of [false, true])
+      for (const [from, to] of [
+        [NaN, 5],
+        [5, NaN],
+        [NaN, NaN],
+      ] as const)
+        expect(gapOf(from, to, steps(1), ranks, far).state).toBe("open");
   });
 
   it("never takes an unknown or a negative step for an amount", () => {

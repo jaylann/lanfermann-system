@@ -496,8 +496,9 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * in its middle, and beside it what every mark of the way is, with its figure. Where the chart is
    * narrow the words are rows under it. With no estimate (`ahead`) it measures from today. Leave it
    * off where a part beside the chart says so; the marks then only have their names, over the plot.
-   * An end that is written as the target is has reached it, also a little short of it: „Ziel erreicht“
-   * then stands in the figure's place, and no line is drawn.
+   * An end that is written as the target is has reached it, also a little short of it: „am Ziel“ then
+   * stands in the figure's place, and no line is drawn. In a short form („1,5 Mio. €“) what is missing
+   * is written finer than the two, and is said all the same.
    * Inside a `Shortfall`, which stands in its place, it never shows.
    */
   distance?: boolean;
@@ -2385,7 +2386,7 @@ export function TimeSeriesChart<Row>({
               day={wayDay}
               target={aim}
               // Where the two read the same there is no distance, and none is drawn.
-              end={wayTold.answer?.reached === undefined ? wayEnd : aim}
+              end={wayTold.answer?.value === 0 ? aim : wayEnd}
               lift={way.lift}
               up={up}
               height={height}

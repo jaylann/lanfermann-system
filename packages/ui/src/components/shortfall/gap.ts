@@ -55,7 +55,7 @@ export type Gap = {
 /**
  * `far` is how far two amounts lie apart as they are written (`farApart`): an end that reads as the goal
  * is there, and steps that read as what is missing bring just that, so nobody reads „0 € fehlen“, nor
- * „1 € fehlt“ from 1.000 € to 1.000 €.
+ * „1 € fehlt“ from 1.000 € to 1.000 €. An amount that is no number has reached nothing.
  */
 export function gapOf(
   from: number,
@@ -64,16 +64,16 @@ export function gapOf(
   ranks = false,
   far = (one: number, other: number) => Math.abs(one - other),
 ): Gap {
-  const missing = (ranks ? from > to : to > from) ? far(from, to) : 0;
+  const missing = (ranks ? from <= to : to <= from) ? 0 : far(from, to);
   const total = sumOf(steps);
-  // Amounts with decimals do not add up exactly.
+  // Amounts with decimals do not add up exactly, and what is over then may be a cent on paper.
   const noise = 1e-9 * Math.max(Math.abs(to), Math.abs(from), total);
+  const isEven = Math.abs(Math.abs(to - from) - total) <= noise;
   // Over the first place there is none, however much the steps bring.
-  const most = ranks && total > missing ? Math.min(total, Math.max(missing, from - 1)) : total;
-  const rest = far(missing, most);
-  const compared = rest <= noise ? "exact" : total > missing ? "over" : "open";
-  const state = missing === 0 ? "reached" : compared;
-  return { from, to, missing, total, state, rest: state === "exact" ? 0 : rest, ranks };
+  const most = ranks ? Math.min(total, Math.max(missing, from - 1)) : total;
+  const rest = missing !== 0 && isEven ? 0 : far(missing, most);
+  const compared = rest === 0 ? "exact" : total > missing ? "over" : "open";
+  return { from, to, missing, total, state: missing === 0 ? "reached" : compared, rest, ranks };
 }
 
 /** Where it ends with so much more: higher up, or on a better place, of which the first is the last. */

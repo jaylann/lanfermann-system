@@ -8,7 +8,7 @@ import {
   type UsualPaint,
   usualPaint,
 } from "@/internal/chart/usual";
-import { apart, gainOf, meets, rangeOf, risenAt, type Way } from "@/internal/chart/way";
+import { apart, type Far, gainOf, meets, rangeOf, risenAt, type Way } from "@/internal/chart/way";
 import { dateFormatter } from "@/lib/format";
 import type { Messages } from "@/locale/messages";
 
@@ -76,7 +76,7 @@ export type WayContext = {
   /** A value in the chart's format. */
   write: (value: number) => string;
   /** How far two values lie apart to who reads both: 0 where they read the same (`farApart`). */
-  apart: (one: number, other: number) => number;
+  apart: Far;
   locale: Intl.LocalesArgument;
   format: Intl.NumberFormatOptions | ChartFormatFunction | undefined;
   /** What assistive tech hears while the figures are hidden, and what stands around them or glyphs. */
@@ -170,16 +170,16 @@ export function wayTexts(context: WayContext): WayTexts {
   const dated = interval !== "month" && interval !== "year";
   /** How far a value is from the target as both are written: one that reads as it is there. */
   const farFrom = (value: number) => (target === null ? 0 : context.apart(value, target));
-  const isMet = (value: number) =>
-    target !== null && (meets(value, target, side) || farFrom(value) === 0);
+  const isMet = (value: number) => target !== null && meets(value, target, side, context.apart);
+  const met = isMet(at);
   const far = farFrom(at);
   const isThere = target !== null && far === 0;
   const forked = context.parts !== null;
 
   const answerWords = () => {
     const now = end === null;
-    if (isThere) return now ? words.metToday : words.met;
-    if (isMet(at)) {
+    if (isThere) return now ? words[interval === "day" ? "today" : "now"] : words.met;
+    if (met) {
       if (under) return now ? words.belowToday : words.below;
       return now ? words.aboveToday : words.above;
     }
@@ -190,9 +190,9 @@ export function wayTexts(context: WayContext): WayTexts {
 
   const leaves = (): WayTexts["left"] => {
     if (target === null || end === null || lift === null) return undefined;
-    const rest = farFrom(end + lift);
     if (isMet(end + lift))
-      return isMet(at) ? undefined : { before: words.enough, figure: undefined, after: "" };
+      return met ? undefined : { before: words.enough, figure: undefined, after: "" };
+    const rest = farFrom(end + lift);
     // Told around the figure, which is written on its own.
     const said = (under ? words.leftOver : words.left)("\n");
     const [before = "", after = ""] = (isOnePlace(context, rest) ? words.onePlace(said) : said)
@@ -220,13 +220,13 @@ export function wayTexts(context: WayContext): WayTexts {
         ? undefined
         : {
             words: isOnePlace(context, far) ? words.onePlace(answerWords()) : answerWords(),
-            reached: isThere ? words.goalMet : undefined,
+            reached: isThere ? words.atGoal : undefined,
             // The words say on which side it is, so it carries no sign.
             value: far,
             counted: placesOf(context, far),
             // In colour only where even the poorer end of what is possible is as good as the target.
             good:
-              isMet(at) && (worst === null || isMet(worst))
+              met && (worst === null || isMet(worst))
                 ? usualPaint(under ? "less" : "more", better, colors)
                 : undefined,
             unsaid: end === null && expected ? words.unsaid : undefined,

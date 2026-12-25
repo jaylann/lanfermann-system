@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { type ChartFormat, farApart } from "@/internal/chart/format";
 import type { Shape } from "@/internal/chart/morph";
 import type { UsualBetter } from "@/internal/chart/usual";
-import { readWay, type Way, type WayRow } from "@/internal/chart/way";
+import { reachedOf, readWay, type Way, type WayRow } from "@/internal/chart/way";
 
 import { type DrawnWay, drawWay } from "./way-marks";
 
@@ -34,7 +34,7 @@ export function useWay(
   },
   read: (row: unknown, key: string) => number | null,
 ): Way | undefined {
-  return useMemo(() => {
+  const way = useMemo(() => {
     if (value === undefined || !(ahead || without || target !== undefined)) return undefined;
     const of = (row: unknown, key: string | undefined) =>
       key === undefined ? null : read(row, key);
@@ -48,24 +48,15 @@ export function useWay(
       risen: of(row, risen),
     }));
     const side = ranks || better === "less" ? "less" : "more";
-    const alike = (one: number, other: number) => farApart(numbers, one, other) === 0;
-    return readWay(rows, { target, side, lift, ranks, alike });
-  }, [
-    held,
-    value,
-    ahead,
-    low,
-    high,
-    next,
-    without,
-    risen,
-    target,
-    better,
-    lift,
-    ranks,
-    numbers,
-    read,
-  ]);
+    return readWay(rows, { target, side, lift, ranks });
+  }, [held, value, ahead, low, high, next, without, risen, target, better, lift, ranks, read]);
+  // Apart from the rest: a `format` written inline is another one in each render, and only where it
+  // tells another day the way is another.
+  const reached = useMemo(
+    () => (way ? reachedOf(way, (one, other) => farApart(numbers, one, other)) : null),
+    [way, numbers],
+  );
+  return useMemo(() => way && { ...way, reached }, [way, reached]);
 }
 
 /** The way as it is drawn, and every shape of the chart that moves with it. */

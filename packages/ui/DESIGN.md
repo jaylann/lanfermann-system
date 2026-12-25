@@ -1054,13 +1054,21 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   line ends; shorter than 32px, where it would look like a letter, it is a plain bar (with a step on
   it, it keeps its ticks). The figure carries no sign, as its words say on which side it is.
   **What reads as its target has reached it.** Where the end and the target are written the same, 4.97
-  and 5 as „5,0“, there is no distance on whichever side it lies: the figure's place says „Ziel
-  erreicht“ after „Heute“ or „Voraussichtlich“, no line is drawn, and the day from which on it stays
-  there is told by the same rule. Where they are written apart, but what lies between them would read
-  „0,0“, it is the difference of the two as they are written, so „4,9“ is 0,1 short of „5,0“. The rule is
-  one for every part that holds a value against its goal (`farApart` in `internal/chart/format.ts`): a
-  `Shortfall` beside the chart and a `Bullet` say the same. Not taken: a tolerance of our own, which is
-  too wide for one format and too narrow for the next. (picked 2026-12-25, Justin to confirm; #753)
+  and 5 as „5,0“, there is no distance on whichever side it lies: „Heute“ or „Voraussichtlich“ and then
+  large „am Ziel“ ("Today" or "Expected to be", "at the goal"; by month „Jetzt“, "Now"), no line is drawn,
+  and the day from which on it stays there is told by the same rule. In lower case, as it goes on from the
+  small word. Not „Ziel erreicht“: under „Voraussichtlich“ it reads as done, and a line that was better and
+  falls back to its target does not reach it. A `Shortfall` keeps that, as no word of time stands before it.
+  (picked overnight 2026-12-25, Justin to confirm; #753)
+  Written apart is never reached: the figure is the real difference, or where that would read „0,0“ the
+  least the format has words for, so „4,9“ is „0,1“ short of „5,0“. And a format that writes a small
+  amount finer than the two (a short form, significant digits, a band of its own) says what is missing
+  though both read the same: „1,5 Mio. €“ of „1,5 Mio. €“, „es fehlen 80.000 €“, which "reached" would hide.
+  One rule for the parts that say how far a value is from its goal (`farApart` in
+  `internal/chart/format.ts`): the chart, a `Shortfall` beside it and the share of a `Bullet`.
+  `WithinLimits` goes the other way on purpose: it adds decimals until its figure agrees with its verdict.
+  Not taken: a tolerance of our own, too wide for one format and too narrow for the next.
+  (picked overnight 2026-12-25, Justin to confirm; #753)
   The words stand beside it at the height of what they name: the target's on its line, the end's on its own,
   the figure in the middle of the distance or, where that is too short for it, under the rest. From
   42rem down they are rows under the chart, by a container query, so the server draws the final
