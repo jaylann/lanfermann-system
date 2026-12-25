@@ -14,6 +14,7 @@ import {
   longest,
   lost,
   lostBefore,
+  notes,
   nothing,
   thin,
   tools,
@@ -378,26 +379,34 @@ export const Pointing: Story = {
 
 const flows = {
   ...{ lost, trees, blood, thin, longest, tools, choir, usual, nothing },
-  ...{ lessons, lessonsWhole },
+  ...{ lessons, lessonsWhole, notes, "notes alone": { data: notes.data } },
 };
 /** From which width of its place a figure of a river is shown, in px. */
 const turnOf = (figure: HTMLElement) =>
   Number(/@min-\[([\d.]+)rem\]\/river:grid/.exec(figure.className)![1]) * 16;
 
-/** At the widths it turns at, no word leaves the figure or lies on another one, whatever the flow. */
+/**
+ * At the widths it turns at, no word leaves the figure or lies on another one and none makes it wider
+ * than its place, whatever the flow and whether its ways are keys or not.
+ */
 export const Fits: Story = {
   render: () => (
     <div className="flex flex-col gap-10">
-      {Object.entries(flows).map(([name, flow]) => (
-        <FunnelRiver
-          key={name}
-          direction="across"
-          drawIn={false}
-          defaultSelected={null}
-          aria-label={name}
-          {...flow}
-        />
-      ))}
+      {Object.entries(flows).flatMap(([name, flow]) =>
+        [undefined, null].map((selected) => {
+          const label = selected === null ? `${name}, with keys` : name;
+          return (
+            <FunnelRiver
+              key={label}
+              direction="across"
+              drawIn={false}
+              defaultSelected={selected}
+              aria-label={label}
+              {...flow}
+            />
+          );
+        }),
+      )}
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -423,6 +432,10 @@ export const Fits: Story = {
         for (const figure of figures)
           await expect(figure.checkVisibility(), `${name} at ${width}`).toBe(figure === shown);
         await expect(crowded(river), `${name} at ${width}`).toEqual([]);
+        await expect(
+          shown.scrollWidth - shown.clientWidth,
+          `${name} at ${width}`,
+        ).toBeLessThanOrEqual(0);
       }
     }
   },

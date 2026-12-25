@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { drawn } from "@/internal/drawn";
 import { textWidth, wrapped } from "@/internal/text-width";
 
-import { isDense, type LaneView } from "./across-view";
+import { isDense, type LaneView, type NoteView } from "./across-view";
 
 /**
  * How much room the words of a `FunnelRiver` across take, by the letters: nothing in it is measured,
@@ -25,8 +25,12 @@ export function textWide(text: ReactNode, size: number = TYPE.text): number {
 }
 
 const wordsOf = (text: string) => text.split(/ +/);
-export const longestWord = (text: string) =>
-  Math.max(...wordsOf(text).map((word) => textWide(word)));
+export const longestWord = (text: string, size: number = TYPE.text) =>
+  Math.max(...wordsOf(text).map((word) => textWide(word, size)));
+/** The longest word of a line that may be no plain text, which is taken for a short one. */
+export const longestOf = (line: ReactNode, size: number = TYPE.text) =>
+  typeof line === "string" ? longestWord(line, size) : textWide(line, size);
+const longestSmall = (line: ReactNode) => longestOf(line, TYPE.small);
 
 /** How many lines a text takes in a column so wide. A word that is longer than a line is broken. */
 export function linesOf(text: string, room: number, size: number = TYPE.text): number {
@@ -82,15 +86,29 @@ export function lossWide({ of, count, tone }: LaneView, steps: number): number {
 
 // In the closer form (`across-close.tsx`).
 
-/** The longest word of a name, with the sign before it. */
-export const longestIn = ({ of, tone }: Pick<LaneView, "of" | "tone">) =>
-  longestWord(of?.name ?? "") + signWide({ tone });
+/** The longest word of a name, with the sign before it, and of the small lines under it. */
+export const longestIn = ({
+  of,
+  tone,
+  remark,
+  apart,
+}: Pick<LaneView, "of"> & Partial<Pick<LaneView, "tone" | "remark" | "apart">>) =>
+  Math.max(
+    longestWord(of?.name ?? "") + signWide({ tone }),
+    longestSmall(remark),
+    longestSmall(apart),
+  );
+
+/** The longest word under a step's count: of what is said there, or of the mark before it. */
+export const noteWide = ({ words, mark }: NoteView) =>
+  Math.max(longestSmall(words), mark ? longestWord(`${mark.label}:`, TYPE.small) : 0);
 
 /** As wide as a loss's words need there: how many and why in one text, on two lines or three. */
-export function dropWide({ of, count, tone }: LaneView): number {
+export function dropWide({ of, count, tone, remark }: LaneView): number {
   const first = signWide({ tone }) + textWide(count) + 4;
   const line = Math.min(136, (first + textWide(of?.name)) / 2 + 10);
-  return Math.ceil(Math.max(44, first, longestWord(of?.name ?? "") + 4, line));
+  const word = Math.max(longestWord(of?.name ?? ""), longestSmall(remark));
+  return Math.ceil(Math.max(44, first, word + 4, line));
 }
 
 /** The line under a name there: its count, and beside it a door's share or what a part brings. */

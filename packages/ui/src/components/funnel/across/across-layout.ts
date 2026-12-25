@@ -5,8 +5,10 @@ import type { Band } from "./across-shape";
 import {
   countWide,
   longestIn,
+  longestOf,
   longestWord,
   nameWide,
+  noteWide,
   stackedWide,
   stackHigh,
   textWide,
@@ -18,6 +20,7 @@ import {
   type LaneView,
   type RiverView,
   type SilentView,
+  type StepView,
   stretchAt,
   wayAt,
   type WayView,
@@ -86,11 +89,13 @@ function rowsOf(
 
 /**
  * How wide the words at one end of the river get before they wrap, and what of it is a name's. In the
- * closer form a name stands over its count, and no word of it is broken.
+ * closer form a name stands over its count, and no word of it is broken. `head`: how wide what stands
+ * over them is.
  */
-function laneOf(lanes: readonly LaneView[], close: boolean, beside: number) {
+function laneOf(lanes: readonly LaneView[], close: boolean, beside: number, head = 0) {
   if (!close) return { wide: LANE, room: LANE - beside };
   const room = Math.max(
+    head - EDGE,
     0,
     ...lanes.map((lane) =>
       Math.max(Math.min(SLIM, nameWide(lane)), longestIn(lane), stackedWide(lane)),
@@ -107,7 +112,12 @@ function laneOf(lanes: readonly LaneView[], close: boolean, beside: number) {
 export function layoutOf(view: RiverView, plan: RiverPlan, close = false) {
   const n = view.steps.length;
   const dense = close || isDense(n);
-  const lanes = { doors: laneOf(view.doors, close, DOOR), ends: laneOf(view.ends, close, END) };
+  const { endsHead } = view;
+  const head = Math.max(longestWord(endsHead?.name ?? ""), textWide(endsHead?.figure, TYPE.count));
+  const lanes = {
+    doors: laneOf(view.doors, close, DOOR),
+    ends: laneOf(view.ends, close, END, head),
+  };
   // Over the doors may stand what their shares lead to; over the ends there is 10px of room.
   const doorsLead = view.through !== null && plan.ways[0] === 0 ? DOORS_GAP : 0;
   const over = view.through === null ? 10 : 0;
@@ -130,7 +140,7 @@ export function layoutOf(view: RiverView, plan: RiverPlan, close = false) {
   );
   const joins = close ? Math.round(Math.min(JOINS[1], Math.max(JOINS[0], bend * 0.7))) : bend;
   // Over the arms there is room for the last step's words, unless the ends have a head there.
-  const lastSpan = ends.length > 0 && !view.endsHead ? 3 : 1;
+  const lastSpan = ends.length > 0 && !endsHead ? 3 : 1;
   const first = doors.length > 0 ? (close ? 3 : 4) : 1;
   return {
     close,
@@ -162,6 +172,18 @@ export const NEXT = 8;
 const besideShare = ({ change }: WayView, canChoose: boolean) =>
   (canChoose ? 38 : 22) + (drawn(change) ? textWide(change) + 6 : 0);
 
+/** The longest word of a step's notes. */
+const notesWide = ({ notes }: StepView) => Math.max(0, ...notes.map(noteWide));
+/**
+ * The longest of a step's words, which its column is never narrower than. Only the closer form counts
+ * them all: the other one goes by the name alone, so that it turns where it always did.
+ */
+const wordsWide = (step: StepView, close: boolean) =>
+  Math.max(
+    longestWord(step.of.name),
+    ...(close ? [notesWide(step), textWide(step.change), longestOf(step.detail)] : []),
+  );
+
 /** How wide each column of a stretch nobody has counted has to be, for what stands over all of it. */
 export function stretchWide(
   view: RiverView,
@@ -183,7 +205,9 @@ export function stretchWide(
     const more = [change, detail].map((text) => (drawn(text) ? textWide(text) + 8 : 0));
     return (textWide(figure, TYPE.loss) + 48 + more[0]! + more[1]!) / group.many;
   });
-  const names = steps.map(({ of }) => longestWord(of.name) + PAD);
+  const names = steps.map(
+    (step) => Math.max(longestWord(step.of.name), close ? notesWide(step) : 0) + PAD,
+  );
   return Math.ceil(Math.max(over / many, ...words, ...names));
 }
 
@@ -201,30 +225,26 @@ export function needOf(
   /** The words at one end of the river: the widest name, and the widest count after it. */
   const lanes = (all: readonly LaneView[]) =>
     most(all.map((lane) => Math.min(LANE, nameWide(lane)))) + most(all.map(countWide));
-  const steps = view.steps.map(({ of, written, figure }, at) => {
+  const steps = view.steps.map((step, at) => {
     const stretch = stretchAt(view, at);
     if (stretch) return stretchWide(view, plan, stretch, canChoose, close);
     const way = wayAt(view, at);
     // It stands 4px clear of the count. Of what it is a share stands beside it where that is apart.
     const said = way && (way.isApart ? `${way.share} ${way.words}` : way.share);
     const share = way ? textWide(said) + (close ? 0 : 4) + besideShare(way, canChoose) : 0;
-    const count = textWide(written ?? figure, TYPE.count);
+    const count = textWide(step.written ?? step.figure, TYPE.count);
     return most([
       76,
-      longestWord(of.name) + PAD,
+      wordsWide(step, close) + PAD,
       (dense ? Math.max(count, share) : count + share) + PAD,
       fallsWide(plan, at, close),
     ]);
   });
   if (close) {
-    const head = most([
-      longestWord(view.endsHead?.name ?? ""),
-      textWide(view.endsHead?.figure, TYPE.count),
-    ]);
     return (
       (view.doors.length > 0 ? slim.doors.wide + joins : 0) +
       steps.reduce((sum, wide) => sum + wide, 0) +
-      (view.ends.length > 0 ? arms + Math.max(slim.ends.wide, head) : 0)
+      (view.ends.length > 0 ? arms + slim.ends.wide : 0)
     );
   }
   const figures = most(view.ends.map(({ figure }) => textWide(figure)));

@@ -313,3 +313,45 @@ export const lessonsWhole: Flow = {
     ],
   },
 };
+
+/**
+ * A bicycle workshop: under the names and the counts stand notes whose words are longer than any of
+ * them, and what is written over the end is wider than its parts.
+ */
+export const notes: Flow = {
+  doors: [
+    {
+      ...door("Laden", 412, 301),
+      data: [{ name: "Anfragen", value: 412, remark: "samt Samstagssprechstunden" }],
+    },
+    door("Telefon", 268, 154),
+  ],
+  data: [
+    { name: "Gefragt", value: 680, remark: "mit Vorbestellungen" },
+    {
+      name: "Geprüft",
+      value: 455,
+      remark: "ohne Ratenzahlungen",
+      left: [{ name: "zu teuer", value: 225 }],
+    },
+    {
+      name: "Bestellt",
+      value: 390,
+      remark: "ohne Selbstabholer",
+      left: [{ name: "kein Teil", value: 65 }],
+    },
+    {
+      name: "Fertig",
+      value: 352,
+      left: [{ name: "doppelt angefragt", value: 38, remark: "auch Doppelbestellungen" }],
+    },
+  ],
+  ends: {
+    name: "Zusage",
+    figure: "12 Monate 14 Tage",
+    data: [
+      { name: "Bremsen", value: 214 },
+      { name: "Licht", value: 138, remark: "samt Nabendynamowechsel" },
+    ],
+  },
+};

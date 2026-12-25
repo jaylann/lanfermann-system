@@ -6,6 +6,7 @@ import {
   longestIn,
   longestWord,
   lossWide,
+  noteWide,
   stackedWide,
   stackHigh,
   textWide,
@@ -55,6 +56,19 @@ describe("how much room words take", () => {
     expect(dropWide({ ...loss, of })).toBeGreaterThan(longestWord(of.name));
     expect(dropWide({ ...loss, of }) * 2).toBeGreaterThan(textWide(`\u2212236 ${of.name}`));
     expect(dropWide({ ...loss, of: null })).toBe(44);
+  });
+
+  it("leaves none of a remark's words broken there either", () => {
+    const remark = "auch Mehrfachbestellungen";
+    const long = textWide("Mehrfachbestellungen", TYPE.small);
+    const loss = { key: "", of: { name: "doppelt" }, count: "\u221238", remark };
+    expect(dropWide(loss)).toBeGreaterThanOrEqual(long + 4);
+    expect(longestIn(loss)).toBe(long);
+    expect(longestIn({ of: loss.of, apart: remark })).toBe(long);
+    expect(noteWide({ key: "remark", words: remark })).toBe(long);
+    // A mark's label stands before what it says, with a colon.
+    const mark = { step: "Bestellt", label: "Mehrfachbestellungen" };
+    expect(noteWide({ key: "mark", words: "seit Mai", mark })).toBeGreaterThan(long);
   });
 
   it("stacks a name over its count there, and what it is worth beside that", () => {
