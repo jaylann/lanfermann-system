@@ -22,7 +22,8 @@
  *                                                -invalid and -invalid-focus: a docked field
  *                                                that is typed into)
  *   Bar      the site's bar over the page        depth-bar
- *   Seam     where two sections of a site meet   depth-seam (components/seam)
+ *   Seam     where two sections of a site meet   depth-seam (components/seam; -lit where the
+ *                                                lower one lies on top)
  *   Star     a star somebody gave, and the       --depth-star-*: a star is no box, so no
  *            hollow of one that is not given     box-shadow draws it (components/star)
  *
@@ -251,6 +252,11 @@
   --depth-seam-lo: rgb(19 18 28 / 0.035);
   --depth-seam-contact: rgb(19 18 28 / 0.06);
   --depth-seam-ambient: rgb(42 37 82 / 0.1);
+  /* the same seam where the lower part lies on top: its edge faces up and takes the light */
+  --depth-seam-lit-edge: rgb(19 18 28 / 0.1);
+  --depth-seam-lit-hi: rgb(255 255 255);
+  --depth-seam-lit-contact: rgb(19 18 28 / 0.06);
+  --depth-seam-lit-ambient: rgb(42 37 82 / 0.1);
 
   /* where two keys of a ButtonGroup in the key's and the ask's tone meet (button-group.css) */
   --depth-join-key: rgb(19 18 28 / 0.12);
@@ -393,6 +399,10 @@
   --depth-seam-lo: rgb(8 7 12 / 0.2);
   --depth-seam-contact: rgb(8 7 12 / 0.5);
   --depth-seam-ambient: rgb(8 7 12 / 0.35);
+  --depth-seam-lit-edge: rgb(8 7 12 / 0.7);
+  --depth-seam-lit-hi: rgb(255 255 255 / 0.1);
+  --depth-seam-lit-contact: rgb(8 7 12 / 0.5);
+  --depth-seam-lit-ambient: rgb(8 7 12 / 0.35);
 
   /* Ink in light mode keeps the edge its fittings always had. */
   --depth-join-key: rgb(8 7 12 / 0.7);
@@ -563,6 +573,10 @@
   --depth-seam-lo: rgb(19 18 28 / 0.1);
   --depth-seam-contact: rgb(19 18 28 / 0.18);
   --depth-seam-ambient: rgb(19 18 28 / 0.22);
+  --depth-seam-lit-edge: rgb(19 18 28 / 0.28);
+  --depth-seam-lit-hi: rgb(255 255 255 / 0.14);
+  --depth-seam-lit-contact: rgb(19 18 28 / 0.18);
+  --depth-seam-lit-ambient: rgb(19 18 28 / 0.22);
 
   --depth-join-key: rgb(19 18 28 / 0.28);
   --depth-join-accent: rgb(19 18 28 / 0.28);
@@ -1031,6 +1045,18 @@
 @utility depth-seam {
   filter: drop-shadow(0 1px 1px var(--depth-seam-contact))
     drop-shadow(0 4px 6px var(--depth-seam-ambient));
+  @media (forced-colors: active) {
+    filter: none;
+  }
+}
+/* A raised lower plate leaves only the close dark of its foot on the part above it, the same on
+   every side: the light comes from above, so no shadow is thrown up there. */
+@utility depth-seam-lit {
+  filter: drop-shadow(0 0 1px var(--depth-seam-lit-contact))
+    drop-shadow(0 0 4px var(--depth-seam-lit-ambient));
+  @media (forced-colors: active) {
+    filter: none;
+  }
 }
 @utility depth-none {
   @apply shadow-none inset-shadow-none;

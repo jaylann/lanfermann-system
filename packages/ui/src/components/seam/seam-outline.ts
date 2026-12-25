@@ -1,8 +1,9 @@
 /**
- * The outline of a seam as a `clip-path: polygon()`: the lower edge of the plate above, straight
- * across the page except in its middle, where a tongue dips into the part below (`down`) or a
- * notch rises into the plate above (`up`). The bends are rounded (a quadratic curve through each
- * corner, sampled), and the slopes keep their angle at every width.
+ * The outline of a seam as a `clip-path: polygon()`: the edge between two parts of a page,
+ * straight across it except in its middle, where it goes `down` or `up` on the page. The polygon
+ * takes the side of the part that lies on top: what is above the edge (`above`) or below it
+ * (`below`). So the edge has one course per direction, whoever is raised. The bends are rounded (a
+ * quadratic curve through each corner, sampled), and the slopes keep their angle at every width.
  *
  * Kept out of the component so a Server Component can render a seam: no hooks, no measuring. The
  * width comes from CSS, not from here:
@@ -12,9 +13,16 @@
  */
 
 export type SeamDirection = "down" | "up";
+/** Which of the two parts lies on the other. */
+export type SeamRaised = "above" | "below";
 
-/** The band above the edge, in px: it covers the last pixels of the part above, so they match. */
+/**
+ * How far the plate reaches past the edge into its own part, in px: it covers the pixels of that
+ * part that meet the seam, so they match.
+ */
 const BAND = 2;
+/** Room above the edge of a raised lower part, in px, for its edge line and what shades it there. */
+const ROOM = 12;
 
 /** At `--seam-scale: 1`: the edge steps 26px over a 35px run (about 37°), with bends of 24px. */
 const DEPTH = 26;
@@ -27,7 +35,7 @@ type Point = { x: number; y: number };
 type Corner = {
   /** Which side of the middle the corner stands on, in units of `--seam-w`. */
   side: -1 | 1;
-  /** Where the corner is, in px at scale 1, from `50% + side * --seam-w` and the band's foot. */
+  /** Where the corner is, in px at scale 1, from `50% + side * --seam-w` and the edge's top. */
   at: Point;
   /** The direction the outline arrives in, and the one it leaves in. */
   from: Point;
@@ -44,8 +52,8 @@ const downLeft = unit(-RUN, DEPTH);
 const upLeft = unit(-RUN, -DEPTH);
 
 /**
- * Clockwise from the right end of the edge. The straight parts of the edge stand at `flat` (in px
- * below the band's foot), the middle at `middle`; the slopes join them at ±(--seam-w + RUN).
+ * From the right end of the edge to its left. The straight parts of the edge stand at `flat` (in px
+ * below the edge's highest line), the middle at `middle`; the slopes join them at ±(--seam-w + RUN).
  */
 const shapes: Record<SeamDirection, { flat: number; corners: Corner[] }> = {
   down: {
@@ -72,47 +80,70 @@ const shapes: Record<SeamDirection, { flat: number; corners: Corner[] }> = {
 const reach = BEND * Math.tan(Math.atan2(DEPTH, RUN) / 2);
 
 const px = (value: number) => `${Math.round(value * 100) / 100}px`;
-const y = (value: number) => `calc(${px(BAND)} + ${px(value)} * var(--seam-scale))`;
+/** From the strip's top to the edge's highest line: the band, or the room a raised lower part needs. */
+const HEAD: Record<SeamRaised, number> = { above: BAND, below: ROOM };
 
-function point(side: -1 | 1, x: number, at: number): string {
-  const middle = side === 1 ? "50% + var(--seam-w)" : "50% - var(--seam-w)";
-  return `calc(${middle} + ${px(x)} * var(--seam-scale)) ${y(at)}`;
-}
-
-function bend({ side, at, from, to }: Corner): string[] {
-  const points: string[] = [];
-  for (let step = 0; step <= STEPS; step += 1) {
-    const s = step / STEPS;
-    // A quadratic curve from `reach` before the corner to `reach` after it, pulled by the corner.
-    const before = (1 - s) ** 2 * reach;
-    const after = s ** 2 * reach;
-    points.push(
-      point(side, at.x - from.x * before + to.x * after, at.y - from.y * before + to.y * after),
-    );
-  }
-  return points;
-}
-
-function outline({ flat, corners }: { flat: number; corners: Corner[] }): string {
-  // The top runs above the box: an edge exactly on the box's top is smoothed, and the row of
+function outline(raised: SeamRaised, { flat, corners }: { flat: number; corners: Corner[] }) {
+  const y = (value: number) => `calc(${px(HEAD[raised])} + ${px(value)} * var(--seam-scale))`;
+  const point = (side: -1 | 1, x: number, at: number) => {
+    const middle = side === 1 ? "50% + var(--seam-w)" : "50% - var(--seam-w)";
+    return `calc(${middle} + ${px(x)} * var(--seam-scale)) ${y(at)}`;
+  };
+  const bend = ({ side, at, from, to }: Corner) => {
+    const points: string[] = [];
+    for (let step = 0; step <= STEPS; step += 1) {
+      const s = step / STEPS;
+      // A quadratic curve from `reach` before the corner to `reach` after it, pulled by the corner.
+      const before = (1 - s) ** 2 * reach;
+      const after = s ** 2 * reach;
+      points.push(
+        point(side, at.x - from.x * before + to.x * after, at.y - from.y * before + to.y * after),
+      );
+    }
+    return points;
+  };
+  // The far side runs outside the box: an edge exactly on the box's is smoothed, and the row of
   // pixels it leaves half open showed what lies under the plate.
-  const top = `-${px(BAND)}`;
-  return `polygon(${[`0 ${top}`, `100% ${top}`, `100% ${y(flat)}`, ...corners.flatMap(bend), `0 ${y(flat)}`].join(", ")})`;
+  const far = raised === "above" ? `-${px(BAND)}` : `calc(100% + ${px(BAND)})`;
+  const points = [
+    `0 ${far}`,
+    `100% ${far}`,
+    `100% ${y(flat)}`,
+    ...corners.flatMap(bend),
+    `0 ${y(flat)}`,
+  ];
+  // A line of no width up past the strip's top. Under a filter, WebKit draws a faint row along the
+  // top of the box a clipped shape fills, all across a notch, when that top is not on a whole pixel.
+  // This lifts the box's top out of the strip.
+  if (raised === "below") points.push(`0 -${px(ROOM)}`);
+  return `polygon(${points.join(", ")})`;
 }
 
-/** The polygon per direction (the width and the scale are CSS variables, so one string each). */
-export const seamOutline: Record<SeamDirection, string> = {
-  down: outline(shapes.down),
-  up: outline(shapes.up),
+/**
+ * The polygon per raised part and direction (the width and the scale are CSS variables, so one
+ * string each).
+ */
+export const seamOutline: Record<SeamRaised, Record<SeamDirection, string>> = {
+  above: { down: outline("above", shapes.down), up: outline("above", shapes.up) },
+  below: { down: outline("below", shapes.down), up: outline("below", shapes.up) },
 };
 
 /**
  * Where the strip that holds the outline starts, measured from the seam (the top of the part
  * below): so high that the straight parts of the edge land on the seam itself.
  */
-export const seamLift: Record<SeamDirection, string> = {
-  down: `${-BAND}px`,
-  up: `calc(${-BAND}px - ${DEPTH}px * var(--seam-scale))`,
+export const seamLift: Record<SeamRaised, Record<SeamDirection, string>> = {
+  above: { down: `${-BAND}px`, up: `calc(${-BAND}px - ${DEPTH}px * var(--seam-scale))` },
+  below: { down: `${-ROOM}px`, up: `calc(${-ROOM}px - ${DEPTH}px * var(--seam-scale))` },
+};
+
+/**
+ * How high the strip is. A raised upper part has room for its shadow below the edge; a raised lower
+ * one ends a band under the edge's lowest line, where its own section goes on.
+ */
+export const seamHeight: Record<SeamRaised, string> = {
+  above: "4rem",
+  below: `calc(${ROOM + BAND}px + ${DEPTH}px * var(--seam-scale))`,
 };
 
 /**

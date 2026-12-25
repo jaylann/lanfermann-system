@@ -42,6 +42,7 @@ export const depthNames = [
   "overlay",
   "bar",
   "seam",
+  "seam-lit",
   "none",
 ] as const;
 
