@@ -822,6 +822,14 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   written on every move (`touch-action: pan-y`: a vertical swipe still scrolls the page). The
   keyboard walks the points with the arrows and each point is said; a hidden table carries
   every value, so the readout only adds.
+  The first arrow, whichever way it points, stands on the last point with a figure of the chart's own,
+  and Home and End on the ends of the picture: with a target five weeks ahead the last day is an empty
+  one, 35 steps from today. Any of its own lines counts, also with a figure still being counted. A target,
+  an estimate, what is usual and a day known to have none (`quiet`: closed days are known ahead) do not,
+  so on a line with an estimate the first arrow stands on today and End on where it goes. A period to
+  compare with counts only where no line of its own has a figure, or the legend has switched them all
+  off; then nothing else is on show. In a group it is the last moment any chart has a figure of its own.
+  With no figure at all it is the last point. (picked overnight 2026-12-25, Justin to confirm; #753)
   What no mark draws and the reader still needs there is a line of the caller's own (`details` of
   a `BarChart` and a `TimeSeriesChart`; #450): data, a label with a value and a tone, not a node
   to render, since the same lines are drawn in the readout, said by the keys, kept in the table
