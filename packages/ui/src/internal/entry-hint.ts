@@ -26,8 +26,11 @@ export const entryParts = {
  * The script. It says nothing where `base.css` is not there (an app on `styles.css`, which has
  * everything) or while a stylesheet is on its way, and names a family once. A part that two
  * families hold is served by either.
+ *
+ * Put together when it is asked for: a production build then sees that nobody does, and drops the
+ * list with it.
  */
-export const entryHint = `(function(parts){
+export const entryHint = () => `(function(parts){
   var said={},timer;
   function has(name){
     return !!getComputedStyle(document.documentElement).getPropertyValue("--lf-entry-"+name).trim();

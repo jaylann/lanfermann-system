@@ -24,7 +24,7 @@ export function ThemeScript({ nonce }: ThemeScriptProps) {
       <InlineScript nonce={nonce} text={themeScript} />
       {/* Guarded: a page loaded without a bundler has no `process`. */}
       {typeof process !== "undefined" && process.env.NODE_ENV === "development" && (
-        <InlineScript nonce={nonce} text={entryHint} />
+        <InlineScript nonce={nonce} text={entryHint()} />
       )}
     </>
   );

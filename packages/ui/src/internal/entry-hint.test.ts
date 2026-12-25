@@ -15,7 +15,7 @@ function page({ entries, slots }: { entries: string[]; slots: string[] }) {
     querySelector: (selector: string) =>
       state.slots.some((slot) => selector === `[data-slot="${slot}"]`) ? {} : null,
   };
-  runInNewContext(entryHint, {
+  runInNewContext(entryHint(), {
     document,
     getComputedStyle: () => ({
       getPropertyValue: (name: string) =>

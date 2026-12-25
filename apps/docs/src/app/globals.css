@@ -1,3 +1,12 @@
+/*
+ * The stylesheets of the library one by one, and not `styles.css`, which holds the same in one
+ * file: this app shows every part, so it finds out when one of these cannot be imported or lacks
+ * something.
+ */
 @import "tailwindcss";
-@import "@lanfermann/ui/styles.css";
+@import "@lanfermann/ui/base.css";
+@import "@lanfermann/ui/app.css";
+@import "@lanfermann/ui/charts.css";
+@import "@lanfermann/ui/database.css";
+@import "@lanfermann/ui/assistant.css";
 @import "@lanfermann/ui/slides.css";
