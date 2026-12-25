@@ -16,7 +16,7 @@ The rules per concern (components, tokens, motion, slides, visual verification) 
   `src/slides/catalog/index.ts` (`…/slides/catalog`, generated) and
   `src/slides/player/index.ts` (`…/slides/player`).
   - `src/styles.css` + `src/styles/*.css` — tokens: grounds, status, type, radius, depth, motion.
-  - `src/entries/*.css` — the same in smaller pieces, for an app that uses few parts: `base.css` and
+  - `src/entries/*.css`: the same in smaller pieces, for an app that uses few parts: `base.css` and
     the families over it (`app`, `charts`, `database`, `assistant`). A new component folder is
     registered in one of them (`@source`) and named in the README's list unless it is in the base; a
     new partial of `src/styles` is imported in one of them as well as in `styles.css`.
