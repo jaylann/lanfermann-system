@@ -101,17 +101,19 @@ export function useReading(
     if (lost > 0) tellLost();
   }, [lost]);
 
-  /** Whether `active` has named what is read since: what this figure tells comes back to it. */
-  const [shared, setShared] = useState(false);
+  /**
+   * Whether what this figure tells comes back to it as `active`: `undefined` while that is not known.
+   * `null` once `active` has named what is read. Where it had named what was read before this, that
+   * one's key: `active` may still say it, and says nothing of another figure with it.
+   */
+  const [shared, setShared] = useState<string | null>();
+  const named = read !== null && activeOf(read).key === active;
   // Where figures share what is read and it is another one by now, this one is done, and tells nobody.
-  if (read && active !== null) {
-    const own = activeOf(read).key === active;
-    if (own && !shared) setShared(true);
-    else if (!own && shared) {
-      setShared(false);
-      setPointed(null);
-      setLed(null);
-    }
+  if (named && shared !== null) setShared(null);
+  else if (read && !named && active !== null && shared !== undefined && shared !== active) {
+    setShared(undefined);
+    setPointed(null);
+    setLed(null);
   }
   // What is read by now: a pointer may come and leave again before the figure is drawn anew.
   const latest = useRef<Pointing>({ pointed: null, led: null });
@@ -130,7 +132,8 @@ export function useReading(
     setLed(now.led);
     const next = now.pointed ?? now.led;
     if (sameReading(next, was.pointed ?? was.led)) return;
-    setShared(false);
+    // What another figure tells may be drawn together with this, and this one is then never named.
+    setShared(named ? active : undefined);
     onActiveChange?.(next && activeOf(next));
   };
 
