@@ -83,6 +83,18 @@ describe("the hint for a missing stylesheet", () => {
     expect(said).toHaveBeenCalledWith(expect.stringMatching(/"sidebar".*app\.css/));
   });
 
+  it("names the family a part belongs to, not one that borrows it", () => {
+    page({ entries: ["base"], slots: ["action-bar"] }).load();
+    expect(said).toHaveBeenCalledTimes(1);
+    expect(said).toHaveBeenCalledWith(expect.stringMatching(/"action-bar".*app\.css/));
+  });
+
+  it("names one family where it brings the other part along", () => {
+    page({ entries: ["base"], slots: ["database-view", "action-bar"] }).load();
+    expect(said).toHaveBeenCalledTimes(1);
+    expect(said).toHaveBeenCalledWith(expect.stringMatching(/"database-view".*database\.css/));
+  });
+
   it("waits for a stylesheet that is on its way", () => {
     const { load, state } = page({ entries: ["base"], slots: ["bar-chart"] });
     state.loading = true;

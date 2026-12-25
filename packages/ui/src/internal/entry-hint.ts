@@ -5,8 +5,13 @@
  * no part has to know of it, and nothing of it is in a production build.
  */
 
-/** The parts of each family by the slot of their outermost element, as `data-slot` has it. */
+/**
+ * The parts of each family by the slot of their outermost element, as `data-slot` has it. A part
+ * that two families register stands with the one the README names it under. The other one has it in
+ * `borrowedParts` and comes first here, so that the part counts as served when its turn comes.
+ */
 export const entryParts = {
+  database: "database-view",
   app:
     "action-bar app-frame-preview app-shell detail-pane dock-stack editable-name file-drop-area " +
     "file-grid file-kind-symbol file-thumb file-tile media-preview page-header reflow-grid " +
@@ -18,19 +23,22 @@ export const entryParts = {
     "funnel-river heat-grid heat-legend heatmap impact-fan impact-stairs of-hundred outlier-list " +
     "outlier-plot rank rate-chart sankey segmented-bar series-swatch shortfall sparkline " +
     "time-series-chart timeline track-record tracker waterfall within-limits world-map zone-grid",
-  database:
-    "action-bar database-view dock-stack editable-name file-kind-symbol file-thumb search-dock",
+};
+
+/** What a family registers for its own parts that belongs to another one. */
+export const borrowedParts = {
+  database: "action-bar dock-stack editable-name file-kind-symbol file-thumb search-dock",
 };
 
 /**
  * The script. It says nothing where `base.css` is not there (an app on `styles.css`, which has
- * everything) or while a stylesheet is on its way, and names a family once. A part that two
- * families hold is served by either.
+ * everything) or while a stylesheet is on its way, and names a family once. A borrowed part is
+ * served by either family, and by one that has just been named.
  *
  * Put together when it is asked for: a production build then sees that nobody does, and drops the
  * list with it.
  */
-export const entryHint = () => `(function(parts){
+export const entryHint = () => `(function(parts,borrowed){
   var said={},timer;
   function has(name){
     return !!getComputedStyle(document.documentElement).getPropertyValue("--lf-entry-"+name).trim();
@@ -41,13 +49,12 @@ export const entryHint = () => `(function(parts){
       return !link.sheet&&!link.disabled;
     }))return later();
     if(!has("base"))return;
-    var names=Object.keys(parts);
-    var served=names.filter(has).map(function(name){return parts[name]}).join(" ").split(" ");
-    names.forEach(function(name){
-      if(said[name]||has(name))return;
-      var part=parts[name].split(" ").filter(function(slot){
+    var served=[];
+    Object.keys(parts).forEach(function(name){
+      var part=!said[name]&&!has(name)&&parts[name].split(" ").filter(function(slot){
         return served.indexOf(slot)<0&&document.querySelector('[data-slot="'+slot+'"]');
       })[0];
+      if(part||said[name]||has(name))served=served.concat((borrowed[name]||"").split(" "));
       if(!part)return;
       said[name]=1;
       console.error('@lanfermann/ui: "'+part+'" is on this page without its styles. Add this line after base.css in the stylesheet of the app: @import "@lanfermann/ui/'+name+'.css";');
@@ -58,4 +65,4 @@ export const entryHint = () => `(function(parts){
     later();
     new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true});
   });
-})(${JSON.stringify(entryParts)})`;
+})(${JSON.stringify(entryParts)},${JSON.stringify(borrowedParts)})`;

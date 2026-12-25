@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { entryParts } from "@/internal/entry-hint";
+import { borrowedParts, entryParts } from "@/internal/entry-hint";
 
 /**
  * The smaller stylesheets against what they are made of and what is said about them. Whether one
@@ -131,7 +131,9 @@ describe("the hint in development", () => {
   it("looks for a slot of every folder a family registers, and for no other", () => {
     expect(Object.keys(entryParts).sort()).toEqual(families);
     for (const name of families) {
-      const slots = entryParts[name as keyof typeof entryParts].split(" ");
+      const slots = [entryParts, borrowedParts].flatMap(
+        (parts: Record<string, string>) => parts[name]?.split(" ") ?? [],
+      );
       const folders = foldersOf(name);
       const written = new Map(
         folders.map((folder) => [
@@ -156,6 +158,16 @@ describe("the hint in development", () => {
           `${slot} in ${name}`,
         ).toBe(true);
     }
+  });
+
+  it("has a part once, and a borrowed one with the family it belongs to", () => {
+    const own = Object.values(entryParts).flatMap((parts) => parts.split(" "));
+    expect(own.length).toBe(new Set(own).size);
+    const borrowed = Object.values(borrowedParts).flatMap((parts) => parts.split(" "));
+    expect(borrowed.filter((slot) => !own.includes(slot))).toEqual([]);
+    // The one that borrows is asked first, see `entryHint`.
+    expect(Object.keys(entryParts)[0]).toBe("database");
+    expect(Object.keys(borrowedParts)).toEqual(["database"]);
   });
 
   it("is on no part of the base", () => {
