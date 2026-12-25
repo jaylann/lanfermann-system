@@ -25,12 +25,13 @@
  */
 
 /* Where the pointer is, written on every move (`followPointer`), and what the box under a drawing
-   takes: each is for one other element, which says `inherit`. */
-@property --light-x {
+   takes: each is for one other element, which says `inherit`. The place has a name of the kit's own:
+   an app that wrote a registered one for itself would read nothing inside the box it wrote it on. */
+@property --lf-light-x {
   syntax: "*";
   inherits: false;
 }
-@property --light-y {
+@property --lf-light-y {
   syntax: "*";
   inherits: false;
 }
@@ -66,11 +67,11 @@
       inset: 0;
       z-index: -1;
       border-radius: inherit;
-      --light-x: inherit;
-      --light-y: inherit;
+      --lf-light-x: inherit;
+      --lf-light-y: inherit;
       /* It thins out towards its edge: on a card wider than a choice card its rim would show. */
       background-image: radial-gradient(
-        240px circle at var(--light-x, 50%) var(--light-y, 50%),
+        240px circle at var(--lf-light-x, 50%) var(--lf-light-y, 50%),
         var(--depth-opening-light),
         color-mix(in srgb, var(--depth-opening-light) 52%, transparent) 30%,
         color-mix(in srgb, var(--depth-opening-light) 16%, transparent) 55%,

@@ -6,6 +6,7 @@ import { expect, fireEvent, fn } from "storybook/test";
 import { Button } from "@/components/button/button";
 import { Card, CardBar, CardFooter, CardOpens, CardPicture, CardRow } from "@/components/card/card";
 import { CardLink } from "@/components/card/card-link";
+import { CheckboxCard } from "@/components/checkbox-card/checkbox-card";
 import {
   DescriptionDetails,
   DescriptionList,
@@ -15,6 +16,8 @@ import { Ground, type GroundMode, type GroundName } from "@/components/ground/gr
 import { Heading } from "@/components/heading/heading";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { LabeledPart } from "@/components/labeled-part/labeled-part";
+import { RadioGroup } from "@/components/radio/radio";
+import { RadioCard } from "@/components/radio-card/radio-card";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
 import { Sparkline } from "@/components/sparkline/sparkline";
 import { Text } from "@/components/text/text";
@@ -714,5 +717,74 @@ export const HoldersStayPlain: Story = {
     const lined = (link: Element) => getComputedStyle(link).textDecorationLine;
     await expect(lined(canvas.getByRole("link", { name: "Alle Kurse" }))).toBe("underline");
     await expect(lined(canvasElement.querySelector(".mine a")!)).toBe("none");
+  },
+};
+
+/** The keys whose light follows the pointer, and beside them a card that is only read. */
+const lights = ["Stühle flechten mit Binsen", "Abends", "Mit Material", "Nur eine Karte"];
+
+/**
+ * As a test: the light stands where the pointer is, on a card with a `CardLink` and on both cards
+ * that are a choice. A card that is only read has none, wherever the pointer is on it.
+ */
+export const PointerLight: Story = {
+  render: () => (
+    <div className="grid max-w-md gap-5 p-8">
+      <Card className="p-5">
+        <Heading level={3} size="label">
+          <CardLink href="#stuehle">{lights[0]}</CardLink>
+        </Heading>
+      </Card>
+      <RadioGroup aria-label="Wann" defaultValue="abends">
+        <RadioCard value="abends" title={lights[1]} description="Dienstags um sieben." />
+      </RadioGroup>
+      <CheckboxCard title={lights[2]} description="Binsen und Werkzeug liegen bereit." />
+      <Card className="p-5">
+        <span>{lights[3]}</span>
+      </Card>
+    </div>
+  ),
+  play: async ({ canvas, step }) => {
+    const heard = (title: string) => canvas.getByText(title);
+    const cardOf = (title: string) =>
+      heard(title).closest<HTMLElement>(
+        '[data-slot="card"], [data-slot="radio-card"], [data-slot="checkbox-card"]',
+      )!;
+    const move = (title: string, x: number, y: number, pointerType = "mouse") => {
+      const { left, top } = cardOf(title).getBoundingClientRect();
+      return fireEvent.pointerMove(heard(title), {
+        ...{ clientX: left + x, clientY: top + y, pointerType, bubbles: true },
+      });
+    };
+    const lightOf = (title: string) => getComputedStyle(cardOf(title), "::before");
+
+    for (const title of lights.slice(0, 3)) {
+      await step(`${title}: in the middle at first, then where the pointer is`, async () => {
+        await expect(lightOf(title).backgroundImage).toMatch(/^radial-gradient\(240px, /);
+        for (const [x, y] of [
+          [24, 12],
+          [140, 30],
+        ] as const) {
+          await move(title, x, y);
+          await expect(lightOf(title).backgroundImage).toContain(`240px at ${x}px ${y}px`);
+        }
+        // A finger has nothing to follow.
+        await move(title, 60, 20, "touch");
+        await expect(lightOf(title).backgroundImage).toContain("240px at 140px 30px");
+      });
+    }
+
+    await step("A card that is only read has none", async () => {
+      await move(lights[3]!, 24, 12);
+      await expect(lightOf(lights[3]!).content).toBe("none");
+      await expect(cardOf(lights[3]!)).not.toHaveAttribute("style");
+    });
+
+    await step("A light a page draws itself reads what it wrote on the card", async () => {
+      const [card, inside] = [cardOf(lights[3]!), heard(lights[3]!)];
+      card.style.setProperty("--light-x", "24px");
+      await expect(getComputedStyle(inside).getPropertyValue("--light-x")).toBe("24px");
+      card.removeAttribute("style");
+    });
   },
 };

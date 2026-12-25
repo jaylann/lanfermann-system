@@ -35,13 +35,13 @@ export const choiceCard = [
   // one move. What is given up leaves faster.
   "transition-[box-shadow] spring-leave not-active:has-[[data-slot=choice-control][data-checked]]:spring-settle active:spring-snap",
   "not-has-[[data-slot=choice-control][data-disabled]]:active:shadow-bevel-pressed",
-  // The light: a layer under the words, where the pointer is (`--light-x`, `--light-y`), that
+  // The light: a layer under the words, where the pointer is (`--lf-light-x`, `--lf-light-y`), that
   // fades in under the pointer and out when it leaves. Not on a touch screen, which has no
   // pointer to follow, and not on a card that cannot be chosen.
   "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:opacity-0",
   // The place is the card's alone (it does not inherit), so a move styles nothing but the light.
-  "before:[--light-x:inherit] before:[--light-y:inherit]",
-  "before:bg-[radial-gradient(240px_circle_at_var(--light-x,50%)_var(--light-y,50%),var(--depth-bevel-light),transparent_70%)]",
+  "before:[--lf-light-x:inherit] before:[--lf-light-y:inherit]",
+  "before:bg-[radial-gradient(240px_circle_at_var(--lf-light-x,50%)_var(--lf-light-y,50%),var(--depth-bevel-light),transparent_70%)]",
   "before:transition-opacity before:spring-settle not-has-[[data-slot=choice-control][data-disabled]]:hover:before:opacity-100",
   "has-[[data-slot=choice-control]:focus-visible]:outline-2 has-[[data-slot=choice-control]:focus-visible]:outline-offset-2 has-[[data-slot=choice-control]:focus-visible]:outline-accent",
   "has-[[data-slot=choice-control][data-disabled]]:cursor-default has-[[data-slot=choice-control][data-disabled]]:bg-disabled has-[[data-slot=choice-control][data-disabled]]:depth-flat",
@@ -58,8 +58,8 @@ export function followPointer(
 ) {
   if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
   const box = card.getBoundingClientRect();
-  card.style.setProperty("--light-x", `${event.clientX - box.left}px`);
-  card.style.setProperty("--light-y", `${event.clientY - box.top}px`);
+  card.style.setProperty("--lf-light-x", `${event.clientX - box.left}px`);
+  card.style.setProperty("--lf-light-y", `${event.clientY - box.top}px`);
 }
 
 /** The chosen card wears the accent as its edge; it eases in on the card's own transition. */

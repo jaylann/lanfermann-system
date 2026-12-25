@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+
 import { Mail01Icon } from "@hugeicons/core-free-icons";
+import type { PointerEvent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { CheckboxCard } from "@/components/checkbox-card/checkbox-card";
 
-import { choiceControl } from "./choice-card";
+import { choiceCard, choiceControl, followPointer } from "./choice-card";
 
 /** The socket's edge in forced colours, as `depth-socket` draws it on a plain `Checkbox`. */
 const edge = [
@@ -67,5 +70,33 @@ describe("the control of a choice card in forced colours", () => {
     expect(classes).toContain("depth-socket");
     expect(classes).toContain("data-checked:depth-plug");
     for (const name of edge) expect(classes).toContain(name);
+  });
+});
+
+describe("the light that follows the pointer", () => {
+  const written = new Map<string, string>();
+  const card = {
+    getBoundingClientRect: () => ({ left: 100, top: 40 }),
+    style: { setProperty: (name: string, value: string) => written.set(name, value) },
+  } as unknown as HTMLElement;
+  const move = { pointerType: "mouse", clientX: 130, clientY: 52, currentTarget: card };
+  followPointer(move as unknown as PointerEvent<HTMLElement>);
+
+  it("is written, registered and read by names that are the kit's own", () => {
+    expect([...written]).toEqual([
+      ["--lf-light-x", "30px"],
+      ["--lf-light-y", "12px"],
+    ]);
+    const css = readFileSync(new URL("../styles/opening-card.css", import.meta.url), "utf8");
+    for (const name of written.keys()) {
+      expect(css).toContain(`@property ${name} {`);
+      // The layer that draws it takes the place over from its card, on both kinds of card.
+      expect(css).toContain(`${name}: inherit;`);
+      expect(css).toContain(`var(${name}, 50%)`);
+      expect(choiceCard).toContain(`before:[${name}:inherit]`);
+      expect(choiceCard).toContain(`var(${name},50%)`);
+    }
+    // A registered name does not inherit, so one that an app may pick for itself would be a trap.
+    expect(css).not.toMatch(/--light-/);
   });
 });
