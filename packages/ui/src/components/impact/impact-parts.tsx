@@ -84,8 +84,12 @@ export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   active?: string | null;
   /**
-   * Told which event is read, by the pointer, a finger or the keys, and null when none is any longer.
+   * Told which event is read and by what (`by`: the mouse, a finger or the keys), and null when none is
+   * any longer, whatever it was read by. It is told again where the same event is read in another way:
+   * a finger that presses what the mouse was on, or the mouse gone from what the keys had led to.
    * Two figures may share one state through this and `active`: then only one of them is read at a time.
+   * They know of each other by the event alone: where both are read on the same one, what is told last
+   * counts, its `by` and its end too.
    */
   onActiveChange?: (active: ImpactActive | null) => void;
   /**
@@ -562,6 +566,8 @@ export function MovedList({
             twice ? "border-t border-b-0" : total === undefined && "last:border-b-0",
           )}
           onPointerEnter={({ pointerType }) => pointerType === "mouse" && onRead?.(event, "mouse")}
+          // Again after a finger pressed the row the mouse is on.
+          onPointerMove={({ pointerType }) => pointerType === "mouse" && onRead?.(event, "mouse")}
           onPointerLeave={({ pointerType }) => pointerType === "mouse" && onRead?.(null, "mouse")}
           onPointerDown={({ pointerType }) => {
             pressed.current = pointerType === "mouse" ? undefined : event.id;

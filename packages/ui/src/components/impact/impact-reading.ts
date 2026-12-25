@@ -19,7 +19,10 @@ import { calledOf, type ImpactActive, type PlacedEvent } from "./impact";
 import type { View } from "./impact-parts";
 
 /** What is read: an event that moved the figure, or those that share a mark, by their `id`. */
-export type Reading = { key: string; ids: readonly string[]; by: "mouse" | "touch" | "keys" };
+export type Reading = { key: string; ids: readonly string[]; by: ImpactActive["by"] };
+
+/** Whether both are the same event read in the same way, or both nothing. */
+const sameReading = (a: Reading | null, b: Reading | null) => a?.key === b?.key && a?.by === b?.by;
 
 /** What the pointer or a finger is on, and what the keys led to. */
 type Pointing = { pointed: Reading | null; led: Reading | null };
@@ -91,31 +94,36 @@ export function useReading(
   const activeOf = (one: Reading): ImpactActive => {
     const [first, ...more] = eventsOf(view, one);
     const events = [first!, ...more].map(({ own }) => own);
-    return { key: calledOf(first!), event: first!.own, events };
+    return { key: calledOf(first!), event: first!.own, events, by: one.by };
   };
   const tellLost = useEffectEvent(() => onActiveChange?.(read && activeOf(read)));
   useEffect(() => {
     if (lost > 0) tellLost();
   }, [lost]);
 
-  /** Whether `active` has named what is read since: what this figure tells comes back to it. */
-  const [shared, setShared] = useState(false);
+  /**
+   * Whether what this figure tells comes back to it as `active`: `undefined` while that is not known.
+   * `null` once `active` has named what is read. Where it had named what was read before this, that
+   * one's key: `active` may still say it, and says nothing of another figure with it.
+   */
+  const [shared, setShared] = useState<string | null>();
+  const named = read !== null && activeOf(read).key === active;
   // Where figures share what is read and it is another one by now, this one is done, and tells nobody.
-  if (read && active !== null) {
-    const own = activeOf(read).key === active;
-    if (own && !shared) setShared(true);
-    else if (!own && shared) {
-      setShared(false);
-      setPointed(null);
-      setLed(null);
-    }
+  if (named && shared !== null) setShared(null);
+  else if (read && !named && active !== null && shared !== undefined && shared !== active) {
+    setShared(undefined);
+    setPointed(null);
+    setLed(null);
   }
   // What is read by now: a pointer may come and leave again before the figure is drawn anew.
   const latest = useRef<Pointing>({ pointed: null, led: null });
   useLayoutEffect(() => {
     latest.current = { pointed, led };
   });
-  /** Reads what the pointer or a finger is on, or what the keys led to, and tells of another one. */
+  /**
+   * Reads what the pointer or a finger is on, or what the keys led to, and tells of another one, and
+   * of the same one read in another way.
+   */
   const turn = (to: Partial<Pointing>) => {
     const was = latest.current;
     const now = { ...was, ...to };
@@ -123,8 +131,9 @@ export function useReading(
     setPointed(now.pointed);
     setLed(now.led);
     const next = now.pointed ?? now.led;
-    if (next?.key === (was.pointed ?? was.led)?.key) return;
-    setShared(false);
+    if (sameReading(next, was.pointed ?? was.led)) return;
+    // What another figure tells may be drawn together with this, and this one is then never named.
+    setShared(named ? active : undefined);
     onActiveChange?.(next && activeOf(next));
   };
 
@@ -134,8 +143,7 @@ export function useReading(
   };
   const point = (events: readonly PlacedEvent[], by: Reading["by"]) => {
     const next = readingOf(events, by);
-    const { pointed } = latest.current;
-    if (next?.key !== pointed?.key || next?.by !== pointed?.by) turn({ pointed: next });
+    if (!sameReading(next, latest.current.pointed)) turn({ pointed: next });
   };
   const pointAt = (event: PointerEvent<HTMLElement>) => {
     const own = markAt(event, view);

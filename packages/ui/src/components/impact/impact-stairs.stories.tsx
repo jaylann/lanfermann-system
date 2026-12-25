@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/card/card
 
 import type { ImpactActive } from "./impact";
 import { ImpactFan } from "./impact-fan";
-import { ImpactStairs } from "./impact-stairs";
+import { ImpactStairs, type ImpactStairsProps } from "./impact-stairs";
 import { years } from "./story-data";
 import { Reached } from "./story-reached";
 
@@ -575,6 +575,113 @@ export const TouchRows: Story = {
   },
 };
 
+/** The event both of these read, and what a figure tells of it: its key and by what, once per call. */
+const shop = keyOf(years.year, "Online-Shop mit Versand am selben Tag eröffnet");
+const nextTold = (told: unknown) => {
+  const { calls } = (told as ReturnType<typeof fn>).mock;
+  return async (wanted: (string | null)[], act: () => unknown) => {
+    const before = calls.length;
+    await act();
+    await new Promise(requestAnimationFrame);
+    const since = calls.slice(before).map(([active]) => active as ImpactActive | null);
+    await expect(since.map((own) => own && `${own.key} ${own.by}`)).toEqual(wanted);
+  };
+};
+const pressElsewhere = () => send(document.body, "pointerdown", { pointerType: "touch" });
+
+function StairAndFan({ width, ...args }: ImpactStairsProps & { width: number }) {
+  return (
+    <div className="flex flex-col gap-10" style={{ width }}>
+      <div data-testid="stairs">
+        <ImpactStairs {...args} />
+      </div>
+      <div data-testid="fan">
+        <ImpactFan {...args} summary={null} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * As a test: what is told says by what the event is read, in the stair and the fan. It is told again
+ * where the same event is read in another way, and never twice for the same one.
+ */
+export const ToldByWhat: Story = {
+  args: { onActiveChange: fn() },
+  render: (args) => <StairAndFan {...args} width={1120} />,
+  play: async ({ args, canvas, step }) => {
+    const next = nextTold(args.onActiveChange);
+    for (const name of ["stairs", "fan"]) {
+      const plot = plotOf(canvas.getByTestId(name));
+      const mark = [...plot.querySelectorAll(`[data-event="${shop}"] [data-mark]`)].find((own) =>
+        own.checkVisibility(),
+      )!;
+      const mouse = () => send(mark, "pointermove", { ...at(mark), pointerType: "mouse" });
+      const leave = () =>
+        send(plot, "pointerout", { pointerType: "mouse", relatedTarget: document.body });
+      const press = () => send(mark, "pointerdown", { ...at(mark), pointerType: "touch" });
+
+      await step(`${name}: the mouse, and null as it leaves`, async () => {
+        await next([`${shop} mouse`], mouse);
+        await next([], mouse);
+        await next([null], leave);
+      });
+      await step(`${name}: a finger on what the mouse reads, and the mouse again`, async () => {
+        await next([`${shop} mouse`], mouse);
+        await next([`${shop} touch`], press);
+        await next([], press);
+        await next([`${shop} mouse`], mouse);
+        await next([null], leave);
+        await next([`${shop} touch`], press);
+        await next([null], pressElsewhere);
+      });
+      await step(`${name}: the mouse on what the keys led to, and gone again`, async () => {
+        plot.focus();
+        await next([`${shop} keys`], () => userEvent.keyboard("{Home}"));
+        await next([], () => userEvent.keyboard("{Home}"));
+        await next([`${shop} mouse`], mouse);
+        await next([`${shop} keys`], leave);
+        await next([null], () => plot.blur());
+      });
+    }
+  },
+};
+
+/** As a test: the rows of their lists tell the same, where the drawing has no room for words. */
+export const ToldByWhatInLists: Story = {
+  args: { onActiveChange: fn() },
+  render: (args) => <StairAndFan {...args} width={340} />,
+  play: async ({ args, canvas, step }) => {
+    const next = nextTold(args.onActiveChange);
+    for (const name of ["stairs", "fan"]) {
+      const row = [
+        ...canvas.getByTestId(name).querySelectorAll<HTMLElement>('[data-slot="impact-list-row"]'),
+      ].find((own) => own.checkVisibility() && own.textContent.includes("Online-Shop"))!;
+      const pointer = (type: string, pointerType: string) =>
+        send(row, type, { ...at(row), pointerType, relatedTarget: document.body });
+      await step(`${name}: a row of its list, by the mouse and by a finger`, async () => {
+        await next([`${shop} mouse`], () => pointer("pointerover", "mouse"));
+        await next([null], () => pointer("pointerout", "mouse"));
+        await next([`${shop} touch`], () => {
+          pointer("pointerdown", "touch");
+          row.click();
+        });
+        await next([null], pressElsewhere);
+      });
+      await step(`${name}: the mouse again on the row a finger pressed`, async () => {
+        await next([`${shop} mouse`], () => pointer("pointerover", "mouse"));
+        await next([`${shop} touch`], () => {
+          pointer("pointerdown", "touch");
+          row.click();
+        });
+        await next([`${shop} mouse`], () => pointer("pointermove", "mouse"));
+        await next([], () => pointer("pointermove", "mouse"));
+        await next([null], () => pointer("pointerout", "mouse"));
+      });
+    }
+  },
+};
+
 /** A stair and a fan share what is read: one of them is read at a time, and the other has it lit. */
 export const Linked: Story = {
   parameters: { visual: { viewport: { width: 1240, height: 1200 } } },
@@ -636,6 +743,46 @@ export const Linked: Story = {
       plotOf(stairs!).blur();
       await isLit(other);
     });
+
+    const markOf = (root: HTMLElement, own: number) =>
+      [...root.querySelectorAll(`[data-event="${own}"] [data-mark]`)].find((one) =>
+        one.checkVisibility(),
+      )!;
+    const mouse = (target: Element) =>
+      send(target, "pointermove", { ...at(target), pointerType: "mouse" });
+    const leave = (root: HTMLElement, to: Element) =>
+      send(plotOf(root), "pointerout", { pointerType: "mouse", relatedTarget: to });
+    for (const [name, first, second] of [
+      ["the stair to the fan", stairs!, fan!],
+      ["the fan to the stair", fan!, stairs!],
+    ] as const) {
+      for (const [what, own, quick] of [
+        ["on what the keys led to", shop, false],
+        ["on another one than the keys", key, false],
+        ["on another one than the keys, all at once", key, true],
+      ] as const) {
+        await step(`The mouse goes straight from ${name}, ${what}`, async () => {
+          for (const root of [first, second]) leave(root, document.body);
+          await isLit(null);
+          plotOf(first).focus();
+          await userEvent.keyboard("{Home}");
+          await isLit(shop);
+          const to = markOf(second, other);
+          mouse(markOf(first, own));
+          if (!quick) await isLit(own);
+          // Nothing is drawn in between: what the keys led to is told, and then the other figure's.
+          leave(first, to);
+          mouse(to);
+          await isLit(other);
+          await expect(first.querySelector("[data-shown]")).toBeNull();
+          await expect(second.querySelector("[data-shown]")).not.toBeNull();
+          // The first one let go, and tells nothing more as the focus leaves it.
+          plotOf(first).blur();
+          await new Promise(requestAnimationFrame);
+          await isLit(other);
+        });
+      }
+    }
   },
 };
 
