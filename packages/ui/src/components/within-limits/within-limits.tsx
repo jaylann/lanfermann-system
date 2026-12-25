@@ -626,9 +626,13 @@ const MarkedWords = ({
   words.split(" ").map((word, index) => (
     <Fragment key={index}>
       {index > 0 && " "}
-      <span className={classOf(word)} style={index === 0 ? { paddingLeft: before } : undefined}>
+      <span
+        className={cn(index === 0 && "relative", classOf(word))}
+        style={index === 0 ? { paddingLeft: before } : undefined}
+      >
         {index === 0 && (
-          // Out of the line, or the line could break after it.
+          // Out of the line, or the line could break after it, and held by its word: by the page it
+          // would stand still while a box around the list scrolls.
           <span className="absolute inline-flex h-lh items-center" style={{ marginLeft: -before }}>
             {mark}
           </span>

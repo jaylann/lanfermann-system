@@ -479,6 +479,41 @@ export const Keyboard: Story = {
   },
 };
 
+/** As a test: in a box that scrolls (a drawer, a pane) each mark stays before its word. */
+export const Scrolled: Story = {
+  render: () => (
+    <section aria-label="Labor" tabIndex={0} className="h-60 w-80 overflow-y-auto">
+      <div className="h-48" />
+      <WithinLimits
+        aria-label="Blutwerte vom 3. November"
+        data={labs}
+        sources={labSources}
+        words={bloodWords}
+        variant="compact"
+      />
+      <div className="h-48" />
+    </section>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByRole("region", { name: "Labor" });
+    // The mark before each source's name, and before each reason, which its row holds as well.
+    const parts = '[data-slot="within-limits-source"], [data-slot="within-limits-unrated"]';
+    const words = [...canvasElement.querySelectorAll<HTMLElement>(parts)].filter(
+      (part) => part.getClientRects().length > 0,
+    );
+    await expect(words).toHaveLength(4);
+    const offsets = () =>
+      words.map((word) => {
+        const mark = word.querySelector("svg, [aria-hidden], .rounded-full")!;
+        return Math.round(mark.getBoundingClientRect().y - word.getBoundingClientRect().y);
+      });
+    const before = offsets();
+    box.scrollTop = 120;
+    await expect(box.scrollTop).toBe(120);
+    await expect(offsets()).toEqual(before);
+  },
+};
+
 /** Ranges whose limits a function writes: nobody can shorten those. */
 const trips: WithinLimitsItem[] = [
   {
