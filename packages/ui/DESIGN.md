@@ -803,7 +803,15 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   itself, anchored at its bottom right corner so it never adds to a page's scroll room
   (`internal/chart/lane.ts`). The server draws the final picture; nothing is measured on load,
   nothing jumps on resize or under `zoom`. The time axis drops its finer marks by its own width
-  (container queries on each mark's level), the coarser ones stay in place.
+  (container queries on each mark's level), the coarser ones stay in place. How many a width shows is
+  reckoned with how wide its labels are written, on the server too (`textWidth`): the finest set that
+  stands clear at the least width of its step (#726). Where only the room rules a finer set out, and the
+  rounder one that fits has not half its dates, it is every second or third of the finer one („25. Aug.“,
+  „5. Sept.“, „15. Sept.“, „25. Sept.“ and not „1. Sept.“, „15. Sept.“). The same where the rounder days
+  leave a single one, which says no scale: „5. Nov.“, „15. Nov.“, „25. Nov.“. Such a date can give way
+  again on a wider plot (`data-skips`). Of a first or last date that the plot's edge holds off its day,
+  into the next one, it is the held one that goes, or a hole would follow it; only a new year stays, as
+  it says the year. (picked overnight 2026-12-24, Justin to confirm)
 - **Scrub, don't hunt.** The pointer anywhere in the plot's height finds the nearest moment; one
   readout on Ink lists every series there, the value first and the name after (a legend the
   other way round). It hops from point to point on the slider's chase; under a finger it is

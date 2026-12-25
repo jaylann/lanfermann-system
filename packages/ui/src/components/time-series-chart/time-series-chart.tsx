@@ -1019,13 +1019,6 @@ export function TimeSeriesChart<Row>({
     order: onWay ? drawn.indexOf(onWay) : -1,
   });
   useMorph(svg, (heldLine ?? drawnWay)?.moving ?? shapes, passing);
-  // A way is read for when it gets there: it names more of its months than a chart of the past.
-  const dense = way !== undefined;
-  const ticks = useMemo(
-    () => timeTicks(start, end, dense ? { ...clock, counts: [10, 7, 3] } : clock),
-    [start, end, clock, dense],
-  );
-
   // Each marker keeps its place in the caller's list as its key, and the caller's own object.
   const hiddenValue = masked ? messages.masked.hidden : undefined;
   const places = useMemo(
@@ -1042,6 +1035,18 @@ export function TimeSeriesChart<Row>({
     [look, places, times, xs, clock, locale, tag],
   );
   const flagged = withFlags && !strip;
+  // A way is read for when it gets there: it names more of its months than a chart of the past.
+  const dense = way !== undefined;
+  const centred = strip !== undefined;
+  const ticks = useMemo(
+    () =>
+      timeTicks(start, end, {
+        ...clock,
+        ...(dense && { counts: [10, 7, 3] }),
+        labels: { locale: locale ?? tag, centred },
+      }),
+    [start, end, clock, dense, locale, tag, centred],
+  );
   // A raised chip of more than one marker opens them all, as a mark of a strip does.
   const raised = useMemo(
     () => (flagged ? raisedDays(places, { times, xs, clock }, locale ?? tag) : undefined),
@@ -2326,7 +2331,7 @@ export function TimeSeriesChart<Row>({
             end={end}
             locale={locale ?? tag}
             clock={clock}
-            centred={strip !== undefined}
+            centred={centred}
             className={cn(
               stripUnder ? "row-start-3" : "row-start-2",
               // Under names its days keep further off, or they read as one more row of them.
