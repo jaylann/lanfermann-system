@@ -474,14 +474,17 @@ export const PaneOpens: Story = {
   },
 };
 
-/** Two who left at one line, each with a link: from form to form they stand in another order. */
+/**
+ * Two who left at one line and are called the same, each with a link of its own: from form to form they
+ * stand in another order.
+ */
 const linked = lost.data.map((step) =>
   step.key === "owner"
     ? {
         ...step,
         left: [
-          { name: "ohne Hinweis", value: 1_830, href: "#ohne-hinweis" },
-          { name: "falsche Adresse", value: 200, href: "#falsche-adresse" },
+          { key: "phone", name: "nicht erreicht", value: 1_830, href: "#per-telefon" },
+          { key: "post", name: "nicht erreicht", value: 200, href: "#per-post" },
         ],
       }
     : step,
@@ -532,18 +535,18 @@ export const FocusStays: Story = {
     await waitFor(() => expect(wayIn("wide", 1)).toHaveFocus());
     await expect(wayIn("wide", 1)).toHaveAttribute("aria-pressed", "false");
 
+    const post = (form: "wide" | "close" | "down") =>
+      river.querySelector(`[data-slot=funnel-river-${form}] a[href="#per-post"]`);
     // Tab goes on from there. A link keeps the focus as well, down to the river that runs down.
     await userEvent.tab();
-    await expect(figure("wide").getByRole("link", { name: "falsche Adresse" })).toHaveFocus();
+    await expect(post("wide")).toHaveFocus();
     for (const [width, form] of [
       ["700px", "close"],
       ["360px", "down"],
       ["", "wide"],
     ] as const) {
       river.style.flex = width && `0 0 ${width}`;
-      await waitFor(() =>
-        expect(figure(form).getByRole("link", { name: "falsche Adresse" })).toHaveFocus(),
-      );
+      await waitFor(() => expect(post(form)).toHaveFocus());
     }
     // So it does where the browser takes the focus from the hidden key before the river hears of it.
     wayIn("wide", 2)!.focus();

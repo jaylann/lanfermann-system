@@ -5,7 +5,8 @@ const isDrawn = (element: Element) => element.checkVisibility();
 /**
  * The same key or link in another figure of the river: of those that say the same, the one in the same
  * place. A share is told by its place alone, as it has more words where the river runs down; who
- * leaves stands in another order from figure to figure, so a link is told by what it says.
+ * leaves stands in another order from figure to figure, so a link is told by what it says and where it
+ * leads.
  */
 function twinOf(key: HTMLElement, from: Element, to: Element): HTMLElement | undefined {
   const { tagName, textContent } = key;
@@ -14,6 +15,7 @@ function twinOf(key: HTMLElement, from: Element, to: Element): HTMLElement | und
     [...figure.querySelectorAll<HTMLElement>(tagName)].filter(
       (each) =>
         each.dataset.slot === slot &&
+        each.getAttribute("href") === key.getAttribute("href") &&
         (slot === "funnel-river-way" || each.textContent === textContent),
     );
   return same(to)[same(from).indexOf(key)];
@@ -31,8 +33,10 @@ export function useKeptFocus(river: RefObject<HTMLElement | null>) {
     const root = river.current;
     if (!root) return;
     const page = root.ownerDocument;
+    // It may stand on a key since before the page's script ran.
+    const { activeElement: early } = page;
     /** What had the focus last, until the reader leaves it: the browser may have taken it already. */
-    let last: HTMLElement | null = null;
+    let last = early instanceof HTMLElement && root.contains(early) ? early : null;
     const focused = ({ target }: FocusEvent) => {
       last = target instanceof HTMLElement ? target : null;
     };
