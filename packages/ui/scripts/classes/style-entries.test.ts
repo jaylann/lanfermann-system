@@ -60,11 +60,12 @@ describe("the rules of a stylesheet", () => {
         jsx("i", { "data-slot": \`\${slot}-title\`, style: { color: "var(--tone)" } }),
         jsx("b", { style: { width: "var(--wide, 1px)" }, className: "[--own:1px] w-(--own)" }),
       ];
-      Chart({ slot: "chart" });`,
+      Chart({ slot: "chart" });
+      node.dataset.wordText = "long";`,
     ),
     file(
       "board.js",
-      'jsx("div", { "data-slot": "board", "data-carried": "", className: "lane" });',
+      'jsx("div", { "data-slot": "board", "data-carried": "", "data-word-text": "", className: "lane" });',
     ),
   ];
   /** What the entry lacks of `rules`, when it has none of them. */
@@ -97,12 +98,28 @@ describe("the rules of a stylesheet", () => {
     expect(await missing("main { stroke: red; }")).toHaveLength(1);
   });
 
-  it("are missed when they set a property that is read and set nowhere else", async () => {
+  it("are missed when they ask for an attribute the modules write through `dataset`", async () => {
+    expect(await missing('[data-slot="chart"][data-word-text] { stroke: red; }')).toHaveLength(1);
+  });
+
+  it("are missed when they set a property for the page that the modules read", async () => {
     expect(await missing(':root, [data-theme="ink"] { --tone: red; }')).toHaveLength(2);
-    expect(await missing(":root { --wide: 2px; }")).toEqual([]);
-    expect(await missing(":root { --own: 2px; }")).toEqual([]);
     expect(await missing(":root { --other: 2px; }")).toEqual([]);
     expect(await missing('[data-slot="chart"] { --other: 2px; }')).toHaveLength(1);
+    expect(await missing('[data-slot="board"] { --tone: red; }')).toEqual([]);
+  });
+
+  it("are missed when the property is read with a fallback", async () => {
+    expect(await missing(":root { --wide: 2px; }")).toEqual([":root { --wide: 2px }"]);
+  });
+
+  it("are missed when the property has another value in the entry", async () => {
+    const css = ":root { --tone: red; }";
+    const reduced = "@media (prefers-reduced-motion: reduce) { :root { --tone: blue; } }";
+    expect(await missing(reduced, css)).toEqual([":root { --tone: blue }"]);
+    expect(await missing('[data-density="comfortable"] { --tone: blue; }', css)).toHaveLength(1);
+    // A class of the modules sets this one, on their own elements only.
+    expect(await missing(":root { --own: 2px; }")).toHaveLength(1);
   });
 
   it("are missed when they define what is animated", async () => {

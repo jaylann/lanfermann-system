@@ -96,6 +96,10 @@ async function atomsFor(css: string, base: string, classes: string[]): Promise<A
  * The rules an app loses that has `entry` in place of the whole stylesheet although its parts may
  * need them: both are built with the classes of the entry's modules, and what only the whole one
  * has is asked whether it could meet these modules.
+ *
+ * Not seen: a rule that needs parts of two families (a heat grid in a conversation) and stands in
+ * the file of a third, since each entry is asked with the base alone. Nor the order of the partials,
+ * which entries.test.ts holds.
  */
 export async function missingRules(
   entry: StyleEntry,
@@ -117,23 +121,19 @@ export async function missingRules(
   const everything = `${own.text}\n${presentText}`;
 
   const meets = once((selector: string) => mayMeet(selector, own, all));
-  // A property that the parts read and nothing sets. With a fallback it may be left unset.
-  const isUnset = once((property: string) => {
-    const isRead =
-      new RegExp(`var\\(\\s*${property}\\s*\\)`).test(everything) ||
-      own.stems.some((stem) => property.startsWith(stem));
-    if (!isRead) return false;
-    const isSet = new RegExp(`(?<![\\w-])${property}\\s*:`).test(everything);
-    return !isSet && !own.strings.has(property);
-  });
+  const isRead = once(
+    (property: string) =>
+      new RegExp(`var\\(\\s*${property}\\s*[,)]`).test(everything) ||
+      own.stems.some((stem) => property.startsWith(stem)),
+  );
 
   const isNeeded = ({ selector, declaration }: Atom): boolean => {
     const definition = /^@(?:property|keyframes)\s+([\w-]+)/.exec(selector)?.[1];
     if (definition) return word(definition).test(everything);
     const property = /^(--[\w-]+)\s*:/.exec(declaration)?.[1];
-    if (!property) return meets(selector);
-    // One that is set for a ground or a mode alone is needed where it is read.
-    return (namesPart(selector) && meets(selector)) || isUnset(property);
+    // One set for the page, a ground, a mode or a density is needed where it is read, also with a
+    // fallback, and where the entry sets it too: this may be the value that wins there.
+    return property && !namesPart(selector) ? isRead(property) : meets(selector);
   };
 
   return (await atomsFor(entry.whole, base, classes)).filter(

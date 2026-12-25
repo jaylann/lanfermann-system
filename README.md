@@ -241,7 +241,8 @@ Some are not where one would look first. `Timeline` is with the charts, since it
 charts. `WrittenSummary` is with the assistant, also on a page without a conversation.
 `EditableName`, `ReflowGrid` and the parts for files are with the app, except `Attachment` (with the
 assistant) and `FileUpload` (in the base). A `Stat` that holds a `Sparkline` needs `charts.css`.
-`DatabaseView` brings the parts of `app.css` it is built from, so `database.css` works without it.
+`DatabaseView` brings the parts of `app.css` it is built from, so `database.css` works without it. A
+details pane beside the view (`StickyDetailPane` in a `DetailPaneLayout`) needs `app.css` as well.
 
 A part whose stylesheet is missing is drawn without its styles, and no build fails. In development
 `ThemeScript` looks for that and names the missing line in the browser's console. It runs from the

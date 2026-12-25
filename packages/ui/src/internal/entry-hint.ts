@@ -16,7 +16,7 @@ export const entryParts = {
   app:
     "action-bar app-frame-preview app-shell detail-pane dock-stack editable-name file-drop-area " +
     "file-grid file-kind-symbol file-thumb file-thumb-stack file-tile media-preview " +
-    "page-header reflow-grid save-bar search-dock sidebar sticky-rail",
+    "page-header reflow-grid reflow-grid-skeleton save-bar search-dock sidebar sticky-rail",
   assistant:
     "attachment conversation message prompt-input source-card source-list source-reference trace " +
     "written-provenance written-summary written-text",

@@ -35,6 +35,14 @@ export async function classesKnownTo(css: string, base: string): Promise<Knows> 
  */
 const BETWEEN_CLASSES = /[ \t\n\f\r]+/;
 
+/** The attribute that `element.dataset.name` stands for. */
+const dataAttribute = (node: ts.Node): string | undefined =>
+  ts.isPropertyAccessExpression(node) &&
+  ts.isPropertyAccessExpression(node.expression) &&
+  node.expression.name.text === "dataset"
+    ? `data-${node.name.text.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
+    : undefined;
+
 const isSum = (node: ts.Node): node is ts.BinaryExpression =>
   ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
 
@@ -44,7 +52,8 @@ const termsOf = (node: ts.Expression): ts.Expression[] =>
 
 /**
  * The strings of a script, as the running script has them. `composed` are those put together, in a
- * template or with `+`, each as the pieces that stand around its values.
+ * template or with `+`, each as the pieces that stand around its values. An attribute the script
+ * writes as `dataset.wordText` is there under its name, `data-word-text`.
  */
 export type Strings = { whole: string[]; composed: string[][] };
 
@@ -74,6 +83,8 @@ function parse(file: BuiltFile): Strings {
       for (const term of terms) visit(term);
       return;
     }
+    const attribute = dataAttribute(node);
+    if (attribute) whole.push(attribute);
     ts.forEachChild(node, visit);
   };
   visit(ts.createSourceFile(file.name, file.text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS));
