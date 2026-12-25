@@ -1,0 +1,21 @@
+/*
+ * What a conversation with an assistant is made of, from the prompt to a written summary.
+ *
+ * Opt-in, after `base.css`. The parts: README.md, "A smaller stylesheet".
+ */
+
+@import "../styles/assistant.css";
+@import "../styles/written.css";
+
+@source "../../dist/components/attachment";
+@source "../../dist/components/conversation";
+@source "../../dist/components/message";
+@source "../../dist/components/prompt-input";
+@source "../../dist/components/sources";
+@source "../../dist/components/trace";
+@source "../../dist/components/written-summary";
+
+/* Says that this file is there, for the hint in development (src/internal/entry-hint.ts). */
+:root {
+  --lf-entry-assistant: 1;
+}

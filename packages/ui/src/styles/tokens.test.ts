@@ -160,7 +160,7 @@ const css =
   read("./grounds.css") +
   read("./status.css") +
   read("./code.css") +
-  read("./chart.css") +
+  read("./series.css") +
   read("./options.css");
 
 /** Every colour a highlighted span can take (code.css), and every face and wash it stands on. */

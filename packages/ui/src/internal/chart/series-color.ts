@@ -1,5 +1,5 @@
 /**
- * The colour a series wears: one of the six series colours (`chart.css`), or `muted`, the
+ * The colour a series wears: one of the six series colours (`series.css`), or `muted`, the
  * de-emphasis grey for a part that is context (a remainder, „Sonstige“).
  *
  * A chart colours its series by their place: the first takes 1, the second 2. That is right for

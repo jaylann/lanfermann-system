@@ -1,0 +1,2 @@
+/* For app code that wants a dark variant: it follows the Ink ground, and everything in dark mode. */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="ink"], [data-theme="ink"] *, [data-mode="dark"], [data-mode="dark"] *));

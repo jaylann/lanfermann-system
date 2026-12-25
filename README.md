@@ -137,7 +137,7 @@ What the app provides, and what it gets:
   (behind its status bar and toolbar, and an overscroll) from `<html>` and `<body>` blended, the
   body on top, and `<html>` takes the colour of the end the reader is at: the ground at the top,
   the footer's near the end of a page with a `SiteFooter`.
-- **Tokens:** `styles.css` defines the semantic utilities (`bg-ground`, `bg-surface`, `text-fg`,
+- **Tokens:** the stylesheet defines the semantic utilities (`bg-ground`, `bg-surface`, `text-fg`,
   `text-fg-muted`, `border-line`, `bg-accent`, the status colours, `depth-*`, `spring-*`, …) and
   registers the library's compiled output as a Tailwind source. App code styles with these, not
   with raw palette colours.
@@ -203,6 +203,50 @@ What the app provides, and what it gets:
 
 - **Density:** controls are compact by default; `data-density="comfortable"` on `<html>` or on a
   subtree gives the larger set.
+
+### A smaller stylesheet
+
+`styles.css` holds the styles of every part, about 94 kB gzipped, whether an app uses it or not. An
+app that uses few of them, a website above all, imports `base.css` in its place (about 56 kB) and
+adds the families it uses:
+
+```css
+/* app/globals.css */
+@import "tailwindcss";
+@import "@lanfermann/ui/base.css";
+@import "@lanfermann/ui/charts.css";
+```
+
+It is one or the other, `styles.css` or `base.css` with its families. The order of the families does
+not matter. `base.css` is more than tokens. Beside the utilities that app code styles with, it has
+every part that the four lists here do not name: `Button`, `Dialog`, `Table`, `SiteHeader` and most
+others. A name in a list also stands for the parts that begin with it, `Funnel` for `FunnelRiver`.
+
+- **`app.css`**, for what works behind a sidebar, seldom for a website: the frame, what is docked in
+  it, and files: `ActionBar`, `AppFramePreview`, `AppShell`, `DetailPane`, `StickyDetailPane`,
+  `DockStack`, `EditableName`, `FileDropArea`, `FileGrid`, `FileKindSymbol`, `FileThumb`,
+  `FileTile`, `MediaPreview`, `PageHeader`, `ReflowGrid`, `ReflowTile`, `SaveBar`, `SearchDock`,
+  `Sidebar`, `StickyRail`.
+- **`charts.css`**, every chart, and the timeline: `BarChart`, `BarList`, `Bullet`, `Dumbbell`,
+  `Expectation`, `Funnel`, `HeatGrid`, `HeatLegend`, `Heatmap`, `ImpactFan`, `ImpactStairs`,
+  `OfHundred`, `OutlierList`, `OutlierPlot`, `Rank`, `RateChart`, `Sankey`, `SegmentedBar`,
+  `SeriesSwatch`, `Shortfall`, `Sparkline`, `TimeSeriesChart`, `Timeline`, `TrackRecord`,
+  `Tracker`, `Waterfall`, `WithinLimits`, `WorldMap`, `ZoneGrid`.
+- **`database.css`**, a view of records: `DatabaseView`.
+- **`assistant.css`**, a conversation with an assistant, and a text it wrote: `Attachment`,
+  `Conversation`, `Message`, `MessageAttachments`, `PromptInput`, `SourceList`, `SourceReference`,
+  `Sources`, `Trace`, `WrittenProvenance`, `WrittenSummary`, `WrittenText`.
+
+Some are not where one would look first. `Timeline` is with the charts, since its figures are
+charts. `WrittenSummary` is with the assistant, also on a page without a conversation.
+`EditableName`, `ReflowGrid` and the parts for files are with the app, except `Attachment` (with the
+assistant) and `FileUpload` (in the base). A `Stat` that holds a `Sparkline` needs `charts.css`.
+`DatabaseView` brings the parts of `app.css` it is built from, so `database.css` works without it. A
+details pane beside the view (`StickyDetailPane` in a `DetailPaneLayout`) needs `app.css` as well.
+
+A part whose stylesheet is missing is drawn without its styles, and no build fails. In development
+`ThemeScript` looks for that and names the missing line in the browser's console. It runs from the
+server's HTML, so an app that renders only in the browser has to look at the list itself.
 
 ### What is in it
 
@@ -294,7 +338,8 @@ three for decks:
   a deck, `mount`, which puts one on a page of its own (what a deck's one HTML file calls), and
   `defaultLabels`, the player's own words.
 
-Beside them stand the stylesheets (`styles.css`, `slides.css`, `slides/player.css`), the prebuilt
+Beside them stand the stylesheets (`styles.css`, or `base.css`, `app.css`, `charts.css`,
+`database.css` and `assistant.css`; `slides.css`, `slides/player.css`), the prebuilt
 player (`slides/player/*`) and the logo files (`brand/*`, which are not under the MIT license:
 `TRADEMARK.md`).
 
@@ -302,7 +347,7 @@ player (`slides/player/*`) and the logo files (`brand/*`, which are not under th
 
 `WorldMap` shades the countries of the world by an amount. It holds their outlines (28 KB gzipped),
 so it is an entry of its own: an app that shows no map never loads them, whatever else it imports.
-Its styles are in the library's stylesheet.
+Its styles are in `styles.css`, or in `charts.css` beside `base.css`.
 
 ```tsx
 import { WorldMap } from "@lanfermann/ui/world-map";
@@ -347,7 +392,8 @@ import { WorldMap } from "@lanfermann/ui/world-map";
 ### Slides
 
 The parts of a deck are an entry of their own, so an app that shows none does not load them.
-Import the stylesheet after the library's, and the parts from `@lanfermann/ui/slides`:
+Import the stylesheet after the library's (`styles.css` or `base.css`), and the parts from
+`@lanfermann/ui/slides`:
 
 ```css
 @import "tailwindcss";

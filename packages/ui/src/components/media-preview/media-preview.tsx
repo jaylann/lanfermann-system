@@ -135,6 +135,8 @@ function Picture({
  * Give it its height (a class, or the room of the inspector); it fills it. An inspector that
  * draws keys in the preview's top corner keeps them off a PDF's viewer with `frameInset="keys"`,
  * and one that previews a versioned address opens the plain one with `href`.
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function MediaPreview({
   src,

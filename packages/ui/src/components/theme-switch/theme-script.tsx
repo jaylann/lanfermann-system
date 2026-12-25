@@ -1,3 +1,5 @@
+import { entryHint } from "@/internal/entry-hint";
+
 import { themeScript } from "./theme-mode";
 
 export type ThemeScriptProps = {
@@ -12,8 +14,14 @@ export type ThemeScriptProps = {
  * Put it first in the <head> of the root layout, and give <html> `suppressHydrationWarning`: the
  * script writes `data-mode` there before React hydrates. A Server Component: it renders the
  * script and nothing else. Changing the mode afterwards is `useTheme`'s.
+ *
+ * In development it also says in the console when a part stands on the page whose stylesheet the
+ * app does not import (`charts.css` beside `base.css`).
  */
 export function ThemeScript({ nonce }: ThemeScriptProps) {
+  // In the same script and not in one of its own: a browser may have no `process` where its server
+  // has one (Vite), and an element that only the server renders breaks the hydration.
+  const isDevelopment = typeof process !== "undefined" && process.env.NODE_ENV === "development";
   return (
     <script
       nonce={nonce}
@@ -21,8 +29,10 @@ export function ThemeScript({ nonce }: ThemeScriptProps) {
       // text, so React does not warn about a script it would never run.
       type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
       suppressHydrationWarning
-      // A constant of this module, never content from outside.
-      dangerouslySetInnerHTML={{ __html: themeScript }}
+      // A constant of this library, never content from outside.
+      dangerouslySetInnerHTML={{
+        __html: isDevelopment ? `${themeScript};${entryHint()}` : themeScript,
+      }}
     />
   );
 }

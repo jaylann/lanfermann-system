@@ -1,0 +1,28 @@
+/*
+ * The `DatabaseView`.
+ *
+ * Opt-in, after `base.css`. The parts: README.md, "A smaller stylesheet".
+ */
+
+@import "../styles/options.css";
+@import "../styles/picture.css";
+@import "../styles/board.css";
+@import "../styles/row-keys.css";
+@import "../styles/database-columns.generated.css";
+@import "../styles/table-head.css";
+@import "../styles/database-switch.css";
+
+@source "../../dist/components/database-view";
+
+/* Parts of `app.css` that a view is built on. */
+@source "../../dist/components/action-bar";
+@source "../../dist/components/dock-stack";
+@source "../../dist/components/editable-name";
+@source "../../dist/components/file-kind-symbol";
+@source "../../dist/components/file-thumb";
+@source "../../dist/components/search-dock";
+
+/* Says that this file is there, for the hint in development (src/internal/entry-hint.ts). */
+:root {
+  --lf-entry-database: 1;
+}

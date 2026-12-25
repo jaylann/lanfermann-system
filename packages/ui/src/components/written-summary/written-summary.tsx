@@ -294,6 +294,8 @@ export type WrittenTextProps = Omit<ComponentProps<"div">, "children"> & {
  * server, for assistive tech, without a script); only its opacity is held back, so no word
  * moves. Under reduced motion it stands at once. To write a new text in again, give it a new
  * `key`.
+ *
+ * Beside `base.css` its styles are in `assistant.css`.
  */
 export function WrittenText({
   paragraphs,
@@ -410,6 +412,8 @@ export type WrittenSummaryProps = Omit<ComponentProps<"section">, "title"> & {
  * The card around a written text: its name, a way to have it written again, the text, and
  * under it where the text came from. It also carries the states a written text has before and
  * after it is there: being written, none yet, out of date, failed.
+ *
+ * Beside `base.css` its styles are in `assistant.css`.
  */
 export function WrittenSummary({
   title,

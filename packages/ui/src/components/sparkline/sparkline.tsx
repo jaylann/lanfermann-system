@@ -124,6 +124,8 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
  * row stand the figure and what is usual for the same days („+1.444“, „üblich 317“): each curve
  * has a height of its own, and only the figures say which was larger. The row to copy is the story
  * „What stood out“.
+ *
+ * Beside `base.css` its styles are in `charts.css`.
  */
 export function Sparkline({
   data,

@@ -1,0 +1,29 @@
+/*
+ * What only an app has: its frame, what is docked in it, and the files in it.
+ *
+ * Opt-in, after `base.css`. The parts: README.md, "A smaller stylesheet".
+ */
+
+@source "../../dist/components/action-bar";
+@source "../../dist/components/app-frame-preview";
+@source "../../dist/components/app-shell";
+@source "../../dist/components/detail-pane";
+@source "../../dist/components/dock-stack";
+@source "../../dist/components/editable-name";
+@source "../../dist/components/file-drop-area";
+@source "../../dist/components/file-grid";
+@source "../../dist/components/file-kind-symbol";
+@source "../../dist/components/file-thumb";
+@source "../../dist/components/file-tile";
+@source "../../dist/components/media-preview";
+@source "../../dist/components/page-header";
+@source "../../dist/components/reflow-grid";
+@source "../../dist/components/save-bar";
+@source "../../dist/components/search-dock";
+@source "../../dist/components/sidebar";
+@source "../../dist/components/sticky-rail";
+
+/* Says that this file is there, for the hint in development (src/internal/entry-hint.ts). */
+:root {
+  --lf-entry-app: 1;
+}

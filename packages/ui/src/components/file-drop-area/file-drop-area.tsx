@@ -128,6 +128,8 @@ export type FileDropAreaProps = FileDropAreaOwnProps &
  * Dragging has no keyboard path: offer the same through keys on the page (an upload button, a
  * „Verschieben nach…“ entry in an item's menu). Word the label as where the files go: „In
  * building-gbar ablegen“, a target's as „In badges ablegen“ and „Nach badges verschieben“.
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function FileDropArea({
   accept = "all",

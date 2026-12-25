@@ -54,6 +54,8 @@ export type ReflowGridProps = ComponentProps<"div">;
  * while the grid is empty) stands still. Keep the grid in the page while it is empty, so the
  * first tile still comes in. While the tiles load, a `ReflowGridSkeleton` with the same
  * `className` holds their places.
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function ReflowGrid({ className, children, ref, ...props }: ReflowGridProps) {
   const box = useRef<HTMLDivElement>(null);

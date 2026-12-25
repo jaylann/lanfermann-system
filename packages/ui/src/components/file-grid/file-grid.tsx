@@ -97,6 +97,8 @@ export type FileGridProps = Omit<ComponentProps<"div">, "aria-label" | "aria-lab
  * For assistive tech it is a grid whose rows are the tiles. Choosing and moving through it with
  * the keyboard come from `useSelection`: spread its container props on the grid. Name it with
  * `aria-label` („Dateien in blogs/building-gbar“).
+ *
+ * Beside `base.css` its styles are in `app.css`.
  */
 export function FileGrid({ loading = false, loadingRows, ...props }: FileGridProps) {
   const { messages } = useLocale();

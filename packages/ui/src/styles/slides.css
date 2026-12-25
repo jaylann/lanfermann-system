@@ -1,7 +1,8 @@
 /*
  * Slides: the tokens of the 1920 by 1080 canvas, for the parts in `@lanfermann/ui/slides`.
  *
- * Opt-in. An app that shows decks imports it after the library's stylesheet:
+ * Opt-in. An app that shows decks imports it after the library's stylesheet, `styles.css` or
+ * `base.css`:
  *   @import "tailwindcss";
  *   @import "@lanfermann/ui/styles.css";
  *   @import "@lanfermann/ui/slides.css";

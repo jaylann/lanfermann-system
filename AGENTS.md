@@ -16,6 +16,10 @@ The rules per concern (components, tokens, motion, slides, visual verification) 
   `src/slides/catalog/index.ts` (`…/slides/catalog`, generated) and
   `src/slides/player/index.ts` (`…/slides/player`).
   - `src/styles.css` + `src/styles/*.css` — tokens: grounds, status, type, radius, depth, motion.
+  - `src/entries/*.css`: the same in smaller pieces, for an app that uses few parts: `base.css` and
+    the families over it (`app`, `charts`, `database`, `assistant`). A new component folder is
+    registered in one of them (`@source`) and named in the README's list unless it is in the base; a
+    new partial of `src/styles` is imported in one of them as well as in `styles.css`.
   - `src/slides/<name>/<name>.tsx` — the parts of a deck on the 1920 by 1080 canvas, styled by
     `src/styles/slides.css` (`@lanfermann/ui/slides.css`). Flat, in px, on grounds of their own.
   - `src/slides/player/` — what presents a deck: audience view, presenter console, print and
@@ -33,7 +37,8 @@ The rules per concern (components, tokens, motion, slides, visual verification) 
     `compare.ts` and `docker.ts` diff them against `visual-baseline/` (the committed pictures).
   - `scripts/classes/check-dist.ts` — runs in every build: fails when a class in `dist` is written
     differently from what the element carries (a double quote, a backslash), since an app's
-    Tailwind reads `dist` as text and would not find it.
+    Tailwind reads `dist` as text and would not find it, and when an entry of `src/entries` lacks
+    a module or a rule its parts need.
   - `vitest.config.ts` — two projects: `unit` (`bun run test`) and `storybook`
     (`bun run test:stories`: every story in a browser, axe at `error`, `play` functions).
 - `packages/slides` — the deck tool, published as `@lanfermann/slides`: the commands `init`,
