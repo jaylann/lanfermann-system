@@ -92,12 +92,12 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
-    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "react-day-picker": "^10.0.3",
-    "shiki": "^4.6.1",
+    "shiki": "^4.8.2",
     "tailwind-merge": "^3.7.3"
   },
   "peerDependencies": {
@@ -114,10 +114,10 @@
   "devDependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/sofia-sans": "^5.3.1",
-    "@storybook/addon-a11y": "^11.0.7",
-    "@storybook/addon-docs": "^11.0.7",
-    "@storybook/addon-vitest": "^11.0.7",
-    "@storybook/react-vite": "^11.0.7",
+    "@storybook/addon-a11y": "^11.1.0",
+    "@storybook/addon-docs": "^11.1.0",
+    "@storybook/addon-vitest": "^11.1.0",
+    "@storybook/react-vite": "^11.1.0",
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
@@ -134,9 +134,9 @@
     "react-dom": "^19.3.1",
     "storybook": "^11.0.7",
     "tailwindcss": "^4.3.5",
-    "tsdown": "^0.23.10",
+    "tsdown": "^0.23.12",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
